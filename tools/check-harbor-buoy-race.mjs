@@ -129,3 +129,12 @@ for(const field of ['fuel','hull']){
  invalidService.boating[field]=original;
 }
 assert(!beginBuoyRace(invalidService).error);
+
+// Corrupt transient sessions must terminate without rewards or record changes.
+for(const patch of [{index:-1},{index:6},{index:0.5},{seconds:NaN},{seconds:Infinity},{seconds:-1}]){
+ const broken=beginBuoyRace(state);Object.assign(broken,patch);
+ const before=JSON.stringify(state.harborRace), cash=state.money;
+ assert.equal(tickBuoyRace(state,broken,.05,BUOY_RACE_CHECKPOINTS[0]).type,'invalid');
+ assert.equal(tickBuoyRace(state,broken,.05).type,'inactive');
+ assert.equal(JSON.stringify(state.harborRace),before);assert.equal(state.money,cash);
+}
