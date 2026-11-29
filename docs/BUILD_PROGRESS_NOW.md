@@ -327,3 +327,7 @@ performance verification. Do not promote an art preview to "playable".
 ## November 29 academy stale-session feedback
 
 - Expired or superseded lessons terminate on the next valid answer without grading it; regression coverage updated. CI and deployed/device QA pending.
+
+## November 29 academy short-screen accessibility
+
+- Bound lesson dialog height and enable internal scrolling so answers and exit remain reachable on short screens. Source regression added; CI and physical-device QA pending.

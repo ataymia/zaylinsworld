@@ -129,3 +129,8 @@ assert.equal(immutableLesson.questions.length,4);
 assert.equal(normalizeMarineAcademyState({attempts:2,lastScore:3,bestScore:1}).bestScore,3);
 assert.equal(normalizeMarineAcademyState({attempts:2,lastScore:2,bestScore:4}).bestScore,4);
 assert.equal(normalizeMarineAcademyState({attempts:1,lastScore:4}).bestScore,4);
+
+// Keep every answer and exit reachable on short viewports.
+assert.match(panelSource,/maxHeight:'90vh'/);
+assert.match(panelSource,/overflowY:'auto'/);
+assert.match(panelSource,/overscrollBehavior:'contain'/);
