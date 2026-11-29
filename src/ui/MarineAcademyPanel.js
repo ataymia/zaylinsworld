@@ -17,7 +17,7 @@ export function showMarineAcademyPanel(session,{answer,cancel}={}){
   panel.setAttribute('aria-modal','true');
   Object.assign(panel.style,{
    position:'fixed',top:'50%',left:'50%',transform:'translate(-50%,-50%)',
-   width:'min(480px,94vw)',boxSizing:'border-box',padding:'24px',zIndex:'186',
+   width:'min(480px,94vw)',maxHeight:'90vh',overflowY:'auto',overscrollBehavior:'contain',boxSizing:'border-box',padding:'24px',zIndex:'186',
    border:'2px solid #87e2d3',borderRadius:'18px',background:'rgba(10,35,48,.97)',
    color:'#f3f8f5',fontFamily:'system-ui',boxShadow:'0 18px 48px #000a',
    textAlign:'center',pointerEvents:'auto',
