@@ -335,3 +335,7 @@ performance verification. Do not promote an art preview to "playable".
 ## November 29 academy dialog event isolation
 
 - Invalidate detached answer and exit callbacks on question redraw or close; guard keyboard callbacks as well. Source regression assertions added. CI and deployed/device QA pending.
+
+## November 29 race session integrity
+
+- Terminate malformed transient buoy race sessions before timer or checkpoint progression; regression covers invalid indices and elapsed times without rewards or record mutation. CI and deployed/device QA pending.
