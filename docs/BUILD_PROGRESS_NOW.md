@@ -309,3 +309,7 @@ performance verification. Do not promote an art preview to "playable".
 ## November 28 buoy race reward rollback guard
 
 - Preserve the latest paid day and deny payouts for older race days while allowing practice and later-day rewards. Regression covers rollback and resumption. CI and deployed/device QA pending.
+
+## November 28 buoy race record integrity
+
+- Clamp migrated completions to recorded attempts and preserve positive sub-tenth-second best times across normalization and replay. Regression added; CI and deployed/device QA pending.
