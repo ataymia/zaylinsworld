@@ -96,7 +96,14 @@ assert.equal(beginBuoyRace(damaged).error,'service-required');
 damaged.boating.hull=100;damaged.boating.z=-3200;
 assert.equal(beginBuoyRace(damaged).error,'start-at-marina');
 const migrated=normalizeHarborRaceRecord({attempts:-10,completions:9,bestSeconds:-5,lastPaidDay:-1});
-assert.equal(migrated.attempts,0);assert.equal(migrated.bestSeconds,null);assert.equal(migrated.lastPaidDay,null);
+assert.equal(migrated.attempts,0);assert.equal(migrated.completions,0);
+assert.equal(normalizeHarborRaceRecord({attempts:2,completions:8,bestSeconds:.01}).bestSeconds,.1);
+assert.equal(normalizeHarborRaceRecord({attempts:2,completions:8}).completions,2);
+const instant=defaultState();boardHarborBoat(instant);
+const instantRace=beginBuoyRace(instant);
+for(const mark of BUOY_RACE_CHECKPOINTS)tickBuoyRace(instant,instantRace,.001,mark);
+assert.equal(instant.harborRace.bestSeconds,.1);
+assert.equal(normalizeHarborRaceRecord(instant.harborRace).bestSeconds,.1);assert.equal(migrated.bestSeconds,null);assert.equal(migrated.lastPaidDay,null);
 assert.equal(normalizeHarborRaceRecord(JSON.parse(JSON.stringify(state.harborRace))).completions,5);
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 assert.match(main,/createHarborBuoyCourse\(scene\)/);
@@ -106,3 +113,14 @@ assert.match(main,/controls\.consumePress\('b'\)/);
 assert.match(main,/abortBuoyRace\(buoyRaceSession\)/);
 assert(existsSync(new URL('../public/assets/models/generated/fishing-harbor/modular_prop/prop_harbor_buoy_a_v01.glb',import.meta.url)));
 console.log('[buoy-race] authentic assets, water-safe course, timed six-marker navigation, payout once/day, certificate bonus, persistence, cancel and softlock checks passed');
+
+const invalidService=defaultState();boardHarborBoat(invalidService);
+for(const field of ['fuel','hull']){
+ const original=invalidService.boating[field];
+ for(const value of [NaN,Infinity,undefined,'100']){
+  invalidService.boating[field]=value;
+  assert.equal(beginBuoyRace(invalidService).error,'service-required');
+ }
+ invalidService.boating[field]=original;
+}
+assert(!beginBuoyRace(invalidService).error);
