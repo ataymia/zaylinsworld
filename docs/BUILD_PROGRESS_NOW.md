@@ -348,3 +348,5 @@ performance verification. Do not promote an art preview to "playable".
 
 - Wrap boat heading during steering and save normalization instead of clipping accumulated turns; preserve equivalent orientation on reload.
 - Regression checks positive/negative legacy headings and crossing the angular seam. Deployed/device QA remains outstanding.
+
+- 2026-11-29: Harbor boat physics rejects nonnumeric frame durations instead of coercing them into active simulation; regression cases cover string, boolean and null durations. CI and device QA pending.
