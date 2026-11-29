@@ -317,3 +317,6 @@ performance verification. Do not promote an art preview to "playable".
 ## November 28 race readiness integrity (PR #63)
 
 - Reject missing, nonnumeric and nonfinite fuel or hull values before starting a race; regression covers both fields and restored valid readiness. CI and deployed/device QA pending.
+
+## November 29 paused race checkpoint protection (validation pending)
+- Prevent zero, negative and nonfinite simulation steps from advancing race checkpoints; regression covers unchanged timer and checkpoint index. Device QA remains outstanding.
