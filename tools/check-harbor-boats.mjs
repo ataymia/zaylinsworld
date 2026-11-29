@@ -128,6 +128,17 @@ for(const dt of [0,-1,NaN,Infinity]){
  assert.equal(stepHarborBoat(b,{f:1,s:1},dt).moved,false);
  assert.deepEqual(b,before,'invalid or paused tick must preserve boat state');
 }
+// Heading must remain equivalent after long steering sessions and reload.
+for(const yaw of [101*Math.PI+.3,-101*Math.PI-.3]){
+ const b=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,yaw,speed:4});
+ assert(Math.abs(Math.sin(b.yaw)-Math.sin(yaw))<1e-10);
+ assert(Math.abs(Math.cos(b.yaw)-Math.cos(yaw))<1e-10);
+ assert(b.yaw>=0&&b.yaw<2*Math.PI);
+}
+const turning=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,yaw:.01,speed:4});
+stepHarborBoat(turning,{f:1,s:1},.05);
+assert(turning.yaw>6&&turning.yaw<2*Math.PI);
+assert(Math.abs(normalizeBoatState(JSON.parse(JSON.stringify(turning))).yaw-turning.yaw)<1e-10);
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 assert.match(main,/stepHarborBoat\(boat,controls\.moveInput\(\),dt\)/);
 assert.match(main,/if\(inBoat\) updateHarborBoat\(dt\)/);

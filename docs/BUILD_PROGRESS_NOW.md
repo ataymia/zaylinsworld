@@ -343,3 +343,8 @@ performance verification. Do not promote an art preview to "playable".
 ## November 29 paused boat physics
 
 - Zero, negative and nonfinite time steps no longer resolve collisions or apply hull damage. Regression covers transient pier contact with momentum. CI and deployed/device QA pending.
+
+## November 29 boat heading continuity (CI pending)
+
+- Wrap boat heading during steering and save normalization instead of clipping accumulated turns; preserve equivalent orientation on reload.
+- Regression checks positive/negative legacy headings and crossing the angular seam. Deployed/device QA remains outstanding.

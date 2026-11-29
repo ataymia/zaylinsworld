@@ -5,6 +5,8 @@ export const HARBOR_WATER_BOUNDS=Object.freeze({minX:-1120,maxX:1120,minZ:-3470,
 export const BOAT_RENT_DREAMBUCKS=45,BOAT_BUY_DREAMBUCKS=450;
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 const num=(v,d)=>Number.isFinite(Number(v))?Number(v):d;
+// Preserve orientation across saves even after many complete turns.
+const wrapYaw=y=>((y% (2*Math.PI))+2*Math.PI)%(2*Math.PI);
 const moored=Object.freeze([{x:-375,z:-3145,r:25},{x:178,z:-3120,r:27},{x:550,z:-3180,r:25}]);
 export const boatWaterPosition=p=>({
  x:clamp(num(p?.x,HARBOR_BOAT_DOCK.x),HARBOR_WATER_BOUNDS.minX,HARBOR_WATER_BOUNDS.maxX),
@@ -24,7 +26,7 @@ export function normalizeBoatState(src={}){
  return {
    owned,rentalDay,fuel:clamp(num(p.fuel,100),0,100),hull:clamp(num(p.hull,100),0,100),
    x:valid?pos.x:HARBOR_BOAT_DOCK.x,z:valid?pos.z:HARBOR_BOAT_DOCK.z,
-   yaw:clamp(num(p.yaw,Math.PI),-100*Math.PI,100*Math.PI),
+   yaw:wrapYaw(num(p.yaw,Math.PI)),
    speed:valid&&!outside?clamp(num(p.speed,0),-5,18):0,
    riding:p.riding===true&&(owned||rentalDay!==null),
  };
@@ -90,7 +92,7 @@ export function stepHarborBoat(boat,input={},dt=0){
  }
  else boat.speed-=Math.sign(boat.speed)*Math.min(Math.abs(boat.speed),4*t);
  boat.speed=clamp(boat.speed,-5,18);
- if(s&&Math.abs(boat.speed)>.2)boat.yaw-=s*1.25*t*Math.sign(boat.speed);
+ if(s&&Math.abs(boat.speed)>.2)boat.yaw=wrapYaw(boat.yaw-s*1.25*t*Math.sign(boat.speed));
  const from={x:boat.x,z:boat.z};
  const proposed={x:boat.x+Math.sin(boat.yaw)*boat.speed*t,z:boat.z+Math.cos(boat.yaw)*boat.speed*t};
  const safe=boatWaterPosition(proposed),collision=boatObstructed(safe),
