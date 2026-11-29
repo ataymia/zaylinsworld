@@ -339,3 +339,7 @@ performance verification. Do not promote an art preview to "playable".
 ## November 29 race session integrity
 
 - Terminate malformed transient buoy race sessions before timer or checkpoint progression; regression covers invalid indices and elapsed times without rewards or record mutation. CI and deployed/device QA pending.
+
+## November 29 paused boat physics
+
+- Zero, negative and nonfinite time steps no longer resolve collisions or apply hull damage. Regression covers transient pier contact with momentum. CI and deployed/device QA pending.
