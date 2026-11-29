@@ -79,7 +79,9 @@ export function requestHarborBoatRescue(state){
 }
 export function stepHarborBoat(boat,input={},dt=0){
  if(!boat?.riding)return {moved:false};
- const t=clamp(num(dt,0),0,.05),f=clamp(num(input.f,0),-1,1),
+ const t=clamp(num(dt,0),0,.05);
+ if(t===0)return {moved:false,collision:false,boundary:false,atDock:canDockBoat(boat)};
+ const f=clamp(num(input.f,0),-1,1),
    s=clamp(num(input.s,0),-1,1),usable=boat.fuel>0&&boat.hull>0;
  if(f&&usable){
    // Opposing throttle brakes to zero before reversing on the next frame.
