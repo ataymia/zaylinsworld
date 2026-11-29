@@ -14,8 +14,8 @@ const count=v=>Math.max(0,Math.floor(Number.isFinite(Number(v))?Number(v):0));
 export function normalizeHarborRaceRecord(value={}){
  const r=value&&typeof value==='object'?value:{},best=Number(r.bestSeconds);
  return {
-  attempts:count(r.attempts),completions:count(r.completions),
-  bestSeconds:Number.isFinite(best)&&best>0?Math.round(Math.min(BUOY_RACE_TIME_LIMIT,best)*10)/10:null,
+  attempts:count(r.attempts),completions:Math.min(count(r.attempts),count(r.completions)),
+  bestSeconds:Number.isFinite(best)&&best>0?Math.max(.1,Math.round(Math.min(BUOY_RACE_TIME_LIMIT,best)*10)/10):null,
   totalEarnings:count(r.totalEarnings),
   lastPaidDay:Number.isInteger(r.lastPaidDay)&&r.lastPaidDay>=1?r.lastPaidDay:null,
  };
@@ -43,7 +43,7 @@ function finalizeRace(state,session,completed){
  session.finished=true;const r=ensureHarborRaceRecord(state);r.attempts++;
  if(!completed)return {type:'timeout',payout:0,seconds:BUOY_RACE_TIME_LIMIT};
  r.completions++;
- const seconds=Math.round(session.seconds*10)/10;
+ const seconds=Math.max(.1,Math.round(session.seconds*10)/10);
  r.bestSeconds=r.bestSeconds===null?seconds:Math.min(r.bestSeconds,seconds);
  const paid=r.lastPaidDay===null||session.day>r.lastPaidDay;
  const academy=state.education?.certificates?.includes(MARINE_CERTIFICATE_ID)===true;
