@@ -121,7 +121,7 @@ for(const dt of [.05,.01]){
  assert(Math.abs(b.hull-97)<1e-8);
 }
 // Paused ticks must not resolve collisions or damage an occupied boat.
-for(const dt of [0,-1,NaN,Infinity]){
+for(const dt of [0,-1,NaN,Infinity,'0.05',true,null]){
  const b=normalizeBoatState({owned:true,riding:true,x:99,z:-2900,speed:8});
  b.x=120; // transient contact with a pier
  const before={...b};
