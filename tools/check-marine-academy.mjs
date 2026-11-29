@@ -134,3 +134,10 @@ assert.equal(normalizeMarineAcademyState({attempts:1,lastScore:4}).bestScore,4);
 assert.match(panelSource,/maxHeight:'90vh'/);
 assert.match(panelSource,/overflowY:'auto'/);
 assert.match(panelSource,/overscrollBehavior:'contain'/);
+
+// Detached answer/exit controls must not affect a later question or lesson.
+assert.match(panelSource,/const version=\+\+renderVersion/);
+assert.match(panelSource,/version===renderVersion/);
+assert.match(panelSource,/if\(active\(\)\)answer\?\.\(i\)/);
+assert.match(panelSource,/if\(active\(\)\)cancel\?\.\(\)/);
+assert.match(panelSource,/renderVersion\+\+;\s*panel.style.display='none'/);
