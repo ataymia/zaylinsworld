@@ -57,6 +57,9 @@ function finalizeRace(state,session,completed){
 export function tickBuoyRace(state,session,dt,position=state.boating){
  if(!session||session.finished)return {type:'inactive'};
  if(!state.boating?.riding)return abortBuoyRace(session);
+ if(!Number.isInteger(session.index)||session.index<0||session.index>=BUOY_RACE_CHECKPOINTS.length||!Number.isFinite(session.seconds)||session.seconds<0){
+  session.finished=true;return {type:'invalid'};
+ }
  const step=Number(dt);
  if(!Number.isFinite(step)||step<=0)return {type:'running'};
  session.seconds+=Math.min(.05,step);
