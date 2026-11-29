@@ -109,6 +109,17 @@ stepHarborBoat(braking,{f:1},.05);
 assert.equal(braking.speed,0,'forward throttle must stop reverse momentum first');
 stepHarborBoat(braking,{f:1},.05);
 assert(braking.speed>0);
+// Sustained powered contact must wear the hull at both frame rates.
+for(const dt of [.05,.01]){
+ const b=normalizeBoatState({owned:true,riding:true,x:99,z:-2900,yaw:Math.PI/2});
+ for(let i=0;i<Math.round(1/dt);i++)stepHarborBoat(b,{f:1},dt);
+ assert(Math.abs(b.hull-97)<1e-8,'powered contact damage must scale with elapsed time');
+ stepHarborBoat(b,{},dt);
+ assert(Math.abs(b.hull-97)<1e-8,'idle contact must not damage hull');
+ stepHarborBoat(b,{f:-1},dt);
+ assert(b.x<99,'reverse must escape pier');
+ assert(Math.abs(b.hull-97)<1e-8);
+}
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 assert.match(main,/stepHarborBoat\(boat,controls\.moveInput\(\),dt\)/);
 assert.match(main,/if\(inBoat\) updateHarborBoat\(dt\)/);

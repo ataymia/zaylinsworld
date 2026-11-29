@@ -301,3 +301,7 @@ performance verification. Do not promote an art preview to "playable".
 ## November 28 buoy race deadline fix
 
 - Reject finish-line arrival at the exact time limit; regression covers timeout and unchanged money. CI and deployed/device QA pending.
+
+## November 28 powered pier contact
+
+- Apply elapsed-time hull wear during powered obstruction contact even after speed resets; retain existing impact damage. Regression covers two frame rates, idle and reverse escape. CI and deployed/device QA pending.

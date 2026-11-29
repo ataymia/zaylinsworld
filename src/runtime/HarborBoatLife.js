@@ -94,7 +94,11 @@ export function stepHarborBoat(boat,input={},dt=0){
  const safe=boatWaterPosition(proposed),collision=boatObstructed(safe),
    boundary=Math.hypot(proposed.x-safe.x,proposed.z-safe.z)>.01;
  if(collision||boundary){
-   if(collision&&Math.abs(boat.speed)>1)boat.hull=clamp(boat.hull-.15,0,100);
+   if(collision){
+     // Powered contact wears the hull even when collision response resets velocity.
+     const damage=Math.max(Math.abs(boat.speed)>1?.15:0,usable?Math.abs(f)*3*t:0);
+     boat.hull=clamp(boat.hull-damage,0,100);
+   }
    boat.speed=0;
  }else{boat.x=safe.x;boat.z=safe.z;}
  if(usable&&Math.abs(boat.speed)>.1)boat.fuel=clamp(boat.fuel-t*(.018+Math.abs(boat.speed)*.002),0,100);
