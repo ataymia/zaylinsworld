@@ -120,6 +120,14 @@ for(const dt of [.05,.01]){
  assert(b.x<99,'reverse must escape pier');
  assert(Math.abs(b.hull-97)<1e-8);
 }
+// Paused ticks must not resolve collisions or damage an occupied boat.
+for(const dt of [0,-1,NaN,Infinity]){
+ const b=normalizeBoatState({owned:true,riding:true,x:99,z:-2900,speed:8});
+ b.x=120; // transient contact with a pier
+ const before={...b};
+ assert.equal(stepHarborBoat(b,{f:1,s:1},dt).moved,false);
+ assert.deepEqual(b,before,'invalid or paused tick must preserve boat state');
+}
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 assert.match(main,/stepHarborBoat\(boat,controls\.moveInput\(\),dt\)/);
 assert.match(main,/if\(inBoat\) updateHarborBoat\(dt\)/);
