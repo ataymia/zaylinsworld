@@ -45,7 +45,7 @@ function finalizeRace(state,session,completed){
  r.completions++;
  const seconds=Math.round(session.seconds*10)/10;
  r.bestSeconds=r.bestSeconds===null?seconds:Math.min(r.bestSeconds,seconds);
- const paid=r.lastPaidDay!==session.day;
+ const paid=r.lastPaidDay===null||session.day>r.lastPaidDay;
  const academy=state.education?.certificates?.includes(MARINE_CERTIFICATE_ID)===true;
  const payout=paid?50+Math.max(0,Math.ceil((BUOY_RACE_TIME_LIMIT-seconds)/20))*3+(academy?25:0):0;
  if(paid){
