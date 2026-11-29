@@ -320,3 +320,6 @@ performance verification. Do not promote an art preview to "playable".
 
 ## November 29 paused race checkpoint protection (validation pending)
 - Prevent zero, negative and nonfinite simulation steps from advancing race checkpoints; regression covers unchanged timer and checkpoint index. Device QA remains outstanding.
+
+## November 29 academy score migration
+- Preserve the highest known lesson score when older saves omit or understate the personal best. Regression coverage added; CI and deployed/device QA pending.
