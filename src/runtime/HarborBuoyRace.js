@@ -31,7 +31,7 @@ export function beginBuoyRace(state){
  const b=state.boating;
  if(!b?.riding)return {error:'not-aboard'};
  if(!canDockBoat(b))return {error:'start-at-marina'};
- if(b.fuel<3||b.hull<15)return {error:'service-required'};
+ if(!Number.isFinite(b.fuel)||!Number.isFinite(b.hull)||b.fuel<3||b.hull<15)return {error:'service-required'};
  ensureHarborRaceRecord(state);
  return {index:0,seconds:0,day:Math.max(1,count(state.day)),finished:false};
 }
