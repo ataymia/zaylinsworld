@@ -105,6 +105,7 @@ export function stepHarborBoat(boat,input={},dt=0){
    }
    boat.speed=0;
  }else{boat.x=safe.x;boat.z=safe.z;}
- if(usable&&Math.abs(boat.speed)>.1)boat.fuel=clamp(boat.fuel-t*(.018+Math.abs(boat.speed)*.002),0,100);
+ // A running engine burns fuel even when a pier blocks its movement.
+ if(usable&&(f!==0||Math.abs(boat.speed)>.1))boat.fuel=clamp(boat.fuel-t*(.018+Math.abs(boat.speed)*.002),0,100);
  return {moved:Math.hypot(boat.x-from.x,boat.z-from.z)>.01,collision,boundary,atDock:canDockBoat(boat)};
 }
