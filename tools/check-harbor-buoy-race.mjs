@@ -44,6 +44,21 @@ for(const mark of BUOY_RACE_CHECKPOINTS){
  const outcome=tickBuoyRace(state,nextDay,.05,mark);
  if(outcome.type==='finished')assert(outcome.payout>0);
 }
+const rollbackMoney=state.money, paidDay=state.harborRace.lastPaidDay;
+state.day--;
+const rollback=beginBuoyRace(state);
+for(const mark of BUOY_RACE_CHECKPOINTS){
+ const result=tickBuoyRace(state,rollback,.05,mark);
+ if(result.type==='finished')assert.equal(result.payout,0);
+}
+assert.equal(state.money,rollbackMoney);
+assert.equal(state.harborRace.lastPaidDay,paidDay);
+state.day=paidDay+1;
+const resumed=beginBuoyRace(state);
+for(const mark of BUOY_RACE_CHECKPOINTS){
+ const result=tickBuoyRace(state,resumed,.05,mark);
+ if(result.type==='finished')assert(result.payout>0);
+}
 const certified=defaultState();
 certified.education.certificates.push(MARINE_CERTIFICATE_ID);
 assert(boardHarborBoat(certified).ok);
@@ -82,7 +97,7 @@ damaged.boating.hull=100;damaged.boating.z=-3200;
 assert.equal(beginBuoyRace(damaged).error,'start-at-marina');
 const migrated=normalizeHarborRaceRecord({attempts:-10,completions:9,bestSeconds:-5,lastPaidDay:-1});
 assert.equal(migrated.attempts,0);assert.equal(migrated.bestSeconds,null);assert.equal(migrated.lastPaidDay,null);
-assert.equal(normalizeHarborRaceRecord(JSON.parse(JSON.stringify(state.harborRace))).completions,3);
+assert.equal(normalizeHarborRaceRecord(JSON.parse(JSON.stringify(state.harborRace))).completions,5);
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 assert.match(main,/createHarborBuoyCourse\(scene\)/);
 assert.match(main,/beginBuoyRace\(state\)/);
