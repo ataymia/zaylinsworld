@@ -114,7 +114,10 @@ for(const dt of [.05,.01]){
  const b=normalizeBoatState({owned:true,riding:true,x:99,z:-2900,yaw:Math.PI/2});
  for(let i=0;i<Math.round(1/dt);i++)stepHarborBoat(b,{f:1},dt);
  assert(Math.abs(b.hull-97)<1e-8,'powered contact damage must scale with elapsed time');
+ assert(Math.abs(b.fuel-99.982)<1e-8,'blocked powered engine must consume fuel');
+ const idleFuel=b.fuel;
  stepHarborBoat(b,{},dt);
+ assert.equal(b.fuel,idleFuel,'idle blocked boat must not consume fuel');
  assert(Math.abs(b.hull-97)<1e-8,'idle contact must not damage hull');
  stepHarborBoat(b,{f:-1},dt);
  assert(b.x<99,'reverse must escape pier');
