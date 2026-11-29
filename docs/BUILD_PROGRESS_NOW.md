@@ -305,3 +305,7 @@ performance verification. Do not promote an art preview to "playable".
 ## November 28 powered pier contact
 
 - Apply elapsed-time hull wear during powered obstruction contact even after speed resets; retain existing impact damage. Regression covers two frame rates, idle and reverse escape. CI and deployed/device QA pending.
+
+## November 28 buoy race reward rollback guard
+
+- Preserve the latest paid day and deny payouts for older race days while allowing practice and later-day rewards. Regression covers rollback and resumption. CI and deployed/device QA pending.
