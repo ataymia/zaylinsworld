@@ -118,3 +118,8 @@ assert.equal(startMarineLesson(defaultState(),{random:()=>0}).questions[0].answe
 assert.throws(()=>immutableLesson.questions.pop(),TypeError);
 assert.throws(()=>immutableLesson.questions.reverse(),TypeError);
 assert.equal(immutableLesson.questions.length,4);
+
+// A migrated personal best cannot be lower than the latest recorded score.
+assert.equal(normalizeMarineAcademyState({attempts:2,lastScore:3,bestScore:1}).bestScore,3);
+assert.equal(normalizeMarineAcademyState({attempts:2,lastScore:2,bestScore:4}).bestScore,4);
+assert.equal(normalizeMarineAcademyState({attempts:1,lastScore:4}).bestScore,4);
