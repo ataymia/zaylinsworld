@@ -18,7 +18,7 @@ export function normalizeMarineAcademyState(value={}){
  return {
   attempts,passes:Math.min(attempts,integer(input.passes)),
   lastScore:Math.min(4,integer(input.lastScore)),
-  bestScore:Math.min(4,integer(input.bestScore)),
+  bestScore:Math.min(4,Math.max(integer(input.bestScore),integer(input.lastScore))),
   lastDay:Number.isInteger(input.lastDay)&&input.lastDay>=1?input.lastDay:null,
   certified:input.certified===true,
  };
