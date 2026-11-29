@@ -49,6 +49,13 @@ export function startMarineLesson(state,{random=Math.random}={}){
 export function answerMarineLesson(state,session,choice){
  if(!session||session.done)return {type:'inactive'};
  if(!Number.isInteger(choice)||choice<0||choice>2)return {type:'invalid'};
+ // Stop expired or superseded lessons before showing another question.
+ const progress=ensureMarineAcademyState(state);
+ if(session.day!==Math.max(1,integer(state.day)) ||
+    (progress.lastDay!==null&&progress.lastDay>=session.day)){
+  session.done=true;
+  return {type:'finished',passed:false,score:session.score,awarded:0,duplicate:true};
+ }
  const q=session.questions[session.index];
  if(!q)return {type:'invalid'};
  const correct=choice===q.answer;

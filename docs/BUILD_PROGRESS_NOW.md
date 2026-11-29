@@ -323,3 +323,7 @@ performance verification. Do not promote an art preview to "playable".
 
 ## November 29 academy score migration
 - Preserve the highest known lesson score when older saves omit or understate the personal best. Regression coverage added; CI and deployed/device QA pending.
+
+## November 29 academy stale-session feedback
+
+- Expired or superseded lessons terminate on the next valid answer without grading it; regression coverage updated. CI and deployed/device QA pending.
