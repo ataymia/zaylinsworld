@@ -1,8 +1,10 @@
 // Native DOM learning panel: keyboard, pointer, touch, and screen-reader status.
 let panel=null;
 let previousFocus=null;
+let renderVersion=0;
 export function hideMarineAcademyPanel(){
  if(!panel)return;
+ renderVersion++;
  panel.style.display='none';
  const restore=previousFocus;
  previousFocus=null;
@@ -25,6 +27,8 @@ export function showMarineAcademyPanel(session,{answer,cancel}={}){
   document.body.appendChild(panel);
  }
  if(panel.style.display!=='block')previousFocus=document.activeElement;
+ const version=++renderVersion;
+ const active=()=>version===renderVersion&&panel.style.display==='block';
  panel.replaceChildren();panel.style.display='block';
  const heading=document.createElement('h2');
  heading.textContent='🎓 Maritime Academy';
@@ -45,16 +49,17 @@ export function showMarineAcademyPanel(session,{answer,cancel}={}){
   button.type='button';
   button.textContent=(i+1)+'. '+choice;
   button.style.cssText='display:block;width:100%;margin:9px 0;padding:12px;border:1px solid #87e2d3;border-radius:10px;background:#205a67;color:white;cursor:pointer;min-height:44px;text-align:left';
-  button.addEventListener('click',()=>answer?.(i),{once:true});
+  button.addEventListener('click',()=>{if(active())answer?.(i);},{once:true});
   panel.append(button);
  });
  const exit=document.createElement('button');
  exit.type='button';exit.textContent='Leave lesson (no grade)';
  exit.style.cssText='border:none;background:transparent;color:#c1d8d7;text-decoration:underline;margin-top:8px;padding:10px;cursor:pointer';
- exit.addEventListener('click',()=>cancel?.(),{once:true});
+ exit.addEventListener('click',()=>{if(active())cancel?.();},{once:true});
  panel.append(exit);
  // Keep keyboard navigation inside this active dialog; do not strand focus behind it.
  panel.onkeydown=(event)=>{
+  if(!active())return;
   if(event.key==='Escape'){
    event.preventDefault();event.stopPropagation();cancel?.();return;
   }
