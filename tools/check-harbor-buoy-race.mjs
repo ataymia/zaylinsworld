@@ -113,3 +113,14 @@ assert.match(main,/controls\.consumePress\('b'\)/);
 assert.match(main,/abortBuoyRace\(buoyRaceSession\)/);
 assert(existsSync(new URL('../public/assets/models/generated/fishing-harbor/modular_prop/prop_harbor_buoy_a_v01.glb',import.meta.url)));
 console.log('[buoy-race] authentic assets, water-safe course, timed six-marker navigation, payout once/day, certificate bonus, persistence, cancel and softlock checks passed');
+
+const invalidService=defaultState();boardHarborBoat(invalidService);
+for(const field of ['fuel','hull']){
+ const original=invalidService.boating[field];
+ for(const value of [NaN,Infinity,undefined,'100']){
+  invalidService.boating[field]=value;
+  assert.equal(beginBuoyRace(invalidService).error,'service-required');
+ }
+ invalidService.boating[field]=original;
+}
+assert(!beginBuoyRace(invalidService).error);
