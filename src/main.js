@@ -19,7 +19,7 @@ import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/F
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
 import {showHarborMarketPanel,hideHarborMarketPanel,getHarborMarketPanelInput} from './ui/HarborMarketPanel.js';
 import {ensureMarineAcademyState,startMarineLesson,answerMarineLesson} from './runtime/MarineAcademyLife.js';
-import {createMarineNavigationSession,stepMarineNavigationSimulator,recordMarineNavigationResult} from './runtime/MarineNavigationSimulator.js';
+import {createMarineNavigationSession,beginMarineNavigationRun,stepMarineNavigationSimulator,tickMarineNavigationCooldown,recordMarineNavigationResult} from './runtime/MarineNavigationSimulator.js';
 import {showMarineAcademyPanel,showMarineAcademyHubPanel,hideMarineAcademyPanel} from './ui/MarineAcademyPanel.js';
 import {showMarineNavigationSimulatorPanel,hideMarineNavigationSimulatorPanel,getMarineNavigationSimulatorInput,updateMarineNavigationSimulatorPanel} from './ui/MarineNavigationSimulatorPanel.js';
 import {createHarborBuoyCourse} from './world/HarborBuoyCourse.js';
@@ -3063,9 +3063,10 @@ function beginMarineNavigationSimulator(){
  }
  marineNavigationSession=createMarineNavigationSession();
  showMarineNavigationSimulatorPanel(marineNavigationSession,{
+  start:()=>beginMarineNavigationRun(marineNavigationSession),
   cancel:cancelMarineNavigationSimulator,replay:replayMarineNavigationSimulator,
  });
- notify('🧭 Helm simulator ready. W/S throttle, A/D rudder, or use the touch sliders.');
+ notify('🧭 Helm simulator ready. Review the instructions, then use W/S throttle, A/D rudder or touch sliders.');
 }
 function cancelMarineNavigationSimulator(){
  if(!marineNavigationSession)return;
@@ -3073,15 +3074,16 @@ function cancelMarineNavigationSimulator(){
  notify('🧭 Navigation practice closed.');
 }
 function replayMarineNavigationSimulator(){
- if(!marineNavigationSession)return;
+ if(!marineNavigationSession||marineNavigationSession.cooldownRemaining>0)return;
  marineNavigationSession=createMarineNavigationSession();
  showMarineNavigationSimulatorPanel(marineNavigationSession,{
+  start:()=>beginMarineNavigationRun(marineNavigationSession),
   cancel:cancelMarineNavigationSimulator,replay:replayMarineNavigationSimulator,
  });
 }
 function updateMarineNavigationSimulator(dt){
  if(!marineNavigationSession)return;
- if(marineNavigationSession.phase==='active'){
+ if(marineNavigationSession.phase==='countdown'||marineNavigationSession.phase==='active'){
   const panelInput=getMarineNavigationSimulatorInput();
   const throttleKey=(controls.keys.has('w')||controls.keys.has('arrowup')?1:0)-
    (controls.keys.has('s')||controls.keys.has('arrowdown')?1:0);
@@ -3097,6 +3099,8 @@ function updateMarineNavigationSimulator(dt){
     :'⚠️ Navigation training ended: '+outcome.reason+' Score '+outcome.score+'/1000.');
    saveNow();
   }
+ }else if(marineNavigationSession.phase==='success'||marineNavigationSession.phase==='fail'){
+  tickMarineNavigationCooldown(marineNavigationSession,dt);
  }
  updateMarineNavigationSimulatorPanel(marineNavigationSession);
 }
