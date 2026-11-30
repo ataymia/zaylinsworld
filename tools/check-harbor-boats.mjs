@@ -107,6 +107,20 @@ for(const balance of [-20,0,24,undefined]){
  assert(canDockBoat(player.boating));
  assert(player.boating.fuel>=25&&player.boating.hull>=35);
 }
+// A serviceable boat already inside the dock envelope must finish a free rescue
+// at the canonical slip, not report success while retaining offset position/drift.
+const nearSlip=defaultState();
+const nearSlipCash=nearSlip.money;
+nearSlip.boating=normalizeBoatState({owned:true,riding:true,
+ x:HARBOR_BOAT_DOCK.x+30,z:HARBOR_BOAT_DOCK.z-10,yaw:.4,speed:1.5,fuel:100,hull:100});
+assert(canDockBoat(nearSlip.boating));
+assert.deepEqual(requestHarborBoatRescue(nearSlip),{ok:true,fee:0});
+assert.deepEqual({x:nearSlip.boating.x,z:nearSlip.boating.z},HARBOR_BOAT_DOCK,
+ 'safe-zone rescue must canonicalize the mooring position');
+assert.equal(nearSlip.boating.yaw,Math.PI,'safe-zone rescue must normalize dock heading');
+assert.equal(nearSlip.boating.speed,0,'safe-zone rescue must cancel residual drift');
+assert.equal(nearSlip.boating.riding,true,'safe-zone rescue must preserve occupancy until disembark');
+assert.equal(nearSlip.money,nearSlipCash,'safe-zone rescue must remain free');
 const rescuer=defaultState();
 rescuer.boating={...normalizeBoatState({owned:true,riding:true,x:-500,z:-3400})};
 const rescueCash=rescuer.money;
