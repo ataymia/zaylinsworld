@@ -102,7 +102,7 @@ is separately required.
 - [x] Harbor Catch Market **Dockside Dispatch minigame**: four timed physical crate-handling rounds, independently controlled cold-chain ice chute, 1–4°C safe temperature band, conveyor clock, drag-and-drop handling bays, keyboard alternative, time/quality scoring and wages, daily shift rule and saved career records. **Live acceptance pending.**
 - [ ] Add bait-shop restocking, dock work, courier and boat maintenance jobs with distinct actions, pay and progression.
 - [x] Maritime Academy Water Safety & Navigation: 8 question bank, 4-question graded lessons, daily attempt policy, first-pass certification/one-time award, stat gains and save migration. **Device QA pending.**
-- [ ] Complete Maritime Academy advanced navigation, clinic, local housing, and patrol/restitution/service behavior. A first playable helm-simulator slice is now implemented; CI and deployed/device QA remain pending.
+- [ ] Complete Maritime Academy advanced navigation suite, clinic, local housing, and patrol/restitution/service behavior. The first playable helm-simulator slice is merged; deployed/device QA remains outstanding.
 - [ ] Add weather/ambient coastal behavior and curated population using existing Harbor assets.
 - [ ] Add local story, missions, town-specific unlocks, water safety and legal/risky alternatives.
 - [ ] Pass the full town release standard from `PLAYABLE_TOWN_RELEASE_STANDARD.md`.
@@ -382,5 +382,5 @@ performance verification. Do not promote an art preview to "playable".
 - [x] Add an 8-second replay cooldown, one successful cash/stat reward per in-game day, best-score/attempt migration inside the existing marineAcademy save object, and regression coverage for course completion, misses, collisions, timeout, rewards and clock rollback.
 - [x] Add the simulator to the full npm quality gate and document its asset, animation, interaction, UI, fallback and performance plans. No GLB or Starter Town geometry was replaced.
 - [x] First CI pass executed the new regression and exposed a floating-point residue at the end of the 8-second replay cooldown; runtime now snaps sub-microsecond remainder to zero. Re-run validation is pending.
-- [ ] Pass the new simulator regression and full GitHub Actions Quality Gate on the corrected head; inspect Runtime Foundation and Quality Gate results before merge.
+- [x] PR #79 merged after the corrected head passed Quality Gate run #1023 and Runtime Foundation run #223; the dedicated simulator regression passed within the full npm check.
 - [ ] Deployed/device QA: Academy unlock and hub, mouse/keyboard steering, touch sliders, gate scoring, reef contacts, failure, replay cooldown, daily reward, and fresh/existing save continuity. No visual or device acceptance claimed.
