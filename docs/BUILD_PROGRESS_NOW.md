@@ -100,7 +100,8 @@ is separately required.
 - [ ] Add real player and NPC water routes, buoy safety signals and water-boundary/recovery rules.
 - [ ] Provide Harbor civic/retail/residential enterable interiors with functional exit registration; no decorative unreachable playable-block buildings.
 - [x] Harbor Catch Market **Dockside Dispatch minigame**: four timed physical crate-handling rounds, independently controlled cold-chain ice chute, 1–4°C safe temperature band, conveyor clock, drag-and-drop handling bays, keyboard alternative, time/quality scoring and wages, daily shift rule and saved career records. **Live acceptance pending.**
-- [ ] Add bait-shop restocking, dock work, courier and boat maintenance jobs with distinct actions, pay and progression.
+- [x] Add the Bluefin Bait & Tackle Restock Rush employment activity: steer a stock cart on two axes, intercept moving bait crates, avoid the wet-floor hazard, match four labeled shelves, earn scored wages and employee bait, and save a once-per-day record. **CI/device QA pending.**
+- [ ] Add dock work, courier and boat maintenance jobs with distinct actions, pay and progression.
 - [x] Maritime Academy Water Safety & Navigation: 8 question bank, 4-question graded lessons, daily attempt policy, first-pass certification/one-time award, stat gains and save migration. **Device QA pending.**
 - [ ] Complete Maritime Academy advanced navigation suite, clinic, local housing, and patrol/restitution/service behavior. The first playable helm-simulator slice is merged; deployed/device QA remains outstanding.
 - [ ] Add weather/ambient coastal behavior and curated population using existing Harbor assets.
@@ -403,3 +404,13 @@ performance verification. Do not promote an art preview to "playable".
 - [x] Extend `check:harbor-water-traffic` with high-speed approaches at 18.1 m for both player/NPC and NPC/NPC pairs. The existing test is already included in the full `npm run check` quality gate.
 - [x] PR #81 merged to main at `e42355f9dac6bb5abda1859ab00dd45bd97fe3d0` after Quality Gate run [#1030](https://github.com/ataymia/zaylinsworld/actions/runs/46479661854) and Runtime Foundation run [#227](https://github.com/ataymia/zaylinsworld/actions/runs/46479661900) both completed successfully. The full `npm run check` quality gate, `audit:characters`, `audit:assets`, and Vite production build passed; the dedicated `check:harbor-water-traffic` regression printed its success line.
 - [ ] Deployed/device QA: verify fast approach braking, two-vessel separation, route resumption after the obstruction clears, authentic GLB loading, and normal player boat travel. No visual or device acceptance claimed.
+
+
+## November 30 Bluefin Bait & Tackle Restock Rush (implementation PR; CI/device QA pending)
+
+- [x] Add a distinct bait-shop employment activity with a continuously moving stock conveyor, steerable cart, four bait types and matching shelves, independent horizontal/vertical movement, pickup/place controls, wet-floor handling risk, missed-crate penalties, scoring, an explicit success/failure results screen and replay on the next in-game day. Completed shift days block clock rollback.
+- [x] Persist shift count, earnings, score, quality, last day and restocked units inside the existing `harborJobs.baitShop` record. Preserve the existing market job record and all legacy save fields; successful shifts award wages and a small employee bait allowance. No new top-level save format.
+- [x] Wire Shift+E at Bluefin Bait & Tackle, keyboard WASD, touch directional controls and the Space pickup/place action into the main world loop. Add `check:harbor-bait-shop` to the full `npm run check` gate.
+- [x] Use procedural canvas UI and existing authored Harbor locations; no GLB, approved blueprint, Starter Town geometry, or paid dependency changed.
+- [ ] Inspect PR Quality Gate and Runtime Foundation; run the dedicated regression and full build on the PR head.
+- [ ] Deployed/device QA: test cart steering, pointer/touch controls, crate interception, shelf alignment, spill handling, cancel/replay, daily lockout, employee bait reward and fresh/existing save continuity. No visual/device acceptance claimed.
