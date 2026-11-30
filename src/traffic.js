@@ -187,6 +187,8 @@ export function buildTrafficControl(scene, { largeWorld = false } = {}) {
     //   car: the traffic car (for per-sign wait bookkeeping)
     //   returns { stop:boolean, holdDist:number }
     mustStop(pos, heading, car, dt) {
+      // Invalid/paused frame durations must never shorten or poison a stop-sign wait.
+      const stepDt = typeof dt === 'number' && Number.isFinite(dt) && dt > 0 ? dt : 0;
       const axis = Math.abs(heading.x) > Math.abs(heading.z) ? 'EW' : 'NS';
       // nearest control point ahead on this approach
       for (const node of [...lights, ...stops]) {
@@ -216,7 +218,7 @@ export function buildTrafficControl(scene, { largeWorld = false } = {}) {
           return { stop: true, holdDist };
         }
         if ((car._stopTimer || 0) > 0) {
-          car._stopTimer -= dt;
+          car._stopTimer = Math.max(0, car._stopTimer - stepDt);
           return { stop: true, holdDist };
         }
         return { stop: false };                                  // waited → go
@@ -229,7 +231,9 @@ export function buildTrafficControl(scene, { largeWorld = false } = {}) {
     // Player-driving law check. NPC traffic uses mustStop(); this watches the
     // player's actual stop-line crossing and reports one offense per junction.
     observeDriver(before, after, speed, car, dt) {
-      if (!car || !before || !after) return null;
+      // A malformed clock step must not turn the violation cooldown into NaN
+      // and silently disable the player's traffic-law enforcement.
+      if (!car || !before || !after || typeof dt !== 'number' || !Number.isFinite(dt) || dt < 0) return null;
       const mx = after.x - before.x;
       const mz = after.z - before.z;
       const distance = Math.hypot(mx, mz);
