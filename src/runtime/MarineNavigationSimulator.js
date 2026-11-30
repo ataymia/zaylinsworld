@@ -23,7 +23,7 @@ export function createMarineNavigationSession(){
   lastSafeX:0,lastSafeZ:0,
   nextGate:0,passed:0,missed:0,collisions:0,
   score:0,lastEvent:'Clear the four channel gates in order.',
-  trail:[{x:0,z:0}],recorded:false,
+  trail:[{x:0,z:0,time:0}],recorded:false,
  };
 }
 
