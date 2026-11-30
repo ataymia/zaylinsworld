@@ -422,3 +422,11 @@ performance verification. Do not promote an art preview to "playable".
 - [x] Add `check:traffic-control` regression coverage for initial phase, valid positive progression, invalid-step invariance, and recovery on the next valid frame. Include it in the full `npm run check` gate.
 - [x] PR #83 merged to main at `d017c34c3ebddffc447bbb391794ffcf4334cb51` after PR Quality Gate run [#1039](https://github.com/ataymia/zaylinsworld/actions/runs/46501431728) and Runtime Foundation run [#234](https://github.com/ataymia/zaylinsworld/actions/runs/46501431613) passed. The full `npm run check` included `check:traffic-control`; its dedicated regression printed the success line. Post-merge Quality Gate [#1040](https://github.com/ataymia/zaylinsworld/actions/runs/46501762021), Runtime Foundation [#235](https://github.com/ataymia/zaylinsworld/actions/runs/46501762016), and GitHub Pages build/deploy [#46501761964](https://github.com/ataymia/zaylinsworld/actions/runs/46501761964) also passed.
 - [ ] Browser/device QA remains required for red/yellow/green timing, background-tab resume, NPC stop-line behavior and player traffic-law observation. CI/deployment workflow success is not visual or device acceptance.
+
+
+## November 30 Harbor safe-zone rescue canonical mooring
+
+- [x] Fix the no-fee rescue path for a serviceable boat already inside the marina docking envelope. It previously returned success without snapping to the canonical slip or clearing sub-2 m/s residual drift, so the interaction could claim the player was home while the saved boat remained offset and moving.
+- [x] Canonicalize position and heading and zero speed on that free path while preserving rider occupancy, fuel, hull, and the player's balance; the player can still disembark through the existing F action.
+- [x] Add a regression for an offset, drifting but dockable boat, including exact slip, heading, zero-speed, occupancy, and no-charge assertions. The existing `check:harbor-boats` command is already part of `npm run check`.
+- [ ] Run PR Quality Gate and Runtime Foundation, inspect results, and verify rescue/disembark/save-reload in the deployed browser and on a physical device. No device acceptance claimed.
