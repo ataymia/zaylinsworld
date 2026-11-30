@@ -23,6 +23,7 @@ import {createMarineNavigationSession,beginMarineNavigationRun,stepMarineNavigat
 import {showMarineAcademyPanel,showMarineAcademyHubPanel,hideMarineAcademyPanel} from './ui/MarineAcademyPanel.js';
 import {showMarineNavigationSimulatorPanel,hideMarineNavigationSimulatorPanel,getMarineNavigationSimulatorInput,clearMarineNavigationSimulatorInput,updateMarineNavigationSimulatorPanel} from './ui/MarineNavigationSimulatorPanel.js';
 import {createHarborBuoyCourse} from './world/HarborBuoyCourse.js';
+import {createHarborWaterTraffic} from './world/HarborWaterTraffic.js';
 import {ensureHarborRaceRecord,beginBuoyRace,tickBuoyRace,abortBuoyRace,BUOY_RACE_CHECKPOINTS} from './runtime/HarborBuoyRace.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
 import { preloadVehicles, swapVehicleVisual, TRAFFIC_FLEET, DRIVABLE_DEFAULT, DEALER_FLEET } from './vehicleKit.js';
@@ -315,6 +316,7 @@ const crossTownNavigation = new StarterTownNavigation({plan: {
 let harborWorld = null;
 let harborRentalBoat = null;
 let harborBuoyCourse = null;
+let harborWaterTraffic = null;
 let buoyRaceSession = null;
 let inBoat = false;
 let harborProductionRequested = false;
@@ -441,6 +443,7 @@ function enterWorld() {
     harborWorld = buildFishingHarbor(scene);
     harborRentalBoat = createHarborRentalBoat(scene);
     harborBuoyCourse = createHarborBuoyCourse(scene);
+    harborWaterTraffic = createHarborWaterTraffic(scene);
     // Feed Harbor's own civic, school, residential and waterfront loops into the
     // SAME scheduling, traffic, driver and pedestrian systems as Starter Town.
     cityNPCs.push(...createCityNPCs(scene,16,HARBOR_PEDESTRIAN_LOOPS));
@@ -6196,11 +6199,17 @@ function animate() {
     harborProductionRequested=true;
     void harborRentalBoat?.hydrate(renderer).then(ready=>debug.set('harborBoatGLB',ready));
     void harborBuoyCourse?.hydrate(renderer).then(ready=>debug.set('harborBuoyGLB',ready));
+    void harborWaterTraffic?.hydrate(renderer).then(ready=>debug.set('harborWaterTrafficGLB',{
+      ready,loaded:harborWaterTraffic?.loadedCount||0,
+    }));
     void harborWorld.hydrate({renderer}).then(result=>debug.set('harborProductionAssets',{
       loaded:result.loaded,planned:result.planned,failed:result.failed.length,
     })).catch(error=>debug.set('harborProductionAssets',{error:String(error)}));
   }
-  if(state.world?.townId==='fishing-harbor')harborWorld?.update?.(dt);
+  if(state.world?.townId==='fishing-harbor'){
+    harborWorld?.update?.(dt);
+    harborWaterTraffic?.update?.(dt,inBoat?state.boating:null,performance.now()*.001);
+  }
   updateMixers(dt);                                  // skinned GLB animations
   for (const g of extraSpinners) g.rotation.y += dt * 0.8;   // idle-spin display models
   // spin any dealership car flagged for preview
