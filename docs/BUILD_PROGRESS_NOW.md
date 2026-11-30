@@ -408,7 +408,7 @@ performance verification. Do not promote an art preview to "playable".
 
 ## November 30 Bluefin Bait & Tackle Restock Rush (implementation PR; CI/device QA pending)
 
-- [x] Add a distinct bait-shop employment activity with a continuously moving stock conveyor, steerable cart, four bait types and matching shelves, independent horizontal/vertical movement, pickup/place controls, wet-floor handling risk, missed-crate penalties, scoring, success/failure and replay on the next in-game day.
+- [x] Add a distinct bait-shop employment activity with a continuously moving stock conveyor, steerable cart, four bait types and matching shelves, independent horizontal/vertical movement, pickup/place controls, wet-floor handling risk, missed-crate penalties, scoring, an explicit success/failure results screen and replay on the next in-game day. Completed shift days block clock rollback.
 - [x] Persist shift count, earnings, score, quality, last day and restocked units inside the existing `harborJobs.baitShop` record. Preserve the existing market job record and all legacy save fields; successful shifts award wages and a small employee bait allowance. No new top-level save format.
 - [x] Wire Shift+E at Bluefin Bait & Tackle, keyboard WASD, touch directional controls and the Space pickup/place action into the main world loop. Add `check:harbor-bait-shop` to the full `npm run check` gate.
 - [x] Use procedural canvas UI and existing authored Harbor locations; no GLB, approved blueprint, Starter Town geometry, or paid dependency changed.
