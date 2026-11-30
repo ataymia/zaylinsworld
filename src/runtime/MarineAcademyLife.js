@@ -20,6 +20,9 @@ export function normalizeMarineAcademyState(value={}){
   lastScore:Math.min(4,integer(input.lastScore)),
   bestScore:Math.min(4,Math.max(integer(input.bestScore),integer(input.lastScore))),
   lastDay:Number.isInteger(input.lastDay)&&input.lastDay>=1?input.lastDay:null,
+  simulatorAttempts:integer(input.simulatorAttempts),
+  simulatorBestScore:Math.min(1000,integer(input.simulatorBestScore)),
+  simulatorRewardDay:Number.isInteger(input.simulatorRewardDay)&&input.simulatorRewardDay>=1?input.simulatorRewardDay:null,
   certified:input.certified===true,
  };
 }
