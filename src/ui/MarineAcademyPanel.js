@@ -26,6 +26,7 @@ export function showMarineAcademyPanel(session,{answer,cancel}={}){
   });
   document.body.appendChild(panel);
  }
+ panel.setAttribute('aria-label','Maritime Academy navigation lesson');
  if(panel.style.display!=='block')previousFocus=document.activeElement;
  const version=++renderVersion;
  const active=()=>version===renderVersion&&panel.style.display==='block';
@@ -92,6 +93,7 @@ export function showMarineAcademyHubPanel({certified=false,upgrade,lesson,simula
   });
   document.body.appendChild(panel);
  }
+ panel.setAttribute('aria-label','Maritime Academy options');
  if(panel.style.display!=='block')previousFocus=document.activeElement;
  const version=++renderVersion;
  const active=()=>version===renderVersion&&panel.style.display==='block';
