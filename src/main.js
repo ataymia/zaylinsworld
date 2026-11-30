@@ -21,7 +21,7 @@ import {showHarborMarketPanel,hideHarborMarketPanel,getHarborMarketPanelInput} f
 import {ensureMarineAcademyState,startMarineLesson,answerMarineLesson} from './runtime/MarineAcademyLife.js';
 import {createMarineNavigationSession,beginMarineNavigationRun,stepMarineNavigationSimulator,tickMarineNavigationCooldown,recordMarineNavigationResult} from './runtime/MarineNavigationSimulator.js';
 import {showMarineAcademyPanel,showMarineAcademyHubPanel,hideMarineAcademyPanel} from './ui/MarineAcademyPanel.js';
-import {showMarineNavigationSimulatorPanel,hideMarineNavigationSimulatorPanel,getMarineNavigationSimulatorInput,updateMarineNavigationSimulatorPanel} from './ui/MarineNavigationSimulatorPanel.js';
+import {showMarineNavigationSimulatorPanel,hideMarineNavigationSimulatorPanel,getMarineNavigationSimulatorInput,clearMarineNavigationSimulatorInput,updateMarineNavigationSimulatorPanel} from './ui/MarineNavigationSimulatorPanel.js';
 import {createHarborBuoyCourse} from './world/HarborBuoyCourse.js';
 import {ensureHarborRaceRecord,beginBuoyRace,tickBuoyRace,abortBuoyRace,BUOY_RACE_CHECKPOINTS} from './runtime/HarborBuoyRace.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
@@ -3092,6 +3092,10 @@ function updateMarineNavigationSimulator(dt){
   const outcome=stepMarineNavigationSimulator(marineNavigationSession,{
    throttle:throttleKey||panelInput.throttle,rudder:rudderKey||panelInput.rudder,
   },dt);
+  if(outcome.type==='countdown'&&marineNavigationSession.phase==='active'){
+   clearMarineNavigationSimulatorInput();
+   for(const key of ['w','s','a','d','arrowup','arrowdown','arrowleft','arrowright'])controls.keys.delete(key);
+  }
   if(outcome.type==='success'||outcome.type==='fail'){
    const record=recordMarineNavigationResult(state,marineNavigationSession);
    notify(outcome.type==='success'
