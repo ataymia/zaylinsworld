@@ -3074,6 +3074,7 @@ function updateHarborBaitShop(dt){
 }
 function beginHarborBoatMaintenanceJob(){
  if(harborBoatMaintenanceSession||harborBoatMaintenanceResultOpen||harborMarketSession||harborBaitShopSession||harborBaitShopResultOpen||fishingSession||marineLessonSession||marineNavigationSession||marineAcademyHubOpen)return;
+ showPrompt(null);
  const result=startHarborBoatMaintenanceShift(state);
  if(result.error){notify('🛠️ Boatworks already completed its repair shift today. Come back tomorrow.');return;}
  harborBoatMaintenanceSession=result;
