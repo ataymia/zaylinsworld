@@ -120,35 +120,41 @@ export function updateCarHUD(info) {
 }
 
 // ── prompt + notifications ───────────────────────────────────────────────────
+let promptSignature = null;
 export function showPrompt(html, key, actions = null) {
   const p = $('prompt');
   if (html) {
-    p.innerHTML = key ? `<span class="key">${key.toUpperCase()}</span>${html}` : html;
-    if (Array.isArray(actions) && actions.length) {
-      p.style.pointerEvents = 'auto';
-      for (const action of actions) {
-        if (typeof action?.onClick !== 'function') continue;
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = action.label || 'Open';
-        button.setAttribute('aria-label', action.label || 'Open interaction');
-        button.style.cssText = 'min-height:30px;margin:4px 0 4px 8px;padding:5px 10px;' +
-          'border:1px solid #7bd8c9;border-radius:8px;background:#164958;color:#fff;' +
-          'font:800 11px system-ui;cursor:pointer;pointer-events:auto';
-        button.addEventListener('click', event => {
-          event.preventDefault();
-          event.stopPropagation();
-          action.onClick();
-        });
-        p.appendChild(button);
+    const hasActions = Array.isArray(actions) && actions.length > 0;
+    const actionLabels = hasActions ? actions.map(action => action.label || 'Open').join('|') : '';
+    const signature = String(key || '') + '::' + String(html) + '::' + actionLabels;
+    if (signature !== promptSignature) {
+      p.innerHTML = key ? `<span class="key">${key.toUpperCase()}</span>${html}` : html;
+      if (hasActions) {
+        for (const action of actions) {
+          if (typeof action?.onClick !== 'function') continue;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = action.label || 'Open';
+          button.setAttribute('aria-label', action.label || 'Open interaction');
+          button.style.cssText = 'min-height:30px;margin:4px 0 4px 8px;padding:5px 10px;' +
+            'border:1px solid #7bd8c9;border-radius:8px;background:#164958;color:#fff;' +
+            'font:800 11px system-ui;cursor:pointer;pointer-events:auto';
+          button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            action.onClick();
+          });
+          p.appendChild(button);
+        }
       }
-    } else {
-      p.style.pointerEvents = '';
+      promptSignature = signature;
     }
+    p.style.pointerEvents = hasActions ? 'auto' : '';
     p.style.display = '';
   } else {
     p.style.display = 'none';
     p.style.pointerEvents = '';
+    promptSignature = null;
   }
 }
 let notifTimer;
