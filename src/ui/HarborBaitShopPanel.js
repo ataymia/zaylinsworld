@@ -9,6 +9,7 @@ let ui = {};
 let currentSession = null;
 let actionFn = null;
 let cancelFn = null;
+let resultMode = false;
 const pointerMoves = new Map();
 const WIDTH = 640;
 const HEIGHT = 360;
@@ -61,10 +62,19 @@ function setup() {
     'border:1px solid #4ca4a9;touch-action:none;background:#123d4b';
   root.append(canvas);
   ctx = canvas.getContext('2d');
+  ui.canvas = canvas;
+  const result = document.createElement('div');
+  result.setAttribute('aria-live', 'polite');
+  result.style.cssText = 'margin:14px 0;padding:16px;border-radius:12px;background:#214d59;' +
+    'border:1px solid #77c9c7;color:#efffff;white-space:pre-line;line-height:1.6;font-size:14px';
+  result.hidden = true;
+  root.append(result);
+  ui.result = result;
 
   const controls = document.createElement('div');
   controls.style.cssText = 'display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:10px';
   const pad = document.createElement('div');
+  ui.pad = pad;
   pad.style.cssText = 'display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,42px);gap:5px';
   const directions = [
     { id: 'up', label: '▲', x: 0, y: -1, col: 2, row: 1 },
@@ -106,12 +116,14 @@ function setup() {
   cancel.style.cssText = 'min-height:48px;flex:1 1 110px;padding:10px;border-radius:12px;' +
     'border:1px solid #8de7e5;background:#1b3d4b;color:#ecf8fc;font-weight:800';
   cancel.addEventListener('click', () => cancelFn?.());
+  ui.cancel = cancel;
   controls.append(pad, action, cancel);
   root.append(controls);
   const help = document.createElement('div');
   help.textContent = 'WASD or touch pad to steer the cart · SPACE or PICK / PLACE to lift and stock · Avoid the wet-floor spill · Match each crate to its shelf';
   help.style.cssText = 'margin-top:9px;color:#b7d9e6;font-size:12px;line-height:1.45';
   root.append(help);
+  ui.help = help;
   document.body.appendChild(root);
 }
 
@@ -179,11 +191,18 @@ export function showHarborBaitShopPanel(session, { action, cancel } = {}) {
   currentSession = session;
   actionFn = action;
   cancelFn = cancel;
+  resultMode = false;
+  ui.result.hidden = true;
+  ui.canvas.style.display = 'block';
+  ui.pad.hidden = false;
+  ui.action.hidden = false;
+  ui.help.hidden = false;
+  ui.cancel.textContent = 'End shift';
   root.style.display = 'block';
   updateHarborBaitShopPanel(session);
 }
 export function updateHarborBaitShopPanel(session) {
-  if (!root || !session) return;
+  if (!root || !session || resultMode) return;
   currentSession = session;
   const orderId = session.orders[session.index];
   const order = BAIT_SHOP_STOCK.find(item => item.id === orderId) || BAIT_SHOP_STOCK[0];
@@ -192,6 +211,29 @@ export function updateHarborBaitShopPanel(session) {
     ' · Cart ' + Math.round(session.cart.x) + ', ' + Math.round(session.cart.y);
   ui.action.textContent = session.carried ? 'PLACE ON SHELF (SPACE)' : 'PICK UP CRATE (SPACE)';
   draw(session);
+}
+export function showHarborBaitShopResultPanel(result, { close } = {}) {
+  if (!root) setup();
+  resultMode = true;
+  currentSession = null;
+  actionFn = null;
+  cancelFn = close;
+  pointerMoves.clear();
+  root.style.display = 'block';
+  ui.canvas.style.display = 'none';
+  ui.result.hidden = false;
+  ui.pad.hidden = true;
+  ui.action.hidden = true;
+  ui.help.hidden = true;
+  ui.cancel.textContent = 'Close results';
+  const title = result.success ? 'RESTOCK SHIFT COMPLETE' : 'RESTOCK SHIFT FAILED';
+  const reward = result.success
+    ? 'Wages: ' + result.payout + ' DreamBucks\nEmployee bait: +' + result.baitBonus
+    : 'No wages earned. Try again on the next in-game day.';
+  ui.result.textContent = title + '\n\nShelves stocked: ' + result.score + '/4' +
+    '\nQuality: ' + result.quality + '/100' +
+    '\nMissed crates: ' + result.missed + ' · Wrong shelves: ' + result.mistakes +
+    '\nWet-floor contacts: ' + result.collisions + '\n\n' + reward;
 }
 export function getHarborBaitShopPanelInput() {
   let moveX = 0;
@@ -204,6 +246,7 @@ export function getHarborBaitShopPanelInput() {
 }
 export function hideHarborBaitShopPanel() {
   if (root) root.style.display = 'none';
+  resultMode = false;
   currentSession = null;
   actionFn = null;
   cancelFn = null;
