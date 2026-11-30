@@ -357,3 +357,7 @@ performance verification. Do not promote an art preview to "playable".
 ## November 29 water boundary contact
 
 - Detect even sub-centimeter outward movement at the water boundary; stop velocity consistently across frame rates. Regression covers reverse recovery. CI and deployed/device QA pending.
+
+## November 29 disconnected Harbor controls
+
+- Treat absent movement controls as neutral input, preserving normal coasting instead of throwing. Regression compares null/undefined input with neutral controls. CI and device QA pending.
