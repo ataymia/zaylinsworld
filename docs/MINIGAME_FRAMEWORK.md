@@ -138,6 +138,40 @@ Marina Buoy Run.
   Results and best score live inside the existing marineAcademy save object;
   one successful run per in-game day earns 30–75 DreamBucks and 3 Smarts.
 
+
+### Fishing Harbor: Bait Shop Restock Rush
+
+The Castaway/Bluefin bait counter now has a distinct employment activity. The
+player drives a stock cart through the back room, catches moving bait crates,
+and places each crate on its matching shelf before the conveyor carries it away.
+
+- **Lifecycle:** daily shift, active timed simulation, four stock orders, success
+  at three or more correct shelves, failure on a poor score or missed work, wages,
+  employee bait allowance, and next-day replay.
+- **Asset plan:** reuses the authored bait-shop location and existing stockroom
+  visual language. The playfield is a lightweight procedural canvas; no GLB,
+  texture pack, or paid asset is added.
+- **Animation plan:** the conveyor and incoming crate move continuously; the cart
+  responds to acceleration and steering; the carried crate follows the forks;
+  the wet-floor zone slows the cart and records a handling penalty.
+- **Interaction plan:** A/D and W/S steer on independent axes; Space or the
+  touch PICK / PLACE control lifts and stocks crates; the on-screen directional
+  pad supports touch. The player must intercept a moving crate, steer around a
+  wet-floor hazard, and align with the correct shelf before placing it.
+- **UI plan:** four labeled shelves, highlighted order, moving conveyor, cart,
+  carried crate, wet-floor warning, timer, score, missed/mistake counters,
+  pickup/place control, directional pad, and shift cancellation.
+- **Fallback plan:** all gameplay visuals are drawn on a local 2D canvas and do
+  not depend on GLB loading, audio, network access, or an external service.
+- **Perf plan:** one 640×360 canvas, one bounded stock list, four orders, capped
+  100 ms simulation steps, and no new Three.js meshes or per-frame allocations
+  beyond the small returned HUD snapshot.
+- **Progression:** the shift record lives inside the existing
+  `harborJobs.baitShop` object. Success pays 20+ DreamBucks based on score and
+  quality, adds one employee bait per correct shelf, and grants a small Smarts
+  increase. A completed shift is limited to once per in-game day; cancelling
+  before completion pays nothing. No top-level save schema is introduced.
+
 ## 5. Runner API (skeleton)
 
 ```js
