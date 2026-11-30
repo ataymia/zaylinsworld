@@ -88,6 +88,16 @@ assert(canDockBoat(stranded.boating));
 assert(stranded.boating.fuel>=25&&stranded.boating.hull>=35);
 assert(stranded.boating.riding,'rescue must preserve vehicle occupancy until F disembark');
 assert(dockHarborBoat(stranded).ok);
+// Free emergency assistance must not erase debt or create a legacy balance.
+for(const balance of [-20,0,24,undefined]){
+ const player=defaultState();
+ player.money=balance;
+ player.boating=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,fuel:0,hull:0});
+ assert.deepEqual(requestHarborBoatRescue(player),{ok:true,fee:0});
+ assert.equal(player.money,balance);
+ assert(canDockBoat(player.boating));
+ assert(player.boating.fuel>=25&&player.boating.hull>=35);
+}
 const rescuer=defaultState();
 rescuer.boating={...normalizeBoatState({owned:true,riding:true,x:-500,z:-3400})};
 const rescueCash=rescuer.money;
