@@ -1,9 +1,13 @@
+import {MARINE_NAVIGATION_GATES,MARINE_NAVIGATION_HAZARDS} from '../runtime/MarineNavigationSimulator.js';
+
 let panel=null,canvas=null,context=null,statusNode=null,statsNode=null;
 let throttleInput=null,rudderInput=null,throttleValue=null,rudderValue=null;
-let resultBox=null,resultTitle=null,resultText=null,cancelButton=null;
-let cancelAction=null,replayAction=null,previousFocus=null;
+let resultBox=null,resultTitle=null,resultText=null,cancelButton=null,startButton=null,replayButton=null;
+let cancelAction=null,replayAction=null,startAction=null,previousFocus=null,currentSession=null;
+let lastPlayedEvent='',lastPlayedPhase='';
 const heldKeys=new Set();
 const KEY_MAP=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
+let audioContext=null;
 function clearHeld(){heldKeys.clear();}
 function keyDown(event){
  const key=String(event.key||'').toLowerCase();
@@ -13,6 +17,19 @@ function keyDown(event){
 function keyUp(event){
  const key=String(event.key||'').toLowerCase();
  if(panel&&panel.style.display==='block'&&KEY_MAP.has(key)){event.preventDefault();heldKeys.delete(key);}
+}
+function tone(frequency){
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio)return;
+  audioContext??=new Audio();
+  if(audioContext.state==='suspended')audioContext.resume();
+  const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
+  oscillator.frequency.value=frequency;gain.gain.setValueAtTime(.035,audioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.12);
+  oscillator.connect(gain);gain.connect(audioContext.destination);
+  oscillator.start();oscillator.stop(audioContext.currentTime+.12);
+ }catch{}
 }
 function element(tag,text){
  const node=document.createElement(tag);
@@ -44,7 +61,7 @@ function buildPanel(){
  canvas=element('canvas');canvas.width=520;canvas.height=300;
  canvas.style.cssText='display:block;width:100%;height:auto;border:1px solid #3b7180;border-radius:12px;background:#071c2a;touch-action:pan-y';
  context=canvas.getContext('2d');
- statusNode=element('p','Clear the four channel gates in order.');
+ statusNode=element('p','Instructions: clear four channel gates in order.');
  statusNode.setAttribute('aria-live','polite');
  statusNode.style.cssText='font-size:13px;color:#a9f1e6;min-height:20px;margin:8px 0 4px';
  statsNode=element('p','Time 80s · Speed 0.0 · Heading 000° · Gates 0/4 · Score 0');
@@ -71,16 +88,17 @@ function buildPanel(){
  buttons.append(button('Center rudder',()=>{rudderInput.value='0';rudderValue.textContent='0.00';}));
  const help=element('p','Keyboard: W/S throttle · A/D rudder · Arrow keys also work. Touch: move the two sliders. Cross each gate with a steady heading and safe speed.');
  help.style.cssText='font-size:12px;color:#b8d1d5;line-height:1.45;margin:6px 0 10px';
+ startButton=button('Start Navigation Run',()=>{tone(520);startAction?.();});
  resultBox=element('div');resultBox.hidden=true;
  resultBox.style.cssText='padding:12px;border:1px solid #4b8c8c;border-radius:12px;background:#103b49;margin:10px 0';
  resultTitle=element('h3','Course result');resultTitle.style.cssText='margin:0 0 5px;font-size:18px';
  resultText=element('p','');resultText.style.cssText='margin:0 0 10px;font-size:13px;line-height:1.4';
  const resultButtons=element('div');resultButtons.style.cssText='display:flex;gap:8px;justify-content:center;flex-wrap:wrap';
- resultButtons.append(button('Replay course',()=>replayAction?.()));
- resultButtons.append(button('Leave simulator',()=>cancelAction?.()));
+ replayButton=button('Replay in 8s',()=>{if(!replayButton.disabled)replayAction?.();});
+ resultButtons.append(replayButton,button('Leave simulator',()=>cancelAction?.()));
  resultBox.append(resultTitle,resultText,resultButtons);
  cancelButton=button('Exit simulator',()=>cancelAction?.());
- panel.append(heading,intro,canvas,statusNode,statsNode,controls,buttons,help,resultBox,cancelButton);
+ panel.append(heading,intro,canvas,statusNode,statsNode,controls,buttons,help,startButton,resultBox,cancelButton);
  window.addEventListener('keydown',keyDown,true);
  window.addEventListener('keyup',keyUp,true);
  window.addEventListener('blur',clearHeld);
@@ -99,14 +117,13 @@ function drawChart(session){
  ctx.strokeStyle='#6aa9a7';ctx.lineWidth=2;ctx.setLineDash([5,5]);
  for(const x of [-28,28]){ctx.beginPath();ctx.moveTo(px(x),py(-5));ctx.lineTo(px(x),py(130));ctx.stroke();}
  ctx.setLineDash([]);
- for(const hazard of [{x:22,z:44,radius:4},{x:-22,z:94,radius:4}]){
+ for(const hazard of MARINE_NAVIGATION_HAZARDS){
   ctx.beginPath();ctx.arc(px(hazard.x),py(hazard.z),hazard.radius/60*plotW,0,Math.PI*2);
   ctx.fillStyle='rgba(211,103,83,.35)';ctx.fill();ctx.strokeStyle='#d77a65';ctx.stroke();
  }
- const gates=[{x:0,z:26,halfWidth:12},{x:11,z:54,halfWidth:12},{x:-10,z:82,halfWidth:12},{x:0,z:112,halfWidth:13}];
- gates.forEach((gate,index)=>{
+ MARINE_NAVIGATION_GATES.forEach((gate,index)=>{
   const y=py(gate.z);ctx.beginPath();ctx.moveTo(px(gate.x-gate.halfWidth),y);ctx.lineTo(px(gate.x+gate.halfWidth),y);
-  ctx.lineWidth=index<session.nextGate?5: index===session.nextGate?6:3;
+  ctx.lineWidth=index<session.nextGate?5:index===session.nextGate?6:3;
   ctx.strokeStyle=index<session.nextGate?'#55d69b':index===session.nextGate?'#ffd36a':'#4e9cae';ctx.stroke();
   ctx.fillStyle='#d8f3ee';ctx.font='11px system-ui';ctx.fillText(String(index+1),px(gate.x+gate.halfWidth)+4,y+4);
  });
@@ -119,43 +136,65 @@ function drawChart(session){
  ctx.fillStyle='#fff3b0';ctx.fill();ctx.strokeStyle='#1b2930';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
  ctx.fillStyle='#d6eeeb';ctx.font='bold 12px system-ui';ctx.fillText('N',w-27,18);
 }
-export function showMarineNavigationSimulatorPanel(session,{cancel,replay}={}){
+export function showMarineNavigationSimulatorPanel(session,{start,cancel,replay}={}){
  if(!panel)buildPanel();
  if(panel.style.display!=='block')previousFocus=document.activeElement;
- cancelAction=cancel;replayAction=replay;panel.style.display='block';
- heldKeys.clear();throttleInput.disabled=false;rudderInput.disabled=false;
+ currentSession=session;startAction=start;cancelAction=cancel;replayAction=replay;
+ panel.style.display='block';heldKeys.clear();
+ throttleInput.disabled=true;rudderInput.disabled=true;
  throttleInput.value='0';rudderInput.value='0';
  throttleValue.textContent='0.00';rudderValue.textContent='0.00';
- resultBox.hidden=true;cancelButton.hidden=false;
+ resultBox.hidden=true;startButton.hidden=false;cancelButton.hidden=false;
+ lastPlayedEvent=session.lastEvent;lastPlayedPhase=session.phase;
  updateMarineNavigationSimulatorPanel(session);
- throttleInput.focus();
+ startButton.focus();
 }
 export function getMarineNavigationSimulatorInput(){
  const throttleKey=(heldKeys.has('w')||heldKeys.has('arrowup')?1:0)-(heldKeys.has('s')||heldKeys.has('arrowdown')?1:0);
  const rudderKey=(heldKeys.has('d')||heldKeys.has('arrowright')?1:0)-(heldKeys.has('a')||heldKeys.has('arrowleft')?1:0);
- return {
-  throttle:throttleKey||Number(throttleInput?.value||0),
-  rudder:rudderKey||Number(rudderInput?.value||0),
- };
+ return {throttle:throttleKey||Number(throttleInput?.value||0),
+  rudder:rudderKey||Number(rudderInput?.value||0)};
 }
 export function updateMarineNavigationSimulatorPanel(session){
  if(!panel||panel.style.display!=='block'||!session)return;
- drawChart(session);
+ currentSession=session;drawChart(session);
  const heading=((session.heading*180/Math.PI)%360+360)%360;
  statsNode.textContent='Time '+Math.max(0,Math.ceil(session.duration-session.elapsed))+'s · Speed '+session.speed.toFixed(1)+
   ' · Heading '+String(Math.round(heading)).padStart(3,'0')+'° · Gates '+session.passed+'/4 · Score '+session.score;
- statusNode.textContent=session.lastEvent;
- const finished=session.phase!=='active';
- resultBox.hidden=!finished;cancelButton.hidden=finished;
- throttleInput.disabled=finished;rudderInput.disabled=finished;
+ const finished=session.phase==='success'||session.phase==='fail';
+ const active=session.phase==='active';
+ startButton.hidden=session.phase!=='instructions';
+ cancelButton.hidden=finished;
+ throttleInput.disabled=!active;rudderInput.disabled=!active;
+ if(session.phase==='instructions')statusNode.textContent='Instructions: use throttle and rudder to cross all four numbered gates. Avoid the red reef zones and keep speed between 1.5 and 9 at each gate.';
+ else if(session.phase==='countdown')statusNode.textContent='Launching in '+Math.ceil(session.countdownRemaining)+'…';
+ else statusNode.textContent=session.lastEvent;
+ if(session.lastEvent!==lastPlayedEvent){
+  if(session.lastEvent.includes('cleared'))tone(740);
+  else if(session.lastEvent.includes('missed')||session.lastEvent.includes('contact'))tone(180);
+  lastPlayedEvent=session.lastEvent;
+ }
+ if(session.phase!==lastPlayedPhase){
+  if(session.phase==='active')tone(520);
+  else if(session.phase==='success')tone(880);
+  else if(session.phase==='fail')tone(140);
+  lastPlayedPhase=session.phase;
+ }
+ resultBox.hidden=!finished;
  if(finished){
   resultTitle.textContent=session.phase==='success'?'🏆 Course cleared':'⚠️ Training ended';
-  resultText.textContent=session.reason+' Final score '+session.score+'/1000 · Gates '+session.passed+'/4 · Contacts '+session.collisions+'.';
+  const remaining=Math.ceil(session.cooldownRemaining||0);
+  resultText.textContent=session.reason+' Final score '+session.score+'/1000 · Gates '+session.passed+'/4 · Contacts '+session.collisions+'. '+
+   (remaining>0?'Replay available in '+remaining+' seconds.':'Replay is ready.');
+  replayButton.disabled=remaining>0;
+  replayButton.textContent=remaining>0?'Replay in '+remaining+'s':'Replay course';
+  replayButton.style.opacity=remaining>0?'.55':'1';
+  replayButton.style.cursor=remaining>0?'not-allowed':'pointer';
  }
 }
 export function hideMarineNavigationSimulatorPanel(){
  if(!panel)return;
- panel.style.display='none';clearHeld();
+ panel.style.display='none';clearHeld();currentSession=null;
  const restore=previousFocus;previousFocus=null;
  if(restore?.isConnected&&typeof restore.focus==='function')restore.focus();
 }
