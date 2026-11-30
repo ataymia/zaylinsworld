@@ -96,7 +96,7 @@ export function stepHarborBoat(boat,input={},dt=0){
  const from={x:boat.x,z:boat.z};
  const proposed={x:boat.x+Math.sin(boat.yaw)*boat.speed*t,z:boat.z+Math.cos(boat.yaw)*boat.speed*t};
  const safe=boatWaterPosition(proposed),collision=boatObstructed(safe),
-   boundary=Math.hypot(proposed.x-safe.x,proposed.z-safe.z)>.01;
+   boundary=proposed.x!==safe.x||proposed.z!==safe.z;
  if(collision||boundary){
    if(collision){
      // Powered contact wears the hull even when collision response resets velocity.

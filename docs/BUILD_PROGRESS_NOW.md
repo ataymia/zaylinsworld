@@ -353,3 +353,7 @@ performance verification. Do not promote an art preview to "playable".
 
 ## November 29 powered boat contact fuel
 - Consume engine fuel during blocked powered contact; regression checks both frame rates and idle contact. CI and deployed/device QA pending.
+
+## November 29 water boundary contact
+
+- Detect even sub-centimeter outward movement at the water boundary; stop velocity consistently across frame rates. Regression covers reverse recovery. CI and deployed/device QA pending.

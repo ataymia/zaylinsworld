@@ -123,6 +123,15 @@ for(const dt of [.05,.01]){
  assert(b.x<99,'reverse must escape pier');
  assert(Math.abs(b.hull-97)<1e-8);
 }
+// Even sub-centimeter outward motion must stop at the water boundary.
+for(const dt of [.05,.01,.001]){
+ const b=normalizeBoatState({owned:true,riding:true,x:HARBOR_WATER_BOUNDS.maxX,z:-3400,yaw:Math.PI/2});
+ assert.equal(stepHarborBoat(b,{f:1},dt).boundary,true);
+ assert.equal(b.speed,0);
+ assert.equal(b.x,HARBOR_WATER_BOUNDS.maxX);
+ stepHarborBoat(b,{f:-1},dt);
+ assert(b.x<HARBOR_WATER_BOUNDS.maxX,'reverse must escape boundary');
+}
 // Paused ticks must not resolve collisions or damage an occupied boat.
 for(const dt of [0,-1,NaN,Infinity,'0.05',true,null]){
  const b=normalizeBoatState({owned:true,riding:true,x:99,z:-2900,speed:8});
