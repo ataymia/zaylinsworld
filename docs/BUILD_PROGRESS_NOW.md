@@ -381,5 +381,6 @@ performance verification. Do not promote an art preview to "playable".
 - [x] Add W/S + A/D and arrow-key controls, independent touch throttle/rudder sliders, neutral/center controls, live chart/heading/speed/time/gate HUD, visual feedback and optional WebAudio cues.
 - [x] Add an 8-second replay cooldown, one successful cash/stat reward per in-game day, best-score/attempt migration inside the existing marineAcademy save object, and regression coverage for course completion, misses, collisions, timeout, rewards and clock rollback.
 - [x] Add the simulator to the full npm quality gate and document its asset, animation, interaction, UI, fallback and performance plans. No GLB or Starter Town geometry was replaced.
-- [ ] Run the new simulator regression and full GitHub Actions Quality Gate on the proposed head; inspect both Runtime Foundation and Quality Gate results before merge.
+- [x] First CI pass executed the new regression and exposed a floating-point residue at the end of the 8-second replay cooldown; runtime now snaps sub-microsecond remainder to zero. Re-run validation is pending.
+- [ ] Pass the new simulator regression and full GitHub Actions Quality Gate on the corrected head; inspect Runtime Foundation and Quality Gate results before merge.
 - [ ] Deployed/device QA: Academy unlock and hub, mouse/keyboard steering, touch sliders, gate scoring, reef contacts, failure, replay cooldown, daily reward, and fresh/existing save continuity. No visual or device acceptance claimed.
