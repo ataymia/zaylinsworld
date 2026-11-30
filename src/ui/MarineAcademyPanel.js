@@ -26,6 +26,7 @@ export function showMarineAcademyPanel(session,{answer,cancel}={}){
   });
   document.body.appendChild(panel);
  }
+ panel.setAttribute('aria-label','Maritime Academy navigation lesson');
  if(panel.style.display!=='block')previousFocus=document.activeElement;
  const version=++renderVersion;
  const active=()=>version===renderVersion&&panel.style.display==='block';
@@ -74,4 +75,63 @@ export function showMarineAcademyPanel(session,{answer,cancel}={}){
   }
  };
  panel.querySelector('button')?.focus();
+}
+
+export function showMarineAcademyHubPanel({certified=false,upgrade,lesson,simulator,cancel}={}){
+ if(!panel){
+  panel=document.createElement('section');
+  panel.id='zw-marine-academy';
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-label','Maritime Academy options');
+  panel.setAttribute('aria-modal','true');
+  Object.assign(panel.style,{
+   position:'fixed',top:'50%',left:'50%',transform:'translate(-50%,-50%)',
+   width:'min(480px,94vw)',maxHeight:'90vh',overflowY:'auto',overscrollBehavior:'contain',boxSizing:'border-box',padding:'24px',zIndex:'186',
+   border:'2px solid #87e2d3',borderRadius:'18px',background:'rgba(10,35,48,.97)',
+   color:'#f3f8f5',fontFamily:'system-ui',boxShadow:'0 18px 48px #000a',
+   textAlign:'center',pointerEvents:'auto',
+  });
+  document.body.appendChild(panel);
+ }
+ panel.setAttribute('aria-label','Maritime Academy options');
+ if(panel.style.display!=='block')previousFocus=document.activeElement;
+ const version=++renderVersion;
+ const active=()=>version===renderVersion&&panel.style.display==='block';
+ panel.replaceChildren();panel.style.display='block';
+ const heading=document.createElement('h2');
+ heading.textContent='🎓 Maritime Academy';
+ heading.style.cssText='font-size:21px;margin:0 0 6px';
+ const intro=document.createElement('p');
+ intro.textContent=certified
+  ?'Choose your next waterfront training activity.'
+  :'Complete the Water Safety & Navigation lesson to unlock the advanced helm simulator.';
+ intro.style.cssText='font-size:13px;color:#c3d7dc;line-height:1.45;margin:6px 0 14px';
+ const makeButton=(label,callback,{disabled=false,quiet=false}={})=>{
+  const item=document.createElement('button');
+  item.type='button';item.textContent=label;item.disabled=disabled;
+  item.style.cssText='display:block;width:100%;margin:9px 0;padding:12px;border:1px solid #87e2d3;border-radius:10px;background:'+
+   (quiet?'transparent':'#205a67')+';color:white;cursor:'+(disabled?'not-allowed':'pointer')+
+   ';min-height:44px;text-align:center;opacity:'+(disabled?'.55':'1');
+  item.addEventListener('click',()=>{if(active()&&!disabled)callback?.();},{once:true});
+  panel.append(item);return item;
+ };
+ panel.append(heading,intro);
+ makeButton('Upgrade fishing rod',upgrade);
+ makeButton('Water Safety & Navigation lesson',lesson);
+ makeButton(certified?'Advanced Helm Simulator':'Advanced Helm Simulator · certificate required',simulator,{disabled:!certified});
+ makeButton('Close Academy',cancel,{quiet:true});
+ panel.onkeydown=(event)=>{
+  if(!active())return;
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();cancel?.();return;}
+  if(event.key!=='Tab')return;
+  const buttons=Array.from(panel.querySelectorAll('button:not([disabled])'));
+  if(!buttons.length)return;
+  const first=buttons[0],last=buttons[buttons.length-1];
+  if(event.shiftKey&&(document.activeElement===first||!panel.contains(document.activeElement))){
+   event.preventDefault();first===last?first.focus():last.focus();
+  }else if(!event.shiftKey&&(document.activeElement===last||!panel.contains(document.activeElement))){
+   event.preventDefault();first.focus();
+  }
+ };
+ panel.querySelector('button:not([disabled])')?.focus();
 }

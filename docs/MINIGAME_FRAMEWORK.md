@@ -95,7 +95,7 @@ Each new minigame must document, in its catalog entry or this file:
 | Town | Minigames |
 |------|-----------|
 | Starter | clippers-lineup, gym-training, food-shift, driving |
-| Fishing | fishing (cast/reel), fish-transform, crab-traps |
+| Fishing | Cast & Reel, Dockside Dispatch, Marina Buoy Run, Maritime Navigation Simulator; future: fish-transform, crab-traps |
 | Dungeon | dungeon-crawl, boss-fight |
 | Obby | obby-course, time-trial |
 | Casino | slots, blackjack, roulette, prize-wheel, arcade |
@@ -104,6 +104,39 @@ Each new minigame must document, in its catalog entry or this file:
 | Rich | golf, yacht-run, car-show |
 
 ---
+
+
+### Fishing Harbor: Maritime Navigation Simulator
+
+The Academy helm simulator is a continuous, skill-based charting course. It is a
+fourth distinct Harbor activity alongside Cast & Reel, Dockside Dispatch, and
+Marina Buoy Run.
+
+- **Lifecycle:** instructions, a three-second launch countdown, active helm
+  simulation, success/failure result, scored reward, and an eight-second replay
+  cooldown.
+- **Asset plan:** reuses the existing authentic Harbor boat GLB in the world.
+  The training chart, channel gates, reef markers, and boat token are procedural
+  2D drawing; no replacement or generated binary asset is introduced.
+- **Animation plan:** the chart boat rotates with heading, its wake/trail follows
+  the simulated route, and gate/contact/result states change color. No new
+  AnimationController clip is required.
+- **Interaction plan:** W/S or Up/Down throttle, A/D or Left/Right rudder, plus
+  independent touch-friendly throttle and rudder sliders and neutral/center
+  controls. The player must continuously steer through four offset channel gates,
+  manage speed, and avoid reef/boundary contacts.
+- **UI plan:** live chart, numbered gate markers, reefs, boat trail, heading,
+  speed, remaining time, gate count, score, accessible status feedback, optional
+  short WebAudio cues, result summary, and cooldown-gated replay.
+- **Fallback plan:** the chart is fully procedural and does not depend on a
+  network asset, GLB download, audio device, or external service. If WebAudio is
+  unavailable, visual and screen-reader feedback remains.
+- **Perf plan:** one 520×300 2D canvas and a small DOM panel; simulation steps are
+  capped at 50 ms and the trail is bounded to 100 samples. No additional Three.js
+  meshes, workers, or per-frame asset loads are created.
+- **Progression:** a passed Water Safety certificate unlocks the simulator.
+  Results and best score live inside the existing marineAcademy save object;
+  one successful run per in-game day earns 30–75 DreamBucks and 3 Smarts.
 
 ## 5. Runner API (skeleton)
 
