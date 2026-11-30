@@ -155,6 +155,14 @@ for(const yaw of [101*Math.PI+.3,-101*Math.PI-.3]){
  assert(Math.abs(Math.cos(b.yaw)-Math.cos(yaw))<1e-10);
  assert(b.yaw>=0&&b.yaw<2*Math.PI);
 }
+// Disabled craft coast without powered steering until serviced or rescued.
+for(const condition of [{fuel:0},{hull:0}]){
+ const b=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,yaw:Math.PI,speed:4,...condition});
+ const yaw=b.yaw;
+ stepHarborBoat(b,{f:1,s:1},.05);
+ assert.equal(b.yaw,yaw);
+ assert(b.speed<4&&b.speed>0);
+}
 const turning=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,yaw:.01,speed:4});
 stepHarborBoat(turning,{f:1,s:1},.05);
 assert(turning.yaw>6&&turning.yaw<2*Math.PI);
