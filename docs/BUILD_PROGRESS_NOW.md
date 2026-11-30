@@ -432,12 +432,13 @@ performance verification. Do not promote an art preview to "playable".
 - [ ] Run PR Quality Gate and Runtime Foundation, inspect results, and verify rescue/disembark/save-reload in the deployed browser and on a physical device. No device acceptance claimed.
 
 
-## November 30 Harbor Boatworks Precision Repair (PR validation pending; deployed/device QA pending)
+## November 30 Harbor Boatworks Precision Repair (PR #85 merged; PR CI passed; post-merge CI and deployed/device QA pending)
 
 - [x] Add a distinct employment shift at the existing Bay Boat Rentals service point: steer a repair head to three moving hull targets, select the correct sander/wrench/sealant tool, manage each station's pressure band, and cool the tool between passes.
 - [x] Add continuous two-axis repair-head movement, per-station progress, heat/overheat failure, wrong-tool penalties, a 72-second shift, quality scoring, success/failure results and a 30–72 DreamBuck success payout.
 - [x] Persist attempts, best score/quality, earnings, last payout, last completed day and total repairs inside the existing harborJobs.boatMaintenance record. Preserve market and bait-shop records; same-day replay and clock rollback are blocked. Cancellation before completion does not consume the daily attempt.
 - [x] Add keyboard (WASD/arrows, 1–3 tools, Q/R pressure, hold Space) and touch launch, directional, tool, pressure and repair controls. Prompt action rendering is cached so touch buttons remain mounted between frames. No GLB, approved blueprint, Starter Town geometry, paid dependency or top-level save schema changed.
 - [x] Add check:harbor-boat-maintenance to the full npm run check quality gate.
-- [ ] Run PR Quality Gate and Runtime Foundation; fix any failures before merge.
+- [x] PR #85 merged after Quality Gate run 46525140866, Runtime Foundation run 46525140905 and Cloudflare Pages preview check passed. The dedicated boat-maintenance regression and full npm run check passed on the final PR head.
+- [ ] Inspect post-merge main Quality Gate, Runtime Foundation and build/deployment workflows before marking main validation complete.
 - [ ] Deployed/device QA: verify Shift+R launch at Bay Boat Rentals, touch/keyboard controls, moving target alignment, tool/pressure feedback, overheat failure, wages, daily lockout and existing/fresh save continuity. No visual or device acceptance claimed.
