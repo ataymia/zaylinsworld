@@ -102,7 +102,7 @@ is separately required.
 - [x] Harbor Catch Market **Dockside Dispatch minigame**: four timed physical crate-handling rounds, independently controlled cold-chain ice chute, 1–4°C safe temperature band, conveyor clock, drag-and-drop handling bays, keyboard alternative, time/quality scoring and wages, daily shift rule and saved career records. **Live acceptance pending.**
 - [ ] Add bait-shop restocking, dock work, courier and boat maintenance jobs with distinct actions, pay and progression.
 - [x] Maritime Academy Water Safety & Navigation: 8 question bank, 4-question graded lessons, daily attempt policy, first-pass certification/one-time award, stat gains and save migration. **Device QA pending.**
-- [ ] Add Maritime Academy advanced navigation/simulator, clinic, local housing, and patrol/restitution/service behavior.
+- [ ] Complete Maritime Academy advanced navigation, clinic, local housing, and patrol/restitution/service behavior. A first playable helm-simulator slice is now implemented; CI and deployed/device QA remain pending.
 - [ ] Add weather/ambient coastal behavior and curated population using existing Harbor assets.
 - [ ] Add local story, missions, town-specific unlocks, water safety and legal/risky alternatives.
 - [ ] Pass the full town release standard from `PLAYABLE_TOWN_RELEASE_STANDARD.md`.
@@ -373,4 +373,13 @@ performance verification. Do not promote an art preview to "playable".
 
 ## November 30 zero-cost marina service
 
-- Allow free service for indebted players without changing their balance; paid service still requires funds. Regression covers both cases. CI and deployed/device QA pending.
+- PR #78 merged after Quality Gate and Runtime Foundation passed. Free service for indebted players preserves their balance; paid service still requires funds. Regression covers both cases. Deployed/device QA remains outstanding.
+
+## November 30 Maritime Academy helm simulator (implementation branch; CI/device QA pending)
+
+- [x] Add an advanced charting/helm activity unlocked by the existing Water Safety certificate: instructions, 3-second countdown, continuous throttle/rudder simulation, four offset channel gates, reef/boundary hazards, speed/heading grading, score, success/failure and result screen.
+- [x] Add W/S + A/D and arrow-key controls, independent touch throttle/rudder sliders, neutral/center controls, live chart/heading/speed/time/gate HUD, visual feedback and optional WebAudio cues.
+- [x] Add an 8-second replay cooldown, one successful cash/stat reward per in-game day, best-score/attempt migration inside the existing marineAcademy save object, and regression coverage for course completion, misses, collisions, timeout, rewards and clock rollback.
+- [x] Add the simulator to the full npm quality gate and document its asset, animation, interaction, UI, fallback and performance plans. No GLB or Starter Town geometry was replaced.
+- [ ] Run the new simulator regression and full GitHub Actions Quality Gate on the proposed head; inspect both Runtime Foundation and Quality Gate results before merge.
+- [ ] Deployed/device QA: Academy unlock and hub, mouse/keyboard steering, touch sliders, gate scoring, reef contacts, failure, replay cooldown, daily reward, and fresh/existing save continuity. No visual or device acceptance claimed.
