@@ -145,9 +145,10 @@ The Castaway/Bluefin bait counter now has a distinct employment activity. The
 player drives a stock cart through the back room, catches moving bait crates,
 and places each crate on its matching shelf before the conveyor carries it away.
 
-- **Lifecycle:** daily shift, active timed simulation, four stock orders, success
-  at three or more correct shelves, failure on a poor score or missed work, wages,
-  employee bait allowance, and next-day replay.
+- **Lifecycle:** daily shift, active timed simulation, four stock orders, explicit
+  success/failure results screen, success at three or more correct shelves, wages,
+  employee bait allowance, and next-day replay. A recorded shift day also blocks
+  clock rollback from reopening the same completed shift.
 - **Asset plan:** reuses the authored bait-shop location and existing stockroom
   visual language. The playfield is a lightweight procedural canvas; no GLB,
   texture pack, or paid asset is added.
