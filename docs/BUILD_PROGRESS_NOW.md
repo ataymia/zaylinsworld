@@ -429,7 +429,8 @@ performance verification. Do not promote an art preview to "playable".
 - [x] Fix the no-fee rescue path for a serviceable boat already inside the marina docking envelope. It previously returned success without snapping to the canonical slip or clearing sub-2 m/s residual drift, so the interaction could claim the player was home while the saved boat remained offset and moving.
 - [x] Canonicalize position and heading and zero speed on that free path while preserving rider occupancy, fuel, hull, and the player's balance; the player can still disembark through the existing F action.
 - [x] Add a regression for an offset, drifting but dockable boat, including exact slip, heading, zero-speed, occupancy, and no-charge assertions. The existing `check:harbor-boats` command is already part of `npm run check`.
-- [ ] Run PR Quality Gate and Runtime Foundation, inspect results, and verify rescue/disembark/save-reload in the deployed browser and on a physical device. No device acceptance claimed.
+- [x] PR #84 merged to main at `ead7ae7b7151cca14a1883d34059b600d080072e`; Quality Gate run [#1042](https://github.com/ataymia/zaylinsworld/actions/runs/46512979139) and Runtime Foundation run [#236](https://github.com/ataymia/zaylinsworld/actions/runs/46512979142) passed. Cloudflare Pages preview deployment succeeded for the merged rescue fix.
+- [ ] Deployed rescue/disembark/save-reload playthrough and physical-device QA remain outstanding; deployment success is not gameplay acceptance.
 
 
 ## November 30 Harbor Boatworks Precision Repair (PR #85 merged; PR and main CI passed; deployed/device QA pending)
@@ -443,9 +444,10 @@ performance verification. Do not promote an art preview to "playable".
 - [x] Post-merge main Quality Gate run 46525515530, Runtime Foundation run 46525467567 and GitHub Pages deployment run 46525515605 passed. Cloudflare Pages PR preview check also passed. Expanded Asset Library validation run 46525467551 passed; the PR changed no asset files.
 - [ ] Deployed/device QA: verify Shift+R launch at Bay Boat Rentals, touch/keyboard controls, moving target alignment, tool/pressure feedback, overheat failure, wages, daily lockout and existing/fresh save continuity. No visual or device acceptance claimed.
 
-## November 30 Starter Town traffic-law timer integrity (implementation branch; CI pending)
+## November 30 Starter Town traffic-law timer integrity (PR #86 merged; CI passed; browser/device QA pending)
 
 - [x] Ignore non-finite, negative, and non-number elapsed steps when advancing a vehicle's stop-sign dwell timer; a malformed frame can no longer turn the remaining dwell into NaN and release an NPC early.
 - [x] Reject invalid player observation steps before touching the six-second traffic-violation cooldown or stop-line dwell records; a hidden-tab/malformed tick can no longer poison the cooldown and permit duplicate immediate offenses.
 - [x] Extend `check:traffic-control` with invalid-step matrices for stop-sign dwell and player violation cooldown, including recovery under valid elapsed time. The test remains in the full `npm run check` gate.
-- [ ] PR Quality Gate and Runtime Foundation validation, plus deployed stop-sign/NPC/player traffic-law browser and device QA. No visual/device acceptance claimed.
+- [x] PR #86 merged to main at `2e4162fe50b7e93b5c558cf522c497430cfcdbc9`. Quality Gate run [#1057](https://github.com/ataymia/zaylinsworld/actions/runs/46533413836) and Runtime Foundation run [#247](https://github.com/ataymia/zaylinsworld/actions/runs/46533413915) passed. The dedicated `check:traffic-control` regression ran inside the full quality gate and printed its success line.
+- [ ] Deployed stop-sign/NPC/player traffic-law browser and device QA remains outstanding. No visual/device acceptance claimed.
