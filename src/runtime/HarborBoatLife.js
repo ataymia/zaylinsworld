@@ -72,7 +72,12 @@ export function requestHarborBoatRescue(state){
  const b=ensureBoatState(state);
  if(!b.riding)return {ok:false,reason:'not-aboard'};
  // An already safe, serviceable boat does not need another paid tow.
- if(canDockBoat(b)&&b.fuel>=25&&b.hull>=35)return {ok:true,fee:0};
+ if(canDockBoat(b)&&b.fuel>=25&&b.hull>=35){
+   // A free safe-zone rescue still completes the return: canonicalize the
+   // slip and cancel residual drift without disembarking the player.
+   Object.assign(b,{x:HARBOR_BOAT_DOCK.x,z:HARBOR_BOAT_DOCK.z,yaw:Math.PI,speed:0});
+   return {ok:true,fee:0};
+ }
  const fee=(state.money||0)>=25?25:0;
  if(fee>0)state.money-=fee;
  Object.assign(b,{x:HARBOR_BOAT_DOCK.x,z:HARBOR_BOAT_DOCK.z,
