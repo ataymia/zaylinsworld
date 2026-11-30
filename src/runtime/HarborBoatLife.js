@@ -62,7 +62,7 @@ export function serviceDockedBoat(state){
  // A new rental already includes a fully serviced boat. Never charge for an expired rental.
  if(!b.owned&&b.rentalDay!==day)return {ok:true,cost:0};
  const cost=Math.ceil((100-b.fuel)*.8+(100-b.hull)*1.5);
- if((state.money||0)<cost)return {ok:false,reason:'need-service-funds',cost};
+ if(cost>0&&(state.money||0)<cost)return {ok:false,reason:'need-service-funds',cost};
  if(cost>0)state.money-=cost;
  b.fuel=100;b.hull=100;return {ok:true,cost};
 }

@@ -370,3 +370,7 @@ performance verification. Do not promote an art preview to "playable".
 
 - PR #76 merged after Quality Gate and Runtime Foundation passed.
 - Free emergency towing preserves existing debt, small balances and missing legacy balances; paid towing still deducts its fee. Regression covers free recovery and existing paid tow behavior. CI and deployed/device QA pending.
+
+## November 30 zero-cost marina service
+
+- Allow free service for indebted players without changing their balance; paid service still requires funds. Regression covers both cases. CI and deployed/device QA pending.
