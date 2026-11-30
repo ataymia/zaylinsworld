@@ -384,3 +384,14 @@ performance verification. Do not promote an art preview to "playable".
 - [x] First CI pass executed the new regression and exposed a floating-point residue at the end of the 8-second replay cooldown; runtime now snaps sub-microsecond remainder to zero. Re-run validation is pending.
 - [x] PR #79 merged after the corrected head passed Quality Gate run #1023 and Runtime Foundation run #223; the dedicated simulator regression passed within the full npm check.
 - [ ] Deployed/device QA: Academy unlock and hub, mouse/keyboard steering, touch sliders, gate scoring, reef contacts, failure, replay cooldown, daily reward, and fresh/existing save continuity. No visual or device acceptance claimed.
+
+## November 30 Harbor NPC water traffic (PR/CI/device QA pending)
+
+- [x] Add two autonomous watercraft with distinct roles and existing authentic GLB models: Harbor Patrol vessel on the eastern channel and Maritime Academy training launch on the western channel.
+- [x] Add closed multi-waypoint routes entirely inside the authored Harbor water bounds, with route validation against existing pier/mooring obstruction geometry.
+- [x] Add continuous heading/speed control, waypoint progression, player-boat separation and NPC-to-NPC braking; invalid/paused frame steps remain inert.
+- [x] Keep a procedural fallback hull visible while authentic GLBs load or if a model request fails. NPC traffic is transient and does not alter player saves, boat ownership, Starter Town geometry or approved blueprints.
+- [x] Add check:harbor-water-traffic and include it in the full npm run check quality gate.
+- [ ] Inspect the new GitHub Actions run and correct any failed assertions before merge.
+- [ ] Deployed/device QA: verify both authored vessel types load, route loops remain clear, NPCs brake for the player and one another, Harbor travel remains stable, and Starter Town is unaffected. No visual/device acceptance claimed.
+
