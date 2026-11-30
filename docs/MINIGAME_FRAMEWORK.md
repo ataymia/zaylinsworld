@@ -194,3 +194,39 @@ The runner is intentionally engine-agnostic and **not imported by the game yet**
 so adding it changes nothing at runtime. Wire the **gym** or **fishing** game
 first (reusing the timing-game pattern), verify the shared flow, then port the
 rest.
+
+
+### Fishing Harbor: Boatworks Precision Repair (employment activity)
+
+Bay Boat Rentals now offers a hands-on Boatworks employment shift through the
+existing service counter. This is a career activity separate from the four core
+Harbor minigames listed above.
+
+- **Lifecycle:** daily shift, continuous three-station repair simulation,
+  success/failure result, quality-based wages, and next-day replay. A completed
+  attempt blocks same-day replay and clock rollback; cancelling before a result
+  does not consume the daily attempt.
+- **Asset plan:** uses the existing authored Harbor service location and existing
+  boatworks prop library (tool cart, engine stand, and parts shelf) for world
+  dressing. The repair diagram is procedural canvas UI; no GLB is replaced or
+  generated and no paid asset is added.
+- **Animation plan:** three work targets drift slightly while the repair head
+  moves with acceleration; station progress and tool heat animate continuously.
+  No new AnimationController clip is required.
+- **Interaction plan:** WASD/arrow keys or a touch directional pad steer the
+  repair head; 1/2/3 select deck sander, torque wrench, or marine sealant; Q/R
+  adjust pressure; holding Space or the touch repair button applies the tool.
+  Each station requires the correct tool, target alignment, and a station-specific
+  pressure band. Excess pressure overheats the tool; releasing it cools the head.
+- **UI plan:** hull repair diagram, moving work rings, per-station progress,
+  selected tool, pressure and heat gauges, timer, score, mistakes, success/failure
+  results, accessible controls, and cancellation.
+- **Fallback plan:** the complete repair surface is drawn locally on one canvas;
+  it does not depend on GLB hydration, WebAudio, network access, or an external
+  service.
+- **Perf plan:** one 640×360 canvas, three fixed work stations, capped 100 ms
+  simulation steps, and no new Three.js meshes or per-frame asset loads.
+- **Progression:** shift records live inside the existing harborJobs.boatMaintenance
+  object. Successful completion of all three repairs pays 30–72 DreamBucks based
+  on quality and grants existing energy/hygiene/smarts stat changes. Failed
+  shifts pay nothing. No top-level save schema is introduced.
