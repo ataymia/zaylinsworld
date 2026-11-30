@@ -19,7 +19,9 @@ import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/F
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
 import {showHarborMarketPanel,hideHarborMarketPanel,getHarborMarketPanelInput} from './ui/HarborMarketPanel.js';
 import {ensureMarineAcademyState,startMarineLesson,answerMarineLesson} from './runtime/MarineAcademyLife.js';
-import {showMarineAcademyPanel,hideMarineAcademyPanel} from './ui/MarineAcademyPanel.js';
+import {createMarineNavigationSession,stepMarineNavigationSimulator,recordMarineNavigationResult} from './runtime/MarineNavigationSimulator.js';
+import {showMarineAcademyPanel,showMarineAcademyHubPanel,hideMarineAcademyPanel} from './ui/MarineAcademyPanel.js';
+import {showMarineNavigationSimulatorPanel,hideMarineNavigationSimulatorPanel,getMarineNavigationSimulatorInput,updateMarineNavigationSimulatorPanel} from './ui/MarineNavigationSimulatorPanel.js';
 import {createHarborBuoyCourse} from './world/HarborBuoyCourse.js';
 import {ensureHarborRaceRecord,beginBuoyRace,tickBuoyRace,abortBuoyRace,BUOY_RACE_CHECKPOINTS} from './runtime/HarborBuoyRace.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
@@ -319,6 +321,8 @@ let harborProductionRequested = false;
 let fishingSession = null;
 let harborMarketSession = null;
 let marineLessonSession = null;
+let marineNavigationSession = null;
+let marineAcademyHubOpen = false;
 let fishingBobber = null;
 let debugBadge = null;           // debug panel API (initDebugBadge → { toggle })
 let monsters = [];               // active Monster Mode creatures
@@ -3037,6 +3041,66 @@ function chooseMarineAcademyAnswer(choice){
  notify(outcome.correct?'✅ Correct. '+outcome.explanation:'📖 Review: '+outcome.explanation);
  showMarineAcademyPanel(marineLessonSession,{answer:chooseMarineAcademyAnswer,cancel:cancelMarineAcademyLesson});
 }
+
+function openMarineAcademyHub(){
+ if(marineAcademyHubOpen||marineLessonSession||marineNavigationSession||harborMarketSession||fishingSession)return;
+ const progress=ensureMarineAcademyState(state);
+ marineAcademyHubOpen=true;
+ showMarineAcademyHubPanel({
+  certified:progress.certified,
+  upgrade:()=>{marineAcademyHubOpen=false;hideMarineAcademyPanel();handleHarborAction({kind:'academy'});},
+  lesson:()=>{marineAcademyHubOpen=false;hideMarineAcademyPanel();beginMarineAcademyLesson();},
+  simulator:()=>{marineAcademyHubOpen=false;hideMarineAcademyPanel();beginMarineNavigationSimulator();},
+  cancel:()=>{marineAcademyHubOpen=false;hideMarineAcademyPanel();},
+ });
+}
+function beginMarineNavigationSimulator(){
+ if(marineNavigationSession||marineLessonSession||marineAcademyHubOpen||harborMarketSession||fishingSession)return;
+ const progress=ensureMarineAcademyState(state);
+ if(!progress.certified){
+  notify('🎓 Earn the Water Safety certificate before using the advanced helm simulator.');
+  return;
+ }
+ marineNavigationSession=createMarineNavigationSession();
+ showMarineNavigationSimulatorPanel(marineNavigationSession,{
+  cancel:cancelMarineNavigationSimulator,replay:replayMarineNavigationSimulator,
+ });
+ notify('🧭 Helm simulator ready. W/S throttle, A/D rudder, or use the touch sliders.');
+}
+function cancelMarineNavigationSimulator(){
+ if(!marineNavigationSession)return;
+ marineNavigationSession=null;hideMarineNavigationSimulatorPanel();
+ notify('🧭 Navigation practice closed.');
+}
+function replayMarineNavigationSimulator(){
+ if(!marineNavigationSession)return;
+ marineNavigationSession=createMarineNavigationSession();
+ showMarineNavigationSimulatorPanel(marineNavigationSession,{
+  cancel:cancelMarineNavigationSimulator,replay:replayMarineNavigationSimulator,
+ });
+}
+function updateMarineNavigationSimulator(dt){
+ if(!marineNavigationSession)return;
+ if(marineNavigationSession.phase==='active'){
+  const panelInput=getMarineNavigationSimulatorInput();
+  const throttleKey=(controls.keys.has('w')||controls.keys.has('arrowup')?1:0)-
+   (controls.keys.has('s')||controls.keys.has('arrowdown')?1:0);
+  const rudderKey=(controls.keys.has('d')||controls.keys.has('arrowright')?1:0)-
+   (controls.keys.has('a')||controls.keys.has('arrowleft')?1:0);
+  const outcome=stepMarineNavigationSimulator(marineNavigationSession,{
+   throttle:throttleKey||panelInput.throttle,rudder:rudderKey||panelInput.rudder,
+  },dt);
+  if(outcome.type==='success'||outcome.type==='fail'){
+   const record=recordMarineNavigationResult(state,marineNavigationSession);
+   notify(outcome.type==='success'
+    ?'🏆 Navigation course cleared! '+outcome.score+'/1000 · '+(record.awarded?'Earned '+record.awarded+' DreamBucks and 3 Smarts.':'Daily reward already claimed; practice record saved.')
+    :'⚠️ Navigation training ended: '+outcome.reason+' Score '+outcome.score+'/1000.');
+   saveNow();
+  }
+ }
+ updateMarineNavigationSimulatorPanel(marineNavigationSession);
+}
+
 function fishingPress() {
  if(!fishingSession||!['waiting','bite'].includes(fishingSession.phase))return;
  const result=pressFishing(fishingSession,state);
@@ -5783,9 +5847,15 @@ function handleInteraction(clicked = false) {
   if(harborAction){
     showPrompt(harborAction.kind==='fish'?'Cast at '+harborAction.name
       :harborAction.kind==='sell'?'Sell fish (E) · Work sorting shift (Shift+E)'
-      :harborAction.kind==='academy'?'Upgrade rod (E) · Navigation class (Shift+E)'
+      :harborAction.kind==='academy'?'Academy options (tap) · Helm simulator (N) · Rod (E) · Lesson (Shift+E)'
       :harborAction.kind==='boats'?'Rent boat (E 45) · Buy (Shift+E 450) · Service (R)'
       :harborAction.name,'e');
+    if(harborAction.kind==='academy'&&controls.consumePress('n')){
+      if(ensureMarineAcademyState(state).certified)beginMarineNavigationSimulator();
+      else openMarineAcademyHub();
+      return;
+    }
+    if(harborAction.kind==='academy'&&clicked){openMarineAcademyHub();return;}
     if(harborAction.kind==='boats'&&controls.consumePress('r')){
       const result=serviceDockedBoat(state);
       notify(result.ok?'🛠️ Boat serviced for '+result.cost+' DreamBucks.':'🛠️ Dock the boat and bring enough DreamBucks for repairs.');
@@ -6129,6 +6199,7 @@ function animate() {
   if (interiors) Object.values(interiors.byId).forEach(intr => intr.stations.forEach(st => { if (st.mesh && st.mesh.userData.spin) st.mesh.rotation.y += 0.02; }));
 
   updateHarborFishing(dt);
+  updateMarineNavigationSimulator(dt);
   if(harborMarketSession){
     const result=tickHarborMarketShift(state,harborMarketSession,dt,{
       cooling:controls.keys.has('c')||getHarborMarketPanelInput().cooling,
@@ -6153,7 +6224,7 @@ function animate() {
       chooseMarineAcademyAnswer(i);break;
     }
   }
-  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!marineLessonSession || !!minimap?.isExpanded();
+  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
   // collectible gems: always bob/twinkle; only collectible while on foot in the city
   if (cityGems.length) {
     const pp = (!busy && !inCar && area === 'city' && player) ? player.group.position : null;
