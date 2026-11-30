@@ -101,7 +101,7 @@ is separately required.
 - [ ] Provide Harbor civic/retail/residential enterable interiors with functional exit registration; no decorative unreachable playable-block buildings.
 - [x] Harbor Catch Market **Dockside Dispatch minigame**: four timed physical crate-handling rounds, independently controlled cold-chain ice chute, 1–4°C safe temperature band, conveyor clock, drag-and-drop handling bays, keyboard alternative, time/quality scoring and wages, daily shift rule and saved career records. **Live acceptance pending.**
 - [x] Add the Bluefin Bait & Tackle Restock Rush employment activity: steer a stock cart on two axes, intercept moving bait crates, avoid the wet-floor hazard, match four labeled shelves, earn scored wages and employee bait, and save a once-per-day record. **CI/device QA pending.**
-- [ ] Add dock work, courier and boat maintenance jobs with distinct actions, pay and progression.
+- [x] Add the Boatworks Precision Repair employment shift with three tool-specific moving work targets, pressure/heat management, scoring, failure, touch/keyboard controls, quality wages and save-safe daily progression. Dock work and courier delivery remain outstanding.
 - [x] Maritime Academy Water Safety & Navigation: 8 question bank, 4-question graded lessons, daily attempt policy, first-pass certification/one-time award, stat gains and save migration. **Device QA pending.**
 - [ ] Complete Maritime Academy advanced navigation suite, clinic, local housing, and patrol/restitution/service behavior. The first playable helm-simulator slice is merged; deployed/device QA remains outstanding.
 - [ ] Add weather/ambient coastal behavior and curated population using existing Harbor assets.
@@ -430,3 +430,14 @@ performance verification. Do not promote an art preview to "playable".
 - [x] Canonicalize position and heading and zero speed on that free path while preserving rider occupancy, fuel, hull, and the player's balance; the player can still disembark through the existing F action.
 - [x] Add a regression for an offset, drifting but dockable boat, including exact slip, heading, zero-speed, occupancy, and no-charge assertions. The existing `check:harbor-boats` command is already part of `npm run check`.
 - [ ] Run PR Quality Gate and Runtime Foundation, inspect results, and verify rescue/disembark/save-reload in the deployed browser and on a physical device. No device acceptance claimed.
+
+
+## November 30 Harbor Boatworks Precision Repair (PR validation pending; deployed/device QA pending)
+
+- [x] Add a distinct employment shift at the existing Bay Boat Rentals service point: steer a repair head to three moving hull targets, select the correct sander/wrench/sealant tool, manage each station's pressure band, and cool the tool between passes.
+- [x] Add continuous two-axis repair-head movement, per-station progress, heat/overheat failure, wrong-tool penalties, a 72-second shift, quality scoring, success/failure results and a 30–72 DreamBuck success payout.
+- [x] Persist attempts, best score/quality, earnings, last payout, last completed day and total repairs inside the existing harborJobs.boatMaintenance record. Preserve market and bait-shop records; same-day replay and clock rollback are blocked. Cancellation before completion does not consume the daily attempt.
+- [x] Add keyboard (WASD/arrows, 1–3 tools, Q/R pressure, hold Space) and touch directional/tool/pressure/repair controls. No GLB, approved blueprint, Starter Town geometry, paid dependency or top-level save schema changed.
+- [x] Add check:harbor-boat-maintenance to the full npm run check quality gate.
+- [ ] Run PR Quality Gate and Runtime Foundation; fix any failures before merge.
+- [ ] Deployed/device QA: verify Shift+R launch at Bay Boat Rentals, touch/keyboard controls, moving target alignment, tool/pressure feedback, overheat failure, wages, daily lockout and existing/fresh save continuity. No visual or device acceptance claimed.
