@@ -6252,7 +6252,7 @@ function animate() {
     let interactClick = false;
     if (!inCar && !inBoat && player && currentWeapon().id === 'fists' && firePressed) {
       const nearNow = manager.findNearest(player.group.position, area);
-      if (nearNow) interactClick = true;
+      if (nearNow||harborInteractionAt(player.group.position)) interactClick = true;
     }
     if (!inCar && !inBoat) updateWeapons(dt, { fireHeld, firePressed: firePressed && !interactClick, reloadPressed });
     firePressed = false; reloadPressed = false;
