@@ -19,7 +19,7 @@ import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/F
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
 import {showHarborMarketPanel,hideHarborMarketPanel,getHarborMarketPanelInput} from './ui/HarborMarketPanel.js';
 import {startHarborBaitShopShift,stepHarborBaitShopShift,actHarborBaitShopShift} from './runtime/HarborBaitShopJob.js';
-import {showHarborBaitShopPanel,hideHarborBaitShopPanel,getHarborBaitShopPanelInput,updateHarborBaitShopPanel} from './ui/HarborBaitShopPanel.js';
+import {showHarborBaitShopPanel,showHarborBaitShopResultPanel,hideHarborBaitShopPanel,getHarborBaitShopPanelInput,updateHarborBaitShopPanel} from './ui/HarborBaitShopPanel.js';
 import {ensureMarineAcademyState,startMarineLesson,answerMarineLesson} from './runtime/MarineAcademyLife.js';
 import {createMarineNavigationSession,beginMarineNavigationRun,stepMarineNavigationSimulator,tickMarineNavigationCooldown,recordMarineNavigationResult} from './runtime/MarineNavigationSimulator.js';
 import {showMarineAcademyPanel,showMarineAcademyHubPanel,hideMarineAcademyPanel} from './ui/MarineAcademyPanel.js';
@@ -325,6 +325,7 @@ let harborProductionRequested = false;
 let fishingSession = null;
 let harborMarketSession = null;
 let harborBaitShopSession = null;
+let harborBaitShopResultOpen = false;
 let marineLessonSession = null;
 let marineNavigationSession = null;
 let marineAcademyHubOpen = false;
@@ -2994,7 +2995,7 @@ function disembarkHarborBoat(){
  saveNow();
 }
 function beginHarborMarketJob(){
- if(harborMarketSession||harborBaitShopSession)return;
+ if(harborMarketSession||harborBaitShopSession||harborBaitShopResultOpen)return;
  const result=startHarborMarketShift(state);
  if(result.error){notify('🐟 Market shift already completed today. Come back tomorrow.');return;}
  harborMarketSession=result;
@@ -3023,7 +3024,7 @@ function chooseHarborMarketStation(choice){
  showHarborMarketPanel(harborMarketSession,{choose:chooseHarborMarketStation,cancel:cancelHarborMarketJob});
 }
 function beginHarborBaitShopJob(){
- if(harborBaitShopSession||harborMarketSession||fishingSession||marineLessonSession||marineNavigationSession)return;
+ if(harborBaitShopSession||harborBaitShopResultOpen||harborMarketSession||fishingSession||marineLessonSession||marineNavigationSession)return;
  const result=startHarborBaitShopShift(state);
  if(result.error){notify('🪱 Bait shop restock shift already completed today. Come back tomorrow.');return;}
  harborBaitShopSession=result;
@@ -3034,8 +3035,12 @@ function cancelHarborBaitShopJob(){
  harborBaitShopSession=null;hideHarborBaitShopPanel();
  notify('🪱 Restock shift cancelled. No wages paid.');
 }
+function closeHarborBaitShopResult(){
+ harborBaitShopResultOpen=false;hideHarborBaitShopPanel();
+}
 function finishHarborBaitShopJob(result){
- harborBaitShopSession=null;hideHarborBaitShopPanel();
+ harborBaitShopSession=null;harborBaitShopResultOpen=true;
+ showHarborBaitShopResultPanel(result,{close:closeHarborBaitShopResult});
  notify(result.success
    ?'🪱 Restock shift complete: '+result.score+'/4 shelves stocked. Paid '+result.payout+' DreamBucks and '+result.baitBonus+' employee bait.'
    :'🪱 Restock shift ended: '+result.score+'/4 shelves stocked. No wages this time. Try steering around the spill and catching each crate earlier.');
@@ -3064,7 +3069,7 @@ function updateHarborBaitShop(dt){
  if(harborBaitShopSession)updateHarborBaitShopPanel(harborBaitShopSession);
 }
 function beginMarineAcademyLesson(){
- if(marineLessonSession||harborMarketSession||harborBaitShopSession||fishingSession)return;
+ if(marineLessonSession||harborMarketSession||harborBaitShopSession||harborBaitShopResultOpen||fishingSession)return;
  const start=startMarineLesson(state);
  if(start.error){notify('🎓 You already studied today. Return on the next game day.');return;}
  marineLessonSession=start;
@@ -3091,7 +3096,7 @@ function chooseMarineAcademyAnswer(choice){
 }
 
 function openMarineAcademyHub(){
- if(marineAcademyHubOpen||marineLessonSession||marineNavigationSession||harborMarketSession||harborBaitShopSession||fishingSession)return;
+ if(marineAcademyHubOpen||marineLessonSession||marineNavigationSession||harborMarketSession||harborBaitShopSession||harborBaitShopResultOpen||fishingSession)return;
  const progress=ensureMarineAcademyState(state);
  marineAcademyHubOpen=true;
  showMarineAcademyHubPanel({
@@ -6288,7 +6293,7 @@ function animate() {
       chooseMarineAcademyAnswer(i);break;
     }
   }
-  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!harborBaitShopSession || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
+  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!harborBaitShopSession || harborBaitShopResultOpen || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
   // collectible gems: always bob/twinkle; only collectible while on foot in the city
   if (cityGems.length) {
     const pp = (!busy && !inCar && area === 'city' && player) ? player.group.position : null;
