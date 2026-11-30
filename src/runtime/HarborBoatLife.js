@@ -92,7 +92,7 @@ export function stepHarborBoat(boat,input={},dt=0){
  }
  else boat.speed-=Math.sign(boat.speed)*Math.min(Math.abs(boat.speed),4*t);
  boat.speed=clamp(boat.speed,-5,18);
- if(s&&Math.abs(boat.speed)>.2)boat.yaw=wrapYaw(boat.yaw-s*1.25*t*Math.sign(boat.speed));
+ if(usable&&s&&Math.abs(boat.speed)>.2)boat.yaw=wrapYaw(boat.yaw-s*1.25*t*Math.sign(boat.speed));
  const from={x:boat.x,z:boat.z};
  const proposed={x:boat.x+Math.sin(boat.yaw)*boat.speed*t,z:boat.z+Math.cos(boat.yaw)*boat.speed*t};
  const safe=boatWaterPosition(proposed),collision=boatObstructed(safe),
