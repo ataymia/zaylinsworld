@@ -140,6 +140,14 @@ for(const dt of [0,-1,NaN,Infinity,'0.05',true,null]){
  assert.equal(stepHarborBoat(b,{f:1,s:1},dt).moved,false);
  assert.deepEqual(b,before,'invalid or paused tick must preserve boat state');
 }
+// A disconnected control source must behave exactly like neutral controls.
+for(const input of [null,undefined]){
+ const b=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,speed:4});
+ const expected={...b};
+ stepHarborBoat(expected,{},.05);
+ stepHarborBoat(b,input,.05);
+ assert.deepEqual(b,expected);
+}
 // Heading must remain equivalent after long steering sessions and reload.
 for(const yaw of [101*Math.PI+.3,-101*Math.PI-.3]){
  const b=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,yaw,speed:4});
