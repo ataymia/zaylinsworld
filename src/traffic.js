@@ -164,7 +164,11 @@ export function buildTrafficControl(scene, { largeWorld = false } = {}) {
 
     // advance phases + sync visible lamps
     update(dt) {
-      this.t += dt;
+      // A hidden tab, malformed caller, or clock rollback must not poison or
+      // rewind the shared signal clock. update(0) still refreshes frame-zero lamps.
+      if (typeof dt === 'number' && Number.isFinite(dt) && dt > 0) {
+        this.t += dt;
+      }
       for (const L of lights) {
         const st = L.phase.stateAt(this.t);
         for (const p of L.poles) setLamp(p, st[p.axis]);

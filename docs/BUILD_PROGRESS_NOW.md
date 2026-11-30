@@ -415,3 +415,9 @@ performance verification. Do not promote an art preview to "playable".
 - [x] PR #82 merged to main at `34f486aa667c4134adc4db2900328ffaa41b3faf` after Quality Gate run [#1036](https://github.com/ataymia/zaylinsworld/actions/runs/46493479197) and Runtime Foundation run [#232](https://github.com/ataymia/zaylinsworld/actions/runs/46493479185) passed. The full `npm run check` included `check:harbor-bait-shop`; the dedicated regression printed its success line; character and asset audits and the Vite production build passed.
 - [x] Expanded Asset Library validation run [#204](https://github.com/ataymia/zaylinsworld/actions/runs/46493479234) completed successfully, validating all 2,298 production briefs. No generated assets were needed for this code-only feature.
 - [ ] Deployed/device QA: test cart steering, pointer/touch controls, crate interception, shelf alignment, spill handling, cancel/replay, daily lockout, employee bait reward and fresh/existing save continuity. No visual/device acceptance claimed.
+
+## November 30 Starter Town traffic-signal clock input guard (CI and deployed/device QA pending)
+
+- [x] Ignore zero, negative, non-finite and non-number frame durations in the Starter Town traffic controller without mutating or rewinding its shared signal clock; continue refreshing visible lamps at the current phase so frame-zero initialization remains correct.
+- [x] Add `check:traffic-control` regression coverage for initial phase, valid positive progression, invalid-step invariance, and recovery on the next valid frame. Include it in the full `npm run check` gate.
+- [ ] Confirm PR Quality Gate and Runtime Foundation checks. Browser/device QA remains required for red/yellow/green timing, background-tab resume, NPC stop-line behavior and player traffic-law observation. No visual or device acceptance claimed.
