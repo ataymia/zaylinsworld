@@ -99,6 +99,18 @@ function buildPanel(){
  resultBox.append(resultTitle,resultText,resultButtons);
  cancelButton=button('Exit simulator',()=>cancelAction?.());
  panel.append(heading,intro,canvas,statusNode,statsNode,controls,buttons,help,startButton,resultBox,cancelButton);
+ panel.onkeydown=(event)=>{
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();cancelAction?.();return;}
+  if(event.key!=='Tab')return;
+  const focusable=Array.from(panel.querySelectorAll('button:not([disabled]),input:not([disabled])'));
+  if(!focusable.length)return;
+  const first=focusable[0],last=focusable[focusable.length-1];
+  if(event.shiftKey&&(document.activeElement===first||!panel.contains(document.activeElement))){
+   event.preventDefault();first===last?first.focus():last.focus();
+  }else if(!event.shiftKey&&(document.activeElement===last||!panel.contains(document.activeElement))){
+   event.preventDefault();first.focus();
+  }
+ };
  window.addEventListener('keydown',keyDown,true);
  window.addEventListener('keyup',keyUp,true);
  window.addEventListener('blur',clearHeld);
@@ -149,6 +161,7 @@ export function showMarineNavigationSimulatorPanel(session,{start,cancel,replay}
  updateMarineNavigationSimulatorPanel(session);
  startButton.focus();
 }
+export function clearMarineNavigationSimulatorInput(){clearHeld();}
 export function getMarineNavigationSimulatorInput(){
  const throttleKey=(heldKeys.has('w')||heldKeys.has('arrowup')?1:0)-(heldKeys.has('s')||heldKeys.has('arrowdown')?1:0);
  const rudderKey=(heldKeys.has('d')||heldKeys.has('arrowright')?1:0)-(heldKeys.has('a')||heldKeys.has('arrowleft')?1:0);
@@ -175,6 +188,7 @@ export function updateMarineNavigationSimulatorPanel(session){
   lastPlayedEvent=session.lastEvent;
  }
  if(session.phase!==lastPlayedPhase){
+  if(session.phase==='active'&&lastPlayedPhase==='countdown')clearHeld();
   if(session.phase==='active')tone(520);
   else if(session.phase==='success')tone(880);
   else if(session.phase==='fail')tone(140);
