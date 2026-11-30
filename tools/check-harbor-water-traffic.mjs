@@ -56,6 +56,30 @@ stepHarborWaterTraffic(other,.05);
 assert(other.vessels.every(v=>v.speed<8),'both helmsmen must brake when another vessel is within the safety envelope');
 assert(Math.hypot(other.vessels[0].x-other.vessels[1].x,other.vessels[0].z-other.vessels[1].z)>=17.9,
  'NPC helmsmen must maintain separation from one another');
+// A high-speed approach from just outside the safety envelope must not cross
+// the 18 m boundary while acceleration-limited braking catches up.
+const nearPlayer=createHarborWaterTrafficState(),fast=nearPlayer.vessels[0];
+const forward={x:Math.sin(fast.yaw),z:Math.cos(fast.yaw)};
+const playerAt={x:fast.x+forward.x*18.1,z:fast.z+forward.z*18.1};
+fast.speed=fast.cruiseSpeed;
+stepHarborWaterTraffic(nearPlayer,.05,playerAt);
+assert(Math.hypot(fast.x-playerAt.x,fast.z-playerAt.z)>=18-1e-9,
+ 'NPC must reject a frame that would enter the player safety envelope');
+assert.equal(fast.speed,0,'predictive separation must stop the unsafe final step');
+
+const closePair=createHarborWaterTrafficState();
+const lead=closePair.vessels[0],follower=closePair.vessels[1];
+const heading={x:Math.sin(lead.yaw),z:Math.cos(lead.yaw)};
+follower.routeId=lead.routeId;
+follower.waypointIndex=lead.waypointIndex;
+follower.x=lead.x-heading.x*18.1;
+follower.z=lead.z-heading.z*18.1;
+follower.yaw=lead.yaw;
+follower.speed=follower.cruiseSpeed;
+stepHarborWaterTraffic(closePair,.05);
+assert(Math.hypot(follower.x-lead.x,follower.z-lead.z)>=18-1e-9,
+ 'NPC must reject a frame that would enter another vessel safety envelope');
+assert.equal(follower.speed,0,'unsafe NPC-to-NPC approach must stop before overlap');
 const world=readFileSync(new URL('../src/world/HarborWaterTraffic.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 for(const path of [

@@ -396,3 +396,10 @@ performance verification. Do not promote an art preview to "playable".
 - [x] Post-merge Quality Gate run [46469975796](https://github.com/ataymia/zaylinsworld/actions/runs/46469975796) passed; Cloudflare Pages main deployment check [142029579380](https://github.com/ataymia/zaylinsworld/runs/142029579380) passed; GitHub Pages build/deployment run [46469974012](https://github.com/ataymia/zaylinsworld/actions/runs/46469974012) and production build/deploy run [46469975698](https://github.com/ataymia/zaylinsworld/actions/runs/46469975698) passed.
 - [ ] Deployed/device QA: verify both authored vessel types load, route loops remain clear, NPCs brake for the player and one another, Harbor travel remains stable, and Starter Town is unaffected. No visual/device acceptance claimed.
 
+## November 30 Harbor NPC predictive separation guard (CI pending; deployed/device QA pending)
+
+- [x] Treat the 18 m player/NPC and NPC/NPC safety radius as a hard movement invariant. Acceleration-limited braking alone could let a fast vessel cross the radius in one frame when it approached from just outside the envelope.
+- [x] Reject an NPC movement step when its proposed position would enter the player boat or another NPC vessel's safety envelope; stop that vessel at its current safe position. Existing route, speed, asset, save, and world geometry contracts remain unchanged.
+- [x] Extend `check:harbor-water-traffic` with high-speed approaches at 18.1 m for both player/NPC and NPC/NPC pairs. The existing test is already included in the full `npm run check` quality gate.
+- [ ] Inspect GitHub Actions Quality Gate and Runtime Foundation for this PR; fix any failures before merge.
+- [ ] Deployed/device QA: verify fast approach braking, two-vessel separation, route resumption after the obstruction clears, authentic GLB loading, and normal player boat travel. No visual or device acceptance claimed.
