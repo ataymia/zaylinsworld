@@ -121,7 +121,8 @@ export function tickMarineNavigationCooldown(session,dt=0){
  if(!session||!['success','fail'].includes(session.phase)||session.cooldownRemaining<=0)
   return {type:'inactive',remaining:Math.max(0,session?.cooldownRemaining||0)};
  const t=typeof dt==='number'&&Number.isFinite(dt)?clamp(dt,0,.05):0;
- session.cooldownRemaining=Math.max(0,session.cooldownRemaining-t);
+ const remaining=session.cooldownRemaining-t;
+ session.cooldownRemaining=remaining<=1e-6?0:remaining;
  return {type:'cooldown',remaining:session.cooldownRemaining};
 }
 
