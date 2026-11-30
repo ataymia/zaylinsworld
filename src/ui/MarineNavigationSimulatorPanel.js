@@ -7,12 +7,12 @@ const KEY_MAP=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowr
 function clearHeld(){heldKeys.clear();}
 function keyDown(event){
  const key=String(event.key||'').toLowerCase();
- if(!KEY_MAP.has(key))return;
+ if(!panel||panel.style.display!=='block'||!KEY_MAP.has(key))return;
  event.preventDefault();heldKeys.add(key);
 }
 function keyUp(event){
  const key=String(event.key||'').toLowerCase();
- if(KEY_MAP.has(key)){event.preventDefault();heldKeys.delete(key);}
+ if(panel&&panel.style.display==='block'&&KEY_MAP.has(key)){event.preventDefault();heldKeys.delete(key);}
 }
 function element(tag,text){
  const node=document.createElement(tag);
@@ -81,8 +81,8 @@ function buildPanel(){
  resultBox.append(resultTitle,resultText,resultButtons);
  cancelButton=button('Exit simulator',()=>cancelAction?.());
  panel.append(heading,intro,canvas,statusNode,statsNode,controls,buttons,help,resultBox,cancelButton);
- panel.addEventListener('keydown',keyDown);
- panel.addEventListener('keyup',keyUp);
+ window.addEventListener('keydown',keyDown,true);
+ window.addEventListener('keyup',keyUp,true);
  window.addEventListener('blur',clearHeld);
  document.body.appendChild(panel);
 }
