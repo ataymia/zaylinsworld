@@ -48,9 +48,12 @@ for(let i=0;i<240;i++)stepHarborWaterTraffic(avoided,.05,playerBoat);
 assert(Math.hypot(vessel.x-playerBoat.x,vessel.z-playerBoat.z)>=17.9,
  'NPC helmsman must brake before reaching the player boat');
 const other=createHarborWaterTrafficState();
+other.vessels[1].routeId='east';other.vessels[1].waypointIndex=1;
 other.vessels[1].x=other.vessels[0].x+24;other.vessels[1].z=other.vessels[0].z;
+other.vessels[1].yaw=other.vessels[0].yaw;
 other.vessels[0].speed=8;other.vessels[1].speed=8;
 stepHarborWaterTraffic(other,.05);
+assert(other.vessels.every(v=>v.speed<8),'both helmsmen must brake when another vessel is within the safety envelope');
 assert(Math.hypot(other.vessels[0].x-other.vessels[1].x,other.vessels[0].z-other.vessels[1].z)>=17.9,
  'NPC helmsmen must maintain separation from one another');
 const world=readFileSync(new URL('../src/world/HarborWaterTraffic.js',import.meta.url),'utf8');
@@ -59,10 +62,10 @@ for(const path of [
  '../public/assets/models/generated/fishing-harbor/modular_prop/vehicle_harbor_patrol_boat_a_v01.glb',
  '../public/assets/models/generated/fishing-harbor/modular_prop/prop_school_pier_training_boat_a_v01.glb',
 ])assert(existsSync(new URL(path,import.meta.url)),'authentic Harbor boat GLB must exist: '+path);
-assert.match(world,/vehicle_harbor_patrol_boat_a_v01\\.glb/);
-assert.match(world,/prop_school_pier_training_boat_a_v01\\.glb/);
+assert.match(world,/vehicle_harbor_patrol_boat_a_v01\.glb/);
+assert.match(world,/prop_school_pier_training_boat_a_v01\.glb/);
 assert.match(world,/fallbackBoat/,'traffic must remain visible while GLBs load or fail');
-assert.match(main,/createHarborWaterTraffic\\(scene\\)/);
-assert.match(main,/harborWaterTraffic\\?\\.hydrate\\(renderer\\)/);
-assert.match(main,/harborWaterTraffic\\?\\.update\\?\\.\\(dt,inBoat\\?state\\.boating:null/);
+assert.match(main,/createHarborWaterTraffic\(scene\)/);
+assert.match(main,/harborWaterTraffic\?\.hydrate\(renderer\)/);
+assert.match(main,/harborWaterTraffic\?\.update\?\.\(dt,inBoat\?state\.boating:null/);
 console.log('[harbor-water-traffic] two authentic NPC vessel types, closed collision-safe water routes, player/NPC separation, paused-step safety and main-loop GLB wiring passed');
