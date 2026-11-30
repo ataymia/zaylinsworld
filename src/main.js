@@ -5960,12 +5960,14 @@ function handleInteraction(clicked = false) {
   }
   const harborAction=harborInteractionAt(player.group.position);
   if(harborAction){
-    showPrompt(harborAction.kind==='fish'?'Cast at '+harborAction.name
+    const harborPrompt=harborAction.kind==='fish'?'Cast at '+harborAction.name
       :harborAction.kind==='sell'?'Sell fish (E) · Work sorting shift (Shift+E)'
       :harborAction.kind==='bait'?'Buy bait (E) · Work restock shift (Shift+E)'
       :harborAction.kind==='academy'?'Academy options (tap) · Helm simulator (N) · Rod (E) · Lesson (Shift+E)'
       :harborAction.kind==='boats'?'Rent boat (E 45) · Buy (Shift+E 450) · Service (R) · Repair shift (Shift+R)'
-      :harborAction.name,'e');
+      :harborAction.name;
+    showPrompt(harborPrompt,'e',harborAction.kind==='boats'
+      ?[{label:'Repair shift',onClick:beginHarborBoatMaintenanceJob}]:null);
     if(harborAction.kind==='academy'&&controls.consumePress('n')){
       if(ensureMarineAcademyState(state).certified)beginMarineNavigationSimulator();
       else openMarineAcademyHub();
