@@ -98,6 +98,7 @@ assert.equal(wrongStation.progress, 0, 'the wrong tool cannot repair the panel')
 
 const hotState = defaultState();
 hotState.day = 14;
+hotState.money = 0;
 const hot = startHarborBoatMaintenanceShift(hotState);
 const hotStation = hot.stations[0];
 moveToStation(hotState, hot, hotStation);
