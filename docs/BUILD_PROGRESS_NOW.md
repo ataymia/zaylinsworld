@@ -442,3 +442,10 @@ performance verification. Do not promote an art preview to "playable".
 - [x] PR #85 merged after Quality Gate run 46525140866, Runtime Foundation run 46525140905 and Cloudflare Pages preview check passed. The dedicated boat-maintenance regression and full npm run check passed on the final PR head.
 - [x] Post-merge main Quality Gate run 46525515530, Runtime Foundation run 46525467567 and GitHub Pages deployment run 46525515605 passed. Cloudflare Pages PR preview check also passed. Expanded Asset Library validation run 46525467551 passed; the PR changed no asset files.
 - [ ] Deployed/device QA: verify Shift+R launch at Bay Boat Rentals, touch/keyboard controls, moving target alignment, tool/pressure feedback, overheat failure, wages, daily lockout and existing/fresh save continuity. No visual or device acceptance claimed.
+
+## November 30 Starter Town traffic-law timer integrity (implementation branch; CI pending)
+
+- [x] Ignore non-finite, negative, and non-number elapsed steps when advancing a vehicle's stop-sign dwell timer; a malformed frame can no longer turn the remaining dwell into NaN and release an NPC early.
+- [x] Reject invalid player observation steps before touching the six-second traffic-violation cooldown or stop-line dwell records; a hidden-tab/malformed tick can no longer poison the cooldown and permit duplicate immediate offenses.
+- [x] Extend `check:traffic-control` with invalid-step matrices for stop-sign dwell and player violation cooldown, including recovery under valid elapsed time. The test remains in the full `npm run check` gate.
+- [ ] PR Quality Gate and Runtime Foundation validation, plus deployed stop-sign/NPC/player traffic-law browser and device QA. No visual/device acceptance claimed.
