@@ -74,7 +74,7 @@ export function requestHarborBoatRescue(state){
  // An already safe, serviceable boat does not need another paid tow.
  if(canDockBoat(b)&&b.fuel>=25&&b.hull>=35)return {ok:true,fee:0};
  const fee=(state.money||0)>=25?25:0;
- state.money=Math.max(0,(state.money||0)-fee);
+ if(fee>0)state.money-=fee;
  Object.assign(b,{x:HARBOR_BOAT_DOCK.x,z:HARBOR_BOAT_DOCK.z,
    yaw:Math.PI,speed:0,fuel:Math.max(25,b.fuel),hull:Math.max(35,b.hull)});
  return {ok:true,fee};
