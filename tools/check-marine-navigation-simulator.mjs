@@ -140,6 +140,7 @@ assert.match(main,/updateMarineNavigationSimulator\(dt\)/);
 assert.match(main,/!!marineNavigationSession/);
 assert.match(main,/controls\.consumePress\('n'\)/);
 assert.match(main,/showMarineAcademyHubPanel\(/);
+assert.match(main,/nearNow\|\|harborInteractionAt/);
 assert.match(main,/start:\(\)=>beginMarineNavigationRun/);
 assert.match(main,/tickMarineNavigationCooldown/);
 assert.match(main,/clearMarineNavigationSimulatorInput/);
