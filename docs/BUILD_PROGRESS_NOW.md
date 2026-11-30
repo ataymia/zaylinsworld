@@ -365,3 +365,8 @@ performance verification. Do not promote an art preview to "playable".
 ## November 29 disabled boat steering
 
 - Disabled boats coast without powered steering until serviced or rescued; regression covers empty fuel and destroyed hull. CI and device QA pending.
+
+## November 30 Harbor emergency tow balance integrity
+
+- PR #76 merged after Quality Gate and Runtime Foundation passed.
+- Free emergency towing preserves existing debt, small balances and missing legacy balances; paid towing still deducts its fee. Regression covers free recovery and existing paid tow behavior. CI and deployed/device QA pending.
