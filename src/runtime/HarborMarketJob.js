@@ -19,6 +19,7 @@ export function normalizeHarborJobsState(source={}){
  const root=source&&typeof source==='object'?source:{};
  const entry=root.market&&typeof root.market==='object'?root.market:{};
  const bait=root.baitShop&&typeof root.baitShop==='object'?root.baitShop:{};
+ const maintenance=root.boatMaintenance&&typeof root.boatMaintenance==='object'?root.boatMaintenance:{};
  return {...root,market:{
   shifts:nonnegative(entry.shifts),totalEarnings:nonnegative(entry.totalEarnings),
   lastScore:Math.min(4,nonnegative(entry.lastScore)),
@@ -36,6 +37,16 @@ export function normalizeHarborJobsState(source={}){
   lastQuality:Math.min(100,nonnegative(bait.lastQuality)),
   lastDay:Number.isInteger(bait.lastDay)&&bait.lastDay>=1?bait.lastDay:null,
   totalRestocked:nonnegative(bait.totalRestocked),
+ },boatMaintenance:{
+  ...maintenance,
+  shifts:nonnegative(maintenance.shifts),totalEarnings:nonnegative(maintenance.totalEarnings),
+  lastScore:Math.min(3,nonnegative(maintenance.lastScore)),
+  bestScore:Math.min(3,nonnegative(maintenance.bestScore)),
+  lastPayout:nonnegative(maintenance.lastPayout),
+  bestQuality:Math.min(100,nonnegative(maintenance.bestQuality)),
+  lastQuality:Math.min(100,nonnegative(maintenance.lastQuality)),
+  lastDay:Number.isInteger(maintenance.lastDay)&&maintenance.lastDay>=1?maintenance.lastDay:null,
+  totalRepairs:nonnegative(maintenance.totalRepairs),
  }};
 }
 export function ensureHarborJobsState(state){
