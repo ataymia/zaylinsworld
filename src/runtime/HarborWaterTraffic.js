@@ -24,6 +24,13 @@ const insideWater=position=>position.x>=HARBOR_WATER_BOUNDS.minX
  &&position.z<=HARBOR_WATER_BOUNDS.maxZ;
 const validPosition=position=>insideWater(position)&&!boatObstructed(position);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const SAFETY_RADIUS=18;
+const violatesSeparation=(position,vessel,state,playerBoat)=>{
+ if(playerBoat&&Number.isFinite(playerBoat.x)&&Number.isFinite(playerBoat.z)
+   &&distance(position,playerBoat)<SAFETY_RADIUS)return true;
+ return state.vessels.some(other=>other!==vessel&&Number.isFinite(other.x)&&Number.isFinite(other.z)
+   &&distance(position,other)<SAFETY_RADIUS);
+};
 const moveToward=(value,target,step)=>value<target
  ?Math.min(target,value+step):Math.max(target,value-step);
 
@@ -69,12 +76,15 @@ export function stepHarborWaterTraffic(state,dt,playerBoat=null){
   }
   // Immediate separation guard handles a player save/reload that appears beside
   // an NPC; the braking curve keeps normal approaches smooth at ordinary speeds.
-  if(nearest<18){vessel.speed=0;continue;}
-  const safeSpeed=Math.min(vessel.cruiseSpeed,Number.isFinite(nearest)?Math.max(0,(nearest-18)*.55):vessel.cruiseSpeed);
+  if(nearest<SAFETY_RADIUS){vessel.speed=0;continue;}
+  const safeSpeed=Math.min(vessel.cruiseSpeed,Number.isFinite(nearest)?Math.max(0,(nearest-SAFETY_RADIUS)*.55):vessel.cruiseSpeed);
   vessel.speed=moveToward(vessel.speed,safeSpeed,vessel.acceleration*step);
   const proposed={x:vessel.x+Math.sin(vessel.yaw)*vessel.speed*step,
    z:vessel.z+Math.cos(vessel.yaw)*vessel.speed*step};
-  if(!validPosition(proposed)){
+  // Acceleration-limited braking alone can cross the safety radius in one frame
+  // when a fast vessel approaches a nearby player or NPC. Reject that final
+  // step so the 18 m envelope is a hard invariant, not just a speed target.
+  if(!validPosition(proposed)||violatesSeparation(proposed,vessel,state,playerBoat)){
    vessel.speed=0;
    continue;
   }
