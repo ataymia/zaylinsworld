@@ -18,6 +18,8 @@ import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishi
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
 import {showHarborMarketPanel,hideHarborMarketPanel,getHarborMarketPanelInput} from './ui/HarborMarketPanel.js';
+import {startHarborBaitShopShift,stepHarborBaitShopShift,actHarborBaitShopShift} from './runtime/HarborBaitShopJob.js';
+import {showHarborBaitShopPanel,hideHarborBaitShopPanel,getHarborBaitShopPanelInput,updateHarborBaitShopPanel} from './ui/HarborBaitShopPanel.js';
 import {ensureMarineAcademyState,startMarineLesson,answerMarineLesson} from './runtime/MarineAcademyLife.js';
 import {createMarineNavigationSession,beginMarineNavigationRun,stepMarineNavigationSimulator,tickMarineNavigationCooldown,recordMarineNavigationResult} from './runtime/MarineNavigationSimulator.js';
 import {showMarineAcademyPanel,showMarineAcademyHubPanel,hideMarineAcademyPanel} from './ui/MarineAcademyPanel.js';
@@ -322,6 +324,7 @@ let inBoat = false;
 let harborProductionRequested = false;
 let fishingSession = null;
 let harborMarketSession = null;
+let harborBaitShopSession = null;
 let marineLessonSession = null;
 let marineNavigationSession = null;
 let marineAcademyHubOpen = false;
@@ -2859,6 +2862,7 @@ function handleHarborAction(action) {
  switch(action.kind){
  case 'fish':startPierFishing(action);return;
  case 'bait':
+   if(controls.keys.has('shift')){beginHarborBaitShopJob();return;}
    notify(buyFishingBait(state)?'🎣 Eight bait purchased! Total bait: '+fishing.bait
      :'🎣 Eight bait cost 16 DreamBucks. Sell some fish to earn money.');
    break;
@@ -2990,7 +2994,7 @@ function disembarkHarborBoat(){
  saveNow();
 }
 function beginHarborMarketJob(){
- if(harborMarketSession)return;
+ if(harborMarketSession||harborBaitShopSession)return;
  const result=startHarborMarketShift(state);
  if(result.error){notify('🐟 Market shift already completed today. Come back tomorrow.');return;}
  harborMarketSession=result;
@@ -3018,8 +3022,49 @@ function chooseHarborMarketStation(choice){
  notify(result.correct?'✅ Crate dispatched correctly.':'⚠️ Mishandled crate. Check the next ticket and cold-chain gauge.');
  showHarborMarketPanel(harborMarketSession,{choose:chooseHarborMarketStation,cancel:cancelHarborMarketJob});
 }
+function beginHarborBaitShopJob(){
+ if(harborBaitShopSession||harborMarketSession||fishingSession||marineLessonSession||marineNavigationSession)return;
+ const result=startHarborBaitShopShift(state);
+ if(result.error){notify('🪱 Bait shop restock shift already completed today. Come back tomorrow.');return;}
+ harborBaitShopSession=result;
+ showHarborBaitShopPanel(harborBaitShopSession,{action:performHarborBaitShopAction,cancel:cancelHarborBaitShopJob});
+ notify('🪱 Restock Rush started! Steer the cart, grab moving bait crates and place each one on its matching shelf.');
+}
+function cancelHarborBaitShopJob(){
+ harborBaitShopSession=null;hideHarborBaitShopPanel();
+ notify('🪱 Restock shift cancelled. No wages paid.');
+}
+function finishHarborBaitShopJob(result){
+ harborBaitShopSession=null;hideHarborBaitShopPanel();
+ notify(result.success
+   ?'🪱 Restock shift complete: '+result.score+'/4 shelves stocked. Paid '+result.payout+' DreamBucks and '+result.baitBonus+' employee bait.'
+   :'🪱 Restock shift ended: '+result.score+'/4 shelves stocked. No wages this time. Try steering around the spill and catching each crate earlier.');
+ saveNow();
+}
+function performHarborBaitShopAction(){
+ if(!harborBaitShopSession)return;
+ const action=harborBaitShopSession.carried?'drop':'grab';
+ const result=actHarborBaitShopShift(state,harborBaitShopSession,action);
+ if(result.type==='finished'){finishHarborBaitShopJob(result);return;}
+ if(result.type==='too-far')notify('📦 Move the stock cart close to the incoming crate before lifting.');
+ else if(result.type==='align-shelf')notify('📦 Line up with the highlighted shelf before placing the crate.');
+ else if(result.type==='picked')notify('📦 Crate lifted. Drive to its matching shelf.');
+ else if(result.type==='placed')notify(result.correct?'✅ Correct shelf stocked.':'⚠️ Wrong shelf. The crate is lost; check the next label.');
+ if(harborBaitShopSession)updateHarborBaitShopPanel(harborBaitShopSession);
+}
+function updateHarborBaitShop(dt){
+ if(!harborBaitShopSession)return;
+ const touch=getHarborBaitShopPanelInput();
+ const moveX=Math.max(-1,Math.min(1,(controls.keys.has('d')?1:0)-(controls.keys.has('a')?1:0)+touch.moveX));
+ const moveY=Math.max(-1,Math.min(1,(controls.keys.has('s')?1:0)-(controls.keys.has('w')?1:0)+touch.moveY));
+ const result=stepHarborBaitShopShift(state,harborBaitShopSession,dt,{moveX,moveY});
+ if(controls.consumePress(' '))performHarborBaitShopAction();
+ if(result.type==='finished'){finishHarborBaitShopJob(result);return;}
+ if(result.type==='missed')notify('⏰ Incoming bait crate passed the end of the belt. The next order is moving.');
+ if(harborBaitShopSession)updateHarborBaitShopPanel(harborBaitShopSession);
+}
 function beginMarineAcademyLesson(){
- if(marineLessonSession||harborMarketSession||fishingSession)return;
+ if(marineLessonSession||harborMarketSession||harborBaitShopSession||fishingSession)return;
  const start=startMarineLesson(state);
  if(start.error){notify('🎓 You already studied today. Return on the next game day.');return;}
  marineLessonSession=start;
@@ -3046,7 +3091,7 @@ function chooseMarineAcademyAnswer(choice){
 }
 
 function openMarineAcademyHub(){
- if(marineAcademyHubOpen||marineLessonSession||marineNavigationSession||harborMarketSession||fishingSession)return;
+ if(marineAcademyHubOpen||marineLessonSession||marineNavigationSession||harborMarketSession||harborBaitShopSession||fishingSession)return;
  const progress=ensureMarineAcademyState(state);
  marineAcademyHubOpen=true;
  showMarineAcademyHubPanel({
@@ -5858,6 +5903,7 @@ function handleInteraction(clicked = false) {
   if(harborAction){
     showPrompt(harborAction.kind==='fish'?'Cast at '+harborAction.name
       :harborAction.kind==='sell'?'Sell fish (E) · Work sorting shift (Shift+E)'
+      :harborAction.kind==='bait'?'Buy bait (E) · Work restock shift (Shift+E)'
       :harborAction.kind==='academy'?'Academy options (tap) · Helm simulator (N) · Rod (E) · Lesson (Shift+E)'
       :harborAction.kind==='boats'?'Rent boat (E 45) · Buy (Shift+E 450) · Service (R)'
       :harborAction.name,'e');
@@ -6236,12 +6282,13 @@ function animate() {
       });
     }
   }
+  updateHarborBaitShop(dt);
   if(marineLessonSession){
     for(let i=0;i<3;i++)if(controls.consumePress(String(i+1))){
       chooseMarineAcademyAnswer(i);break;
     }
   }
-  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
+  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!harborBaitShopSession || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
   // collectible gems: always bob/twinkle; only collectible while on foot in the city
   if (cityGems.length) {
     const pp = (!busy && !inCar && area === 'city' && player) ? player.group.position : null;
