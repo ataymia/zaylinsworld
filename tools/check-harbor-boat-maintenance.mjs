@@ -119,6 +119,8 @@ for (let i = 0; i < 60 && !overheated; i += 1) {
 }
 assert.equal(overheated?.reason, 'overheat', 'excessive pressure must cause a repair failure');
 assert.equal(hotState.money, 0, 'failed overheated shifts do not pay wages');
+assert.equal(startHarborBoatMaintenanceShift(hotState).error, 'already-worked',
+  'an overheated attempt consumes the daily shift without paying wages');
 
 const timeoutState = defaultState();
 timeoutState.day = 15;
@@ -180,6 +182,8 @@ assert.match(main, /onClick:beginHarborBoatMaintenanceJob/);
 assert.match(uiSource, /showPrompt\(html, key, actions = null\)/);
 assert.match(uiSource, /promptSignature/);
 assert.match(uiSource, /signature !== promptSignature/);
+assert.match(uiSource, /p\\.style\\.pointerEvents = hasActions \\? 'auto' : ''/);
+assert.match(main, /showPrompt\\(null\\);/);
 assert.match(uiSource, /action\.onClick\(\)/);
 assert.match(panel, /pointerdown/);
 assert.match(panel, /HOLD TO REPAIR/);
