@@ -23,12 +23,22 @@ function driveAxis(state, session, axis, target) {
   assert(Math.abs(session.cart[key] - target) <= 6, 'cart should settle close to the requested position');
 }
 
+function driveToMovingCrate(state, session) {
+  for (let i = 0; i < 220; i += 1) {
+    const dx = session.crate.x - session.cart.x;
+    const dy = 84 - session.cart.y;
+    stepHarborBaitShopShift(state, session, 0.05, {
+      moveX: Math.abs(dx) > 2 ? Math.sign(dx) : 0,
+      moveY: Math.abs(dy) > 2 ? Math.sign(dy) : 0,
+    });
+    if (Math.hypot(session.crate.x - session.cart.x, session.crate.y - session.cart.y) <= 8) return;
+  }
+  assert.fail('cart should intercept the moving bait crate');
+}
+
 function deliverAll(state, session) {
   for (let i = 0; i < 4; i += 1) {
-    if (i > 0) {
-      driveAxis(state, session, 'x', 8);
-      driveAxis(state, session, 'y', 84);
-    }
+    if (i > 0) driveToMovingCrate(state, session);
     assert.equal(actHarborBaitShopShift(state, session, 'grab').type, 'picked');
     const shelf = BAIT_SHOP_STOCK.find(item => item.id === session.orders[session.index]);
     driveAxis(state, session, 'x', shelf.shelfX);
