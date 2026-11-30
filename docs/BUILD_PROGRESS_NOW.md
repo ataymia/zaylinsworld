@@ -406,11 +406,12 @@ performance verification. Do not promote an art preview to "playable".
 - [ ] Deployed/device QA: verify fast approach braking, two-vessel separation, route resumption after the obstruction clears, authentic GLB loading, and normal player boat travel. No visual or device acceptance claimed.
 
 
-## November 30 Bluefin Bait & Tackle Restock Rush (implementation PR; CI/device QA pending)
+## November 30 Bluefin Bait & Tackle Restock Rush (merged; deployed/device QA pending)
 
 - [x] Add a distinct bait-shop employment activity with a continuously moving stock conveyor, steerable cart, four bait types and matching shelves, independent horizontal/vertical movement, pickup/place controls, wet-floor handling risk, missed-crate penalties, scoring, an explicit success/failure results screen and replay on the next in-game day. Completed shift days block clock rollback.
 - [x] Persist shift count, earnings, score, quality, last day and restocked units inside the existing `harborJobs.baitShop` record. Preserve the existing market job record and all legacy save fields; successful shifts award wages and a small employee bait allowance. No new top-level save format.
 - [x] Wire Shift+E at Bluefin Bait & Tackle, keyboard WASD, touch directional controls and the Space pickup/place action into the main world loop. Add `check:harbor-bait-shop` to the full `npm run check` gate.
 - [x] Use procedural canvas UI and existing authored Harbor locations; no GLB, approved blueprint, Starter Town geometry, or paid dependency changed.
-- [ ] Inspect PR Quality Gate and Runtime Foundation; run the dedicated regression and full build on the PR head.
+- [x] PR #82 merged to main at `34f486aa667c4134adc4db2900328ffaa41b3faf` after Quality Gate run [#1036](https://github.com/ataymia/zaylinsworld/actions/runs/46493479197) and Runtime Foundation run [#232](https://github.com/ataymia/zaylinsworld/actions/runs/46493479185) passed. The full `npm run check` included `check:harbor-bait-shop`; the dedicated regression printed its success line; character and asset audits and the Vite production build passed.
+- [x] Expanded Asset Library validation run [#204](https://github.com/ataymia/zaylinsworld/actions/runs/46493479234) completed successfully, validating all 2,298 production briefs. No generated assets were needed for this code-only feature.
 - [ ] Deployed/device QA: test cart steering, pointer/touch controls, crate interception, shelf alignment, spill handling, cancel/replay, daily lockout, employee bait reward and fresh/existing save continuity. No visual/device acceptance claimed.
