@@ -18,8 +18,10 @@ assert.equal(fresh.elapsed,0,'instructions do not consume course time');
 function activate(session){
  assert.equal(beginMarineNavigationRun(session).type,'countdown');
  for(let i=0;i<100&&session.phase==='countdown';i++)
-  stepMarineNavigationSimulator(session,{},.05);
+  stepMarineNavigationSimulator(session,{throttle:1,rudder:1},.05);
  assert.equal(session.phase,'active','three-second countdown must launch the run');
+ assert.equal(session.speed,0,'countdown input must not move the vessel');
+ assert.equal(session.heading,0,'countdown input must not steer the vessel');
 }
 
 // Invalid/paused frame steps must not move, steer, score or advance the timer.
