@@ -16,8 +16,10 @@ export const MARKET_ORDERS=Object.freeze([
 ]);
 const nonnegative=v=>Math.max(0,Math.floor(Number.isFinite(Number(v))?Number(v):0));
 export function normalizeHarborJobsState(source={}){
- const entry=source&&typeof source==='object'&&source.market&&typeof source.market==='object'?source.market:{};
- return {market:{
+ const root=source&&typeof source==='object'?source:{};
+ const entry=root.market&&typeof root.market==='object'?root.market:{};
+ const bait=root.baitShop&&typeof root.baitShop==='object'?root.baitShop:{};
+ return {...root,market:{
   shifts:nonnegative(entry.shifts),totalEarnings:nonnegative(entry.totalEarnings),
   lastScore:Math.min(4,nonnegative(entry.lastScore)),
   bestScore:Math.min(4,nonnegative(entry.bestScore)),
@@ -25,6 +27,15 @@ export function normalizeHarborJobsState(source={}){
   bestQuality:Math.min(100,nonnegative(entry.bestQuality)),
   lastQuality:Math.min(100,nonnegative(entry.lastQuality)),
   lastDay:Number.isInteger(entry.lastDay)&&entry.lastDay>=1?entry.lastDay:null,
+ },baitShop:{
+  shifts:nonnegative(bait.shifts),totalEarnings:nonnegative(bait.totalEarnings),
+  lastScore:Math.min(4,nonnegative(bait.lastScore)),
+  bestScore:Math.min(4,nonnegative(bait.bestScore)),
+  lastPayout:nonnegative(bait.lastPayout),
+  bestQuality:Math.min(100,nonnegative(bait.bestQuality)),
+  lastQuality:Math.min(100,nonnegative(bait.lastQuality)),
+  lastDay:Number.isInteger(bait.lastDay)&&bait.lastDay>=1?bait.lastDay:null,
+  totalRestocked:nonnegative(bait.totalRestocked),
  }};
 }
 export function ensureHarborJobsState(state){
