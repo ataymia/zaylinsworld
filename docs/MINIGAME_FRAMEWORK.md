@@ -206,10 +206,11 @@ Harbor minigames listed above.
   success/failure result, quality-based wages, and next-day replay. A completed
   attempt blocks same-day replay and clock rollback; cancelling before a result
   does not consume the daily attempt.
-- **Asset plan:** uses the existing authored Harbor service location and existing
-  boatworks prop library (tool cart, engine stand, and parts shelf) for world
-  dressing. The repair diagram is procedural canvas UI; no GLB is replaced or
-  generated and no paid asset is added.
+- **Asset plan:** launches from the existing authored Bay Boat Rentals service
+  interaction. The repair diagram is procedural canvas UI. Existing boatworks
+  GLB props (tool cart, engine stand, and parts shelf) are left untouched and are
+  not loaded by this activity yet; no GLB is replaced or generated and no paid
+  asset is added.
 - **Animation plan:** three work targets drift slightly while the repair head
   moves with acceleration; station progress and tool heat animate continuously.
   No new AnimationController clip is required.
