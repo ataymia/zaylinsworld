@@ -18,7 +18,7 @@ const integer=value=>Math.max(0,Math.floor(Number.isFinite(Number(value))?Number
 
 export function createMarineNavigationSession(){
  return {
-  phase:'active',elapsed:0,duration:80,
+  phase:'instructions',elapsed:0,duration:80,countdownRemaining:3,cooldownRemaining:0,
   x:0,z:0,heading:0,speed:0,
   lastSafeX:0,lastSafeZ:0,
   nextGate:0,passed:0,missed:0,collisions:0,
@@ -27,16 +27,33 @@ export function createMarineNavigationSession(){
  };
 }
 
+export function beginMarineNavigationRun(session){
+ if(!session||session.phase!=='instructions')return {type:'inactive'};
+ session.phase='countdown';session.countdownRemaining=3;
+ session.lastEvent='Helm check complete. Prepare to pilot the channel.';
+ return {type:'countdown',countdownRemaining:3};
+}
+
 function finish(session,phase,reason){
- session.phase=phase;session.reason=reason;
+ session.phase=phase;session.reason=reason;session.cooldownRemaining=8;
  return {type:phase,phase,reason,score:session.score,passed:session.passed,
-  missed:session.missed,collisions:session.collisions};
+  missed:session.missed,collisions:session.collisions,cooldownRemaining:session.cooldownRemaining};
 }
 
 export function stepMarineNavigationSimulator(session,input={},dt=0){
- if(!session||session.phase!=='active')return {type:'inactive',phase:session?.phase||'inactive'};
+ if(!session)return {type:'inactive',phase:'inactive'};
+ if(session.phase==='success'||session.phase==='fail')return {type:'inactive',phase:session.phase};
  const t=typeof dt==='number'&&Number.isFinite(dt)?clamp(dt,0,.05):0;
  if(t===0)return {type:'paused',phase:session.phase};
+ if(session.phase==='instructions')return {type:'instructions',phase:session.phase};
+ if(session.phase==='countdown'){
+  session.countdownRemaining=Math.max(0,session.countdownRemaining-t);
+  if(session.countdownRemaining<=0){
+   session.phase='active';session.lastEvent='Go! Hold throttle and steer through the first gate.';
+  }
+  return {type:'countdown',phase:session.phase,countdownRemaining:session.countdownRemaining};
+ }
+ if(session.phase!=='active')return {type:'inactive',phase:session.phase};
  const controls=input&&typeof input==='object'?input:{};
  const throttle=clamp(finite(controls.throttle),-1,1);
  const rudder=clamp(finite(controls.rudder),-1,1);
@@ -98,6 +115,14 @@ export function stepMarineNavigationSimulator(session,input={},dt=0){
  if(session.elapsed>=session.duration)return finish(session,'fail','Training time expired.');
  return {type:'tick',phase:session.phase,score:session.score,passed:session.passed,
   nextGate:session.nextGate,collisions:session.collisions};
+}
+
+export function tickMarineNavigationCooldown(session,dt=0){
+ if(!session||!['success','fail'].includes(session.phase)||session.cooldownRemaining<=0)
+  return {type:'inactive',remaining:Math.max(0,session?.cooldownRemaining||0)};
+ const t=typeof dt==='number'&&Number.isFinite(dt)?clamp(dt,0,.05):0;
+ session.cooldownRemaining=Math.max(0,session.cooldownRemaining-t);
+ return {type:'cooldown',remaining:session.cooldownRemaining};
 }
 
 export function recordMarineNavigationResult(state,session){
