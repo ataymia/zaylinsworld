@@ -361,3 +361,7 @@ performance verification. Do not promote an art preview to "playable".
 ## November 29 disconnected Harbor controls
 
 - Treat absent movement controls as neutral input, preserving normal coasting instead of throwing. Regression compares null/undefined input with neutral controls. CI and device QA pending.
+
+## November 29 disabled boat steering
+
+- Disabled boats coast without powered steering until serviced or rescued; regression covers empty fuel and destroyed hull. CI and device QA pending.
