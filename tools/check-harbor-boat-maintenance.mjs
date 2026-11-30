@@ -178,6 +178,8 @@ assert.match(main, /selectHarborBoatMaintenanceTool/);
 assert.match(main, /getHarborBoatMaintenancePanelInput/);
 assert.match(main, /onClick:beginHarborBoatMaintenanceJob/);
 assert.match(uiSource, /showPrompt\(html, key, actions = null\)/);
+assert.match(uiSource, /promptSignature/);
+assert.match(uiSource, /signature !== promptSignature/);
 assert.match(uiSource, /action\.onClick\(\)/);
 assert.match(panel, /pointerdown/);
 assert.match(panel, /HOLD TO REPAIR/);
