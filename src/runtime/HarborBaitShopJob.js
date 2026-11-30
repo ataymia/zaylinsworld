@@ -69,7 +69,7 @@ function advanceCrate(state, session) {
 export function startHarborBaitShopShift(state, { random = Math.random } = {}) {
   const record = ensureHarborJobsState(state).baitShop;
   const day = Math.max(1, Math.floor(Number(state.day) || 1));
-  if (record.lastDay === day) return { error: 'already-worked' };
+  if (record.lastDay !== null && record.lastDay >= day) return { error: 'already-worked' };
   const orders = BAIT_SHOP_STOCK.map(item => item.id);
   for (let i = orders.length - 1; i > 0; i -= 1) {
     const value = Number(random());
