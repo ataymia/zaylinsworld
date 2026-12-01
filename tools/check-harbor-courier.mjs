@@ -84,7 +84,6 @@ state.boating.speed = 3;
 assert.equal(deliverHarborCourierStop(state, session, state.boating).type, 'slow-down');
 state.boating.speed = 0;
 
-const damaged = startHarborCourierShift(defaultState());
 const damagedState = defaultState();
 readyBoat(damagedState);
 const damageSession = startHarborCourierShift(damagedState);
@@ -93,7 +92,6 @@ const damageResult = tickHarborCourierShift(damagedState, damageSession, damaged
 assert.equal(damageResult.type, 'finished');
 assert.equal(damageResult.reason, 'cargo-damaged');
 assert.equal(damageResult.payout, 0);
-assert.equal(damaged.error, undefined);
 
 const timeoutState = defaultState();
 timeoutState.day = 8;
@@ -133,6 +131,9 @@ successState.day = 8;
 assert.equal(startHarborCourierShift(successState).error, 'already-worked',
   'clock rollback cannot reopen a completed courier shift');
 successState.day = 10;
+successState.boating.x = HARBOR_BOAT_DOCK.x;
+successState.boating.z = HARBOR_BOAT_DOCK.z;
+successState.boating.speed = 0;
 assert.equal(startHarborCourierShift(successState).error, undefined);
 
 const savedJobs = JSON.parse(JSON.stringify(successState.harborJobs));
