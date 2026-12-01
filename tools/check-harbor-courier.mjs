@@ -43,6 +43,22 @@ readyBoat(unserviceable);
 unserviceable.boating.fuel = 5;
 assert.equal(startHarborCourierShift(unserviceable).error, 'service-required');
 
+const rentalState = defaultState();
+rentalState.day = 7;
+readyBoat(rentalState);
+rentalState.boating.owned = false;
+rentalState.boating.rentalDay = 6;
+assert.equal(startHarborCourierShift(rentalState).error, 'service-required',
+  'an occupied expired rental must be renewed before starting paid work');
+assert.equal(rentalState.harborJobs.courier.lastDay, null);
+rentalState.boating.rentalDay = 7;
+assert.equal(startHarborCourierShift(rentalState).error, undefined,
+  'a current rental remains eligible');
+rentalState.boating.owned = true;
+rentalState.boating.rentalDay = 6;
+assert.equal(startHarborCourierShift(rentalState).error, undefined,
+  'owned boats do not require rental renewal');
+
 const state = defaultState();
 state.day = 7;
 state.money = 0;

@@ -472,3 +472,8 @@ performance verification. Do not promote an art preview to "playable".
 - [x] PR #88 merged to main at [1bb44c6c](https://github.com/ataymia/zaylinsworld/commit/1bb44c6c34248625f0552cf83074203900500cea). Quality Gate run [#1065](https://github.com/ataymia/zaylinsworld/actions/runs/46549620467) and Runtime Foundation run [#253](https://github.com/ataymia/zaylinsworld/actions/runs/46549620479) both passed.
 - [x] The full quality gate executed `check:harbor-market`, 253 JavaScript syntax checks, 62 Starter Town structure checks, character/asset audits, all Harbor and Starter Town regression suites, and the Vite production build. The Harbor Market regression completed successfully.
 - [ ] Deployed mouse/touch/keyboard, paused-tab recovery, cold-chain feedback, shift completion, and save continuity QA remain outstanding. No visual/device acceptance claimed.
+
+## November 30 courier rental eligibility (CI/device QA pending)
+
+- Require a current-day rental or owned boat before starting paid courier work; an occupied expired rental cannot bypass renewal. Existing daily lockout and save format remain unchanged.
+- Regression covers expired rental rejection without consuming a shift, current rental and owned boat eligibility. Deployed/device QA remains outstanding.
