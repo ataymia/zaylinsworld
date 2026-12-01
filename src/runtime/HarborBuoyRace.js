@@ -60,7 +60,7 @@ export function tickBuoyRace(state,session,dt,position=state.boating){
  if(!Number.isInteger(session.index)||session.index<0||session.index>=BUOY_RACE_CHECKPOINTS.length||!Number.isFinite(session.seconds)||session.seconds<0){
   session.finished=true;return {type:'invalid'};
  }
- const step=Number(dt);
+ const step=typeof dt==='number'?dt:0;
  if(!Number.isFinite(step)||step<=0)return {type:'running'};
  session.seconds+=Math.min(.05,step);
  if(session.seconds>=BUOY_RACE_TIME_LIMIT){
