@@ -17,7 +17,8 @@ import {
 } from '../src/config/townTrafficPolicy.js';
 import { repairSchoolRoadPlacement } from '../src/config/saveMigrations.js';
 import { buildTrafficControl } from '../src/traffic.js';
-import { STARTER_TOWN_PARCELS } from '../src/config/starterTownParcelPlan.js';
+import { STARTER_TOWN_PARCELS, STARTER_TOWN_FRONTAGE_PARCELS, STARTER_TOWN_RENDER_PARCELS } from '../src/config/starterTownParcelPlan.js';
+import {buildStarterTownBuildingAssets} from '../src/world/StarterTownBuildingAssets.js';
 import { DISTRICT_PROFILE_BY_ID } from '../src/config/starterTownDistrictProfiles.js';
 import {
   buildingRoadClearance,
@@ -134,6 +135,17 @@ for (const placement of placements) {
   assert.ok(buildingRoadClearance(placement.position, placement.size, roadNetwork) >= 3,
     `${placement.id} must clear driving lanes`);
 }
+// Check actual production geometry, not simply the planned parcel count.
+assert(STARTER_TOWN_FRONTAGE_PARCELS.length>=140,'street-facing infill must not silently disappear');
+assert.equal(new Set(STARTER_TOWN_RENDER_PARCELS.map(p=>p.id)).size,STARTER_TOWN_RENDER_PARCELS.length);
+const renderPlacements=STARTER_TOWN_RENDER_PARCELS.filter(p=>!p.locationId).flatMap(p=>massingPlacementsForParcel(p,DISTRICT_PROFILE_BY_ID[p.districtId],roadNetwork));
+const actualConcept=buildStarterTownConceptLandscape({placements:renderPlacements});
+assert.equal(actualConcept.report.zones.length,8,'infill cannot erase the public-space plan');
+const productionBuildings=await buildStarterTownBuildingAssets({placements:renderPlacements});
+assert(productionBuildings.report.placed>=120,'actual visible architecture must populate the town');
+assert(productionBuildings.report.placed>=renderPlacements.length*.70,'parcel fit cannot discard most buildings');
+assert(productionBuildings.report.instancedParts>0,'repeated buildings should be batched');
+console.log('[concept-town] '+STARTER_TOWN_FRONTAGE_PARCELS.length+' street-front parcels, '+renderPlacements.length+' planned building footprints, '+productionBuildings.report.placed+' rendered buildings, '+actualConcept.report.instances+' public-space instances; all 8 sites preserved.');
 for (const location of STARTER_TOWN_RUNTIME_PLAN.locations.filter((entry) => entry.enterable !== false)) {
   assert.ok(Array.isArray(location.frontageFace) && location.frontageFace.length === 2,
     `${location.id} needs an authored curb-facing entrance`);
