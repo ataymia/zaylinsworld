@@ -280,9 +280,36 @@ export function createStarterTownRoadsidePlan({
   districtFurniture(placements, seen);
   // Fixed furniture samples were previously unchecked and sometimes sat on lanes.
   const filtered = placements.filter((p) => !['bench','bin','bike-rack','wayfinding'].includes(p.type)
-    || safeRoadsidePoint(p.x, p.z, roadNetwork, 1.2));
+    || safeRoadsidePoint(p.x, p.z, roadNetwork, 2.0));
   placements.length = 0;
-  placements.push(...filtered);
+  // Sidewalks, curbs and guardrails must end at intersecting travel lanes.
+  // Clip each long strip into continuous safe intervals, not floating slabs.
+  const stripTypes=new Set(['sidewalk','curb','guardrail','edge-line']);
+  for(const p of filtered){
+    if(!stripTypes.has(p.type)){placements.push(p);continue;}
+    const half=(p.length||1)/2,step=1;
+    const dx=Math.sin(p.rotationY||0),dz=Math.cos(p.rotationY||0);
+    const other=roadNetwork.segments.filter(s=>s.routeId!==p.routeId);
+    const safe=t=>other.every(s=>{
+      const x=p.x+dx*t,z=p.z+dz*t,ax=s.start.x,az=s.start.z;
+      const vx=s.end.x-ax,vz=s.end.z-az;
+      const u=clamp(((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1),0,1);
+      return Math.hypot(x-ax-u*vx,z-az-u*vz)>s.width/2+(p.width||0)/2+0.6;
+    });
+    let start=null,part=0;
+    const emit=end=>{
+      if(start===null||end-start<1.5)return;
+      const t=(start+end)/2,x=p.x+dx*t,z=p.z+dz*t;
+      placements.push(Object.freeze({...p,id:p.id+':clip:'+part++,x,z,
+        y:starterTownHeightAt(x,z)+(p.y-starterTownHeightAt(p.x,p.z)),length:end-start}));
+    };
+    for(let t=-half;t<half;t+=step){
+      const end=Math.min(t+step,half);
+      if(safe(t)&&safe((t+end)/2)&&safe(end)){if(start===null)start=t;}
+      else {emit(t);start=null;}
+    }
+    emit(half);
+  }
   const byType = {};
   for (const placement of placements) byType[placement.type] = (byType[placement.type] || 0) + 1;
   return Object.freeze({
@@ -330,6 +357,10 @@ function instanceTransform(placement, type, matrix) {
   if (type === 'sidewalk' || type === 'curb' || type === 'guardrail' || type === 'center-dash' || type === 'edge-line' || type === 'crosswalk-stripe') {
     scale.set(placement.width || 1, 1, placement.length || 1);
   }
+  if (type === 'bench') position.y += .275;
+  if (type === 'bin') position.y += .45;
+  if (type === 'bike-rack') position.y += .375;
+  if (['route-sign','school-sign','intersection-sign','wayfinding'].includes(type)) position.y += 1.1;
   if (type === 'streetlight-pole') position.y += 3.25;
   if (type === 'streetlight-lamp') position.y += 6.45;
   if (type === 'streetlight-lamp') position.z += Math.cos(placement.rotationY || 0) * 0.42;

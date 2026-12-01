@@ -41,7 +41,8 @@ assert(Math.hypot(FISHING_HIGHWAY.points.at(-1).x,FISHING_HIGHWAY.points.at(-1).
 // authored placement references in the runtime, not remain unused in a folder.
 const production=readFileSync(new URL('../src/world/FishingHarborAssets.js',import.meta.url),'utf8');
 const sourceAssets=[...production.matchAll(/asset\('[^']+','([^']+)','([^']+)'/g)];
-assert(sourceAssets.length>=45,'Harbor needs a full authored GLB town rather than bare boxes');
+assert(sourceAssets.length>=39,'Harbor needs authored GLBs without redundant pier-blocking structures');
+assert(!/asset\('pier-(?:ramp|module)-/.test(production),'the walkable deck must not have redundant building modules');
 assert.match(production,/addRealNeighborhoods\(group,renderer,report\)/,
  'ordinary cottages must switch to real themed GLBs alongside the named landmarks');
 assert.match(production,/harborStreetlightSites\(\)/,

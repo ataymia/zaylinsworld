@@ -26,7 +26,7 @@ const SURFACES = Object.freeze({
   lawn: Object.freeze({ color: '#507648', roughness: 1 }),
   hardstand: Object.freeze({ color: '#4f5354', roughness: 0.94 }),
   civic: Object.freeze({ color: '#8a887d', roughness: 0.92 }),
-  neighborhood: Object.freeze({ color: '#736f61', roughness: 0.98 }),
+  neighborhood: Object.freeze({ color: '#777f66', roughness: 0.98 }),
 });
 // Vegetation is instanced, so a substantially denser plan costs only the source
 // model's handful of draw calls. The collision registry spatially indexes these
@@ -105,8 +105,11 @@ async function realTemplate(kind, renderer) {
 }
 
 function clearOfRoadNetwork(x, z, roadNetwork, margin = 3.5) {
-  const nearest = roadNetwork.nearest({ x, z });
-  return !nearest || nearest.distance > nearest.segment.width / 2 + margin;
+  return roadNetwork.segments.every(s=>{
+    const dx=s.end.x-s.start.x,dz=s.end.z-s.start.z;
+    const t=Math.max(0,Math.min(1,((x-s.start.x)*dx+(z-s.start.z)*dz)/(dx*dx+dz*dz||1)));
+    return Math.hypot(x-s.start.x-t*dx,z-s.start.z-t*dz)>s.width/2+margin;
+  });
 }
 
 function clearOfFunctionalLocation(x, z, margin = 18) {
@@ -376,7 +379,7 @@ function buildSurfaceMeshes(parcels, heightAt) {
     entries.forEach((parcel, index) => {
       const bounds = parcel.bounds;
       matrix.compose(
-        new THREE.Vector3(bounds.x, (Number(heightAt(bounds.x, bounds.z)) || 0) + 0.02, bounds.z),
+        new THREE.Vector3(bounds.x, (Number(heightAt(bounds.x, bounds.z)) || 0) - 0.005, bounds.z),
         new THREE.Quaternion(),
         new THREE.Vector3(bounds.w * 0.96, 1, bounds.d * 0.96),
       );

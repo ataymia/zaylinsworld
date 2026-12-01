@@ -40,7 +40,7 @@ assert.equal(largeTownTrafficCount(0.72), 100);
 assert.equal(largeTownTrafficCount(1), 144);
 assert.ok(LARGE_TOWN_TRAFFIC_ROUTES.length >= 16, 'traffic must circulate throughout every district and the outskirts');
 const liveTraffic = trafficSpawnPlan(largeTownTrafficCount(0.72), LARGE_TOWN_TRAFFIC_ROUTES);
-assert.equal(liveTraffic.length, 44);
+assert.equal(liveTraffic.length, 100);
 assert.ok(liveTraffic.some((car) => Math.hypot(car.position.x, car.position.z) < 8),
   'at least one visible traffic car must spawn near Dreamdrop Core');
 

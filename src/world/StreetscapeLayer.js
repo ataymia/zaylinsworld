@@ -111,20 +111,42 @@ function resolveModel(type) {
 }
 
 function fallback(type) {
-  const config = TYPES[type];
-  const material = new THREE.MeshStandardMaterial({ color: config?.color || '#777777', roughness: 0.82, metalness: type === 'guardrail' ? 0.7 : 0.08 });
-  let mesh;
-  if (type === 'hydrant') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.75, 10), material);
-  else if (type === 'bollard') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.82, 10), material);
-  else if (type === 'mailbox') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.7), material);
-  else if (type === 'fuelPump') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.65, 0.52), material);
-  else if (type === 'guardrail') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 5), material);
-  else if (type === 'loadingCrate') mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
-  else if (type === 'shelter') mesh = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.4, 1.4), material);
-  else mesh = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 0.25), material);
-  mesh.name = `ZW_StreetscapeFallback_${type}`;
-  mesh.userData.placeholder = true;
-  return mesh;
+  // Recognizable grounded street furniture; no anonymous box or cylinder clones.
+  const group=new THREE.Group();group.name='ZW_StreetscapeFallback_'+type;group.userData.placeholder=true;
+  const material=c=>new THREE.MeshStandardMaterial({color:c,roughness:.82});
+  const box=(w,h,d,x,y,z,c)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(c));m.position.set(x,y,z);group.add(m);return m;};
+  const cyl=(r,h,x,y,z,c)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,12),material(c));m.position.set(x,y,z);group.add(m);return m;};
+  const dark='#41484b',silver='#a9b2b5',red='#b83d32',blue='#315d83';
+  if(type==='hydrant'){
+    cyl(.22,.12,0,.06,0,red);cyl(.16,.62,0,.37,0,red);cyl(.21,.12,0,.72,0,red);
+    for(const sign of [-1,1]){const n=cyl(.11,.21,sign*.19,.43,0,red);n.rotation.z=Math.PI/2;}
+    cyl(.08,.06,0,.81,0,silver);
+  }else if(type==='bollard'){
+    cyl(.17,.1,0,.05,0,dark);cyl(.11,.72,0,.46,0,dark);cyl(.115,.1,0,.68,0,'#f5c952');
+  }else if(type==='mailbox'){
+    cyl(.065,.7,0,.35,0,dark);box(.46,.34,.62,0,.87,0,blue);box(.46,.12,.62,0,1.10,0,blue);
+    box(.30,.025,.035,0,.96,.324,dark);box(.04,.18,.12,.25,.98,0,red);
+  }else if(type==='fuelPump'){
+    box(.72,.12,.65,0,.06,0,dark);box(.62,1.52,.45,0,.88,0,'#e0d9cb');
+    box(.47,.35,.025,0,1.25,.238,dark);box(.26,.1,.03,0,1.26,.257,'#89b5ae');
+    box(.09,.6,.12,.37,.65,.05,dark);box(.35,.16,.48,0,1.72,0,red);
+  }else if(type==='guardrail'){
+    for(const z of [-2,0,2])box(.13,.78,.14,0,.39,z,silver);
+    box(.18,.24,5,0,.61,0,silver);box(.19,.06,5,0,.73,0,dark);
+  }else if(type==='loadingCrate'){
+    box(.95,.85,.95,0,.48,0,'#8c6846');
+    for(const x of [-.39,.39])for(const z of [-.39,.39])box(.13,.95,.13,x,.49,z,'#b38c60');
+    for(const y of [.1,.8]){box(1,.12,.12,0,y,.48,'#b38c60');box(1,.12,.12,0,y,-.48,'#b38c60');}
+  }else if(type==='shelter'){
+    for(const x of [-1.75,1.75])for(const z of [-.55,.55])box(.1,2.5,.1,x,1.25,z,dark);
+    box(3.8,.15,1.55,0,2.55,0,blue);box(3.5,1.5,.06,0,1.5,-.58,'#9dbac1');
+    box(2.6,.12,.45,0,.52,-.25,'#8a6647');for(const x of [-1,1])box(.12,.52,.33,x,.26,-.25,dark);
+  }else{
+    for(const x of [-.65,.65])box(.12,2,.12,x,1,0,dark);
+    box(1.8,.85,.14,0,1.85,0,'#365e68');box(1.55,.07,.02,0,2.13,.08,'#e9d6a4');
+    box(1.25,.07,.02,0,1.9,.08,'#e9d6a4');
+  }
+  return group;
 }
 
 function normalize(model, targetHeight) {
@@ -142,7 +164,9 @@ function normalize(model, targetHeight) {
 
 async function templateFor(type, renderer, report) {
   const record = resolveModel(type);
-  if (record) {
+  // The legacy generated library contains geometry clones across unrelated types.
+  // Use the purpose-built local furniture until a curated asset is supplied.
+  if (record && /\/curated\//.test(record.path || '')) {
     const loaded = await loadRegisteredAsset(record.id, renderer);
     if (loaded?.scene) {
       const template = loaded.scene.clone(true);
@@ -195,6 +219,13 @@ export async function buildStreetscapeLayer({
       node.castShadow = false;
       node.receiveShadow = true;
     });
+    // Check the loaded object's ACTUAL footprint after its transform, not a guessed radius.
+    object.updateWorldMatrix(true,true);
+    const bounds=new THREE.Box3().setFromObject(object);
+    const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+    if(!streetscapeRoadClear(center.x,center.z,Math.hypot(size.x,size.z)/2+0.5)){
+      report.skippedUnsafe++;continue;
+    }
     group.add(object);
     report.placed += 1;
     if (object.userData.placeholder || source.userData.placeholder) report.fallbackInstances += 1;
