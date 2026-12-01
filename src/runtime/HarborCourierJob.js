@@ -45,6 +45,9 @@ export function startHarborCourierShift(state) {
 export function getHarborCourierDeliveryStatus(session, boat) {
   if (!session || session.finished) return { ready: false, reason: 'inactive', distance: Infinity, stop: null };
   const stop = HARBOR_COURIER_STOPS[session.index] || null;
+  if (session.cargoCondition <= 10 || session.timeLeft <= 0) {
+    return { ready: false, reason: session.cargoCondition <= 10 ? 'cargo-damaged' : 'timeout', distance: Infinity, stop };
+  }
   if (!stop || !boat?.riding || !Number.isFinite(boat.x) || !Number.isFinite(boat.z)) {
     return { ready: false, reason: 'not-aboard', distance: Infinity, stop };
   }
