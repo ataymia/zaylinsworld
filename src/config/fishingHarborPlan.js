@@ -86,13 +86,17 @@ export const HARBOR_SHUTTLE_LANDING=Object.freeze({
 export const HARBOR_ACTIONS=Object.freeze([...HARBOR_LOCATIONS,...FISHING_SPOTS]);
 export function inFishingHarbor(point){return !!point && point.x>=-1200 && point.x<=1200 && point.z>=-3700 && point.z<=-1500;}
 export function onFishingHighway(point) {return !!point && Math.abs(point.x)<=65 && point.z<=-980 && point.z>=-1500;}
+// Continuous gateway across the former 20-metre boundary gap.
+export function isHarborTravelCorridor(point){return !!point && Math.abs(point.x)<=35 && point.z>=-1560 && point.z<=-980;}
 export function onHarborPier(point) {
  return !!point && point.z<=-2750 && point.z>=-3110
    && [-330,120,490].some(x=>Math.abs(point.x-x)<=11);
 }
 // Non-pier ocean is visible but not walkable/drivable: stay on solid land/deck.
 export function harborSafePoint(point) {
+ // The approach and highway overlap on purpose: neither direction may be clamped.
+ if(isHarborTravelCorridor(point))return {x:point.x,z:point.z};
  if(!inFishingHarbor(point))return {x:0,z:-1550};
  return {x:Math.max(-1170,Math.min(1170,point.x)),
-   z:point.z<HARBOR_SHORE_Z-8 && !onHarborPier(point)?HARBOR_SHORE_Z+4:Math.max(-3650,Math.min(-1520,point.z))};
+   z:point.z<HARBOR_SHORE_Z-8 && !onHarborPier(point)?HARBOR_SHORE_Z+4:Math.max(-3650,Math.min(-1500,point.z))};
 }

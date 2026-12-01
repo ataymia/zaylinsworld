@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { loadModel } from '../assets.js';
 import {harborModelPath} from '../config/curatedHarborAssets.js';
+import {buildNeighborhoodArchitecture} from './NeighborhoodArchitecture.js';
+import {WORLD_SCALE} from '../config/worldArchitectureScale.js';
 import {HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_SHIFT_Z,HARBOR_ACTIONS} from '../config/fishingHarborPlan.js';
 
 // Coordinates are Harbor's AUTHORING-space coordinates. The parent town group
@@ -133,12 +135,13 @@ async function addRealNeighborhoods(group,renderer,report){
  const cottages=group.children.filter(child=>/^FH_cottage_\d+$/.test(child.name));
  const homeName='building_harbor_waterfront_house_a_v01';
  const homePath=harborModelPath(homeName,'building_shell');
- const house=await loadModel(homePath,renderer);
+ // Do not load the same cloned cottage GLB for every residential lot.
  report.neighborhoodHomes=0;
- if(house?.scene){
+ { // Native cottage architecture is available even if the older GLB fails.
   for(let i=0;i<cottages.length;i++){
    const old=cottages[i];
-   const model=fit(house.scene,{id:'neighborhood-'+i,w:22,d:20,h:6.5+(i%3)*1.1,rot:i%4===0?Math.PI:0,
+   const native=buildNeighborhoodArchitecture('building_starter_house_'+['a','b','c'][i%3]+'_v01',i%6);
+   const model=fit(native,{id:'neighborhood-'+i,name:'building_harbor_cottage',w:16,d:13,h:WORLD_SCALE.cottageHeight,rot:i%4===0?Math.PI:0,
     x:old.position.x,z:old.position.z});
    if(!model)continue;
    group.add(model);
@@ -147,7 +150,7 @@ async function addRealNeighborhoods(group,renderer,report){
    if(roof)roof.visible=false;
    report.neighborhoodHomes++;
   }
- }else report.failed.push({id:'neighborhood-houses',path:homePath,error:'GLB unavailable'});
+ }
  const lamps=await loadModel('./assets/models/generated/fishing-harbor/streetlight/prop_harbor_streetlight_a_v01.glb',renderer);
  report.realStreetlights=0;
  if(lamps?.scene){

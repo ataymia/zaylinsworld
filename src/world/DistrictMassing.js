@@ -10,6 +10,7 @@ import { STARTER_TOWN_RENDER_PARCELS } from '../config/starterTownParcelPlan.js'
 import { DISTRICT_PROFILE_BY_ID } from '../config/starterTownDistrictProfiles.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from '../config/starterTownRuntimePlan.js';
 import { RoadNetwork } from './RoadNetwork.js';
+import {architectureFootprintMinimum} from '../config/worldArchitectureScale.js';
 
 const NON_BUILDING_TYPES = new Set([
   'parking', 'park', 'park-support', 'civic-plaza', 'recreation', 'purposeful-empty', 'future-update',
@@ -127,7 +128,7 @@ function candidatePositions(bounds, size, preferred) {
   return candidates;
 }
 
-function resolveRoadSafePlacement(bounds, preferred, initialSize, placements, roadNetwork) {
+function resolveRoadSafePlacement(bounds, preferred, initialSize, placements, roadNetwork, minimum=10) {
   let size = { ...initialSize };
   let bestFallback = null;
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -146,9 +147,9 @@ function resolveRoadSafePlacement(bounds, preferred, initialSize, placements, ro
     }
     if (bestSafe) return bestSafe;
     size = {
-      x: Math.max(5, size.x * 0.86),
+      x: Math.max(minimum, size.x * 0.86),
       y: size.y,
-      z: Math.max(5, size.z * 0.86),
+      z: Math.max(minimum, size.z * 0.86),
     };
   }
   return bestFallback;
@@ -175,8 +176,9 @@ function createPlacements(parcel, profile, roadNetwork = DEFAULT_ROAD_NETWORK) {
       ? Math.max(5, usableD * (0.62 + rand() * 0.22))
       : Math.max(5, usableD / count * (0.72 + rand() * 0.2));
     const limit = FOOTPRINT_LIMITS[parcel.type] || FOOTPRINT_LIMITS.commercial;
-    const width = Math.min(rawWidth, limit.w);
-    const depth = Math.min(rawDepth, limit.d);
+    const minimum=architectureFootprintMinimum(parcel.type);
+    const width = Math.max(minimum,Math.min(rawWidth, limit.w));
+    const depth = Math.max(minimum,Math.min(rawDepth, limit.d));
     const floors = Math.max(1, Math.round(minFloors + rand() * Math.max(0, maxFloors - minFloors)));
     const floorHeight = parcel.type === 'industrial' || parcel.type === 'vehicle' ? 4.2 : 3.15;
     const height = floors * floorHeight;
@@ -190,6 +192,7 @@ function createPlacements(parcel, profile, roadNetwork = DEFAULT_ROAD_NETWORK) {
       { x: width, y: height, z: depth },
       placements,
       roadNetwork,
+      minimum,
     );
     // An overcrowded parcel is better left open than putting a building or its
     // vehicle collider inside a road/sidewalk. Never accept the unsafe fallback.

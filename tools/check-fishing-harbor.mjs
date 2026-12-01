@@ -3,7 +3,7 @@ import {harborModelPath} from '../src/config/curatedHarborAssets.js';
 import {DISTRICTS} from '../src/config/worldMapPlan.js';
 import {STARTER_TOWN_RUNTIME_PLAN} from '../src/config/starterTownRuntimePlan.js';
 import {FISHING_HIGHWAY,HARBOR_ROUTES,HARBOR_ACTIONS,FISHING_SPOTS,
- inFishingHarbor,onFishingHighway,onHarborPier,harborSafePoint,HARBOR_SHUTTLE_LANDING} from '../src/config/fishingHarborPlan.js';
+ inFishingHarbor,onFishingHighway,isHarborTravelCorridor,onHarborPier,harborSafePoint,HARBOR_SHUTTLE_LANDING} from '../src/config/fishingHarborPlan.js';
 import {RoadNetwork} from '../src/world/RoadNetwork.js';
 import {RoadGraph} from '../src/world/RoadGraph.js';
 import {defaultState} from '../src/state.js';
@@ -20,6 +20,14 @@ assert.equal(FISHING_SPOTS.length,3);
 assert.equal(HARBOR_ACTIONS.filter(a=>a.kind!=='fish').length,8);
 assert(HARBOR_ROUTES.length>=10);
 assert(onFishingHighway({x:0,z:-1350}),'short highway must join Starter and Harbor');
+for(const direction of [-1,1])for(const x of [-8,0,8]){
+ let z=direction===1?-1555:-980;
+ const end=direction===1?-980:-1555;
+ for(;direction===1?z<=end:z>=end;z+=direction*.5){
+   assert(isHarborTravelCorridor({x,z}), 'continuous bidirectional gateway');
+   assert.deepEqual(harborSafePoint({x,z}),{x,z},'travel may never be clamped at the threshold');
+ }
+}
 assert(inFishingHarbor({x:0,z:-2600}),'waterfront must be accessible');
 assert(onHarborPier(FISHING_SPOTS[0]),'pier action must be on walkable deck');
 assert(!onHarborPier({x:800,z:-3020}),'open water must not be a pier');

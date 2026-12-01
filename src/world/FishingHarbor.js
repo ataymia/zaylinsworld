@@ -181,7 +181,7 @@ function decorate(group,colliders){
    if(!actionClearAt(x,z,75)||!landmarkClearAt(x,z,11.5,10.5)||
       occupiedAt(colliders,x,z,11.5,10.5,5)||
       treeSites.some(t=>Math.abs(t.x-x)<17 && Math.abs(t.z-z)<16))continue;
-   const w=22,d=20,h=5.2+row%3*1.3;
+   const w=16,d=13,h=5.8;
    block(group,'FH_cottage_'+houses,x,h/2,z,w,h,d,mat(homeColors[(row+col)%homeColors.length]));
    block(group,'FH_cottage_roof_'+houses,x,h+0.4,z,w+1,0.75,d+1,mat('#57646c'));
    // Each home gets a yard, front walk and porch, instead of floating alone in grass.

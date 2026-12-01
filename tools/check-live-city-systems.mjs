@@ -25,6 +25,10 @@ import {
 } from '../src/world/DistrictMassing.js';
 import { RoadNetwork } from '../src/world/RoadNetwork.js';
 import {buildNeighborhoodArchitecture} from '../src/world/NeighborhoodArchitecture.js';
+import {architectureScaleForParcel,WORLD_SCALE} from '../src/config/worldArchitectureScale.js';
+assert.equal(architectureScaleForParcel({x:12,y:6,z:10},{x:20,y:30,z:20}).y,1);
+assert.equal(architectureScaleForParcel({x:12,y:6,z:10},{x:5,y:3,z:5}),null);
+assert.equal(WORLD_SCALE.pedestrianDoorHeight,2.3);
 import {townParkingSites,parkingRoadClear} from '../src/config/townParkingPlan.js';
 import {HARBOR_ROUTES,FISHING_HIGHWAY} from '../src/config/fishingHarborPlan.js';
 import {

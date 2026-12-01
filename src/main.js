@@ -17,7 +17,7 @@ import {startHarborRescue,actHarborRescue,stepHarborRescue,cancelHarborRescue,re
 import {createHarborRescueVisual} from './world/HarborRescueVisual.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
 import {HARBOR_BOAT_EXIT,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
-import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
+import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, isHarborTravelCorridor, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
 import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishing, landFishingCatch, sellFishingCatch, buyFishingBait } from './runtime/FishingHarborLife.js';
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
@@ -3561,7 +3561,7 @@ function updateCar(dt) {
   if (prevFuel > 20 && v.fuel <= 20) notify('⛽ Low fuel — find a Gas-N-Go to refuel.');
   if (prevFuel > 0 && v.fuel <= 0) notify('⛽ Out of fuel! Coast to a gas station to refuel.');
   v._wallCrashCD = Math.max(0, (v._wallCrashCD || 0) - dt);
-  if (!v._wallCrashCD && v.g.position.distanceTo(before) > 0.02 && v.g.position.distanceTo(before) < Math.abs(v.speed * dt) * 0.6 && Math.abs(v.speed) > 9) {
+  if (!boundaryAction && !v._wallCrashCD && v.g.position.distanceTo(before) > 0.02 && v.g.position.distanceTo(before) < Math.abs(v.speed * dt) * 0.6 && Math.abs(v.speed) > 9) {
     v._wallCrashCD = 1.5;
     const sev = Math.abs(v.speed);
     v.damage = Math.min(100, (v.damage || 0) + Math.min(7, (sev - 8) * 0.35));
@@ -3578,12 +3578,14 @@ function updateCar(dt) {
   }
   // Phase 2: smash through breakable street objects (cones, lamps, cans).
   // Soft litter is driven over; breakable props tip and add minor damage.
-  if (FEATURES.USE_BREAKABLE_STREET_OBJECTS) {
+  if (FEATURES.USE_BREAKABLE_STREET_OBJECTS && !boundaryAction && !isHarborTravelCorridor(v.g.position)) {
     const impact = collideVehicleImpact(v.g.position, Math.abs(v.speed), (o) => {
       notify('💥 Smashed a ' + (o.kind ? o.kind.replace(/_/g, ' ') : 'street object') + '!');
     }, { previousPos: before });
-    if (impact.damage > 0) {
-      addVehicleDamage(v, impact.damage);
+    v._propCrashCD=Math.max(0,(v._propCrashCD||0)-dt);
+    if (impact.damage > 0 && !v._propCrashCD) {
+      v._propCrashCD=1.25;
+      addVehicleDamage(v, Math.min(8,impact.damage));
       if (v === car) state.carDamage = Math.floor(v.damage);
       applyCarDamageVisual(v);
     }
@@ -4719,11 +4721,14 @@ function resolveCollision(pos, radius, list) {
 let lastBoundaryNoticeMs = -Infinity;
 function enforceLiveStarterTownBoundary(position, { vehicle = null } = {}) {
  if(area!=='city'||!position)return null;
+ if(isHarborTravelCorridor(position)){syncCurrentWorldTown(position);return null;}
  if(inFishingHarbor(position)){
    const safe=harborSafePoint(position);
+   const clamped=Math.abs(safe.x-position.x)>.001||Math.abs(safe.z-position.z)>.001;
    position.x=safe.x;position.z=safe.z;
    syncCurrentWorldTown(position);
-   return null;
+   if(clamped&&vehicle)vehicle.speed=0;
+   return clamped?{action:'clamp',reason:'harbor-coast'}:null;
  }
  if(onFishingHighway(position)){
    // Drive the full corridor, no teleport required.
@@ -4736,6 +4741,7 @@ function enforceLiveStarterTownBoundary(position, { vehicle = null } = {}) {
    position.z=Math.max(-3650,Math.min(-1530,position.z));
    const safe=harborSafePoint(position);
    position.x=safe.x;position.z=safe.z;
+   if(vehicle)vehicle.speed=0;
    return {action:'clamp',reason:'harbor-coast'};
  }
  if(!state.world?.largeWorldEnabled)return null;

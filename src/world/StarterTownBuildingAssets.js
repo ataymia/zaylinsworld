@@ -11,6 +11,7 @@ import { assetRuntimeRegistry } from '../runtime/AssetRuntimeRegistry.js';
 import { loadRegisteredAsset } from '../assets.js';
 import { registerWorldObject } from '../worldCollision.js';
 import {buildNeighborhoodArchitecture} from './NeighborhoodArchitecture.js';
+import {architectureScaleForParcel} from '../config/worldArchitectureScale.js';
 import {RoadNetwork} from './RoadNetwork.js';
 import {STARTER_TOWN_RUNTIME_PLAN} from '../config/starterTownRuntimePlan.js';
 const frontageNetwork=new RoadNetwork(STARTER_TOWN_RUNTIME_PLAN.routes);
@@ -134,9 +135,10 @@ function fitToPlacement(object, placement) {
   const yaw=Math.abs(dx)>Math.abs(dz)?(dx>0?Math.PI/2:-Math.PI/2):(dz>=0?0:Math.PI);
   const across=Math.abs(Math.sin(yaw))>.5;
   object.rotation.y=yaw;
-  object.scale.set(across ? target.z/source.x*.92 : target.x/source.x*.92, heightFit,
-    across ? target.x/source.z*.92 : target.z/source.z*.92);
-  return { rotate:across, scale, yaw };
+  const physical=architectureScaleForParcel(source,target,across);
+  if(!physical)return null;
+  object.scale.set(physical.x,physical.y,physical.z);
+  return { rotate:across, scale:1, yaw };
 }
 
 export async function buildStarterTownBuildingAssets({
@@ -157,6 +159,7 @@ export async function buildStarterTownBuildingAssets({
     const object = template?.clone(true) || fallbackBuilding(placement);
     object.name = `ZW_ProductionBuilding_${placement.id}`;
     const fit = fitToPlacement(object, placement);
+    if(!fit)continue; // leave a real yard rather than squeezing a house into a toy
     object.position.set(
       placement.position.x,
       Number(heightAt(placement.position.x, placement.position.z)) || 0,
