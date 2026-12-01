@@ -231,3 +231,47 @@ Harbor minigames listed above.
   object. Successful completion of all three repairs pays 30–72 DreamBucks based
   on quality and grants existing energy/hygiene/smarts stat changes. Failed
   shifts pay nothing. No top-level save schema is introduced.
+
+
+### Fishing Harbor: Harbor Courier Delivery Run (career skill activity)
+
+Bay Boat Rentals offers a waterborne courier shift after the player boards a
+serviced owned or same-day rental boat. The route uses three existing numbered
+Harbor Buoy Course markers as offshore delivery relays; it does not create
+replacement buoys or new binary assets.
+
+- **Lifecycle:** start only while aboard and safely moored at the marina;
+  continuous boat travel, three ordered package deliveries, success/failure,
+  quality-based wages, cancellation without consuming the daily attempt, and a
+  once-per-in-game-day completed shift. Completed attempts block clock rollback.
+- **Asset plan:** reuse the existing authentic buoy GLBs and their authored
+  HarborBuoyCourse placements for East Channel, Outer Water, and West Crossing.
+  The courier panel is DOM UI; no GLB or paid asset is added.
+- **Animation plan:** the existing player boat model follows the normal throttle,
+  rudder, wake, collision, and water-boundary simulation. The current delivery
+  buoy is highlighted by the existing course marker controller.
+- **Interaction plan:** W/S throttle, A/D rudder, C starts at the marina, E
+  unloads only inside a 42 m delivery radius while speed is at or below 1.8 m/s,
+  X cancels, F docks only at the marina, and R invokes Harbor Rescue. Existing
+  touch boat movement remains active; the courier panel provides a large
+  Deliver Cargo button and a cancellation control.
+- **Skill/risk plan:** players must pilot a real boat between three ordered
+  offshore stops, approach each relay, reduce speed before unloading, protect
+  cargo from high-speed handling, avoid collisions and boundaries, and finish
+  before the 210-second route timer expires. Cargo condition, delivery count,
+  collisions, route time, and quality determine the wage.
+- **UI plan:** highlighted next buoy, ordered delivery count, remaining time,
+  live speed, cargo-condition bar, docking guidance, explicit success/failure
+  result, wages, and cancellation. The prompt also exposes the C/E/X/R controls.
+- **Fallback plan:** the route uses the existing procedural buoy rings whenever
+  authentic buoy GLBs have not finished loading. The panel and simulation do
+  not depend on audio, network calls, or external services.
+- **Perf plan:** three immutable route stops, one small DOM panel, existing boat
+  physics and buoy marker nodes, and a simulation step capped at 50 ms. No new
+  Three.js meshes or per-frame asset loads are introduced.
+- **Progression:** the career record lives inside the existing harborJobs.courier
+  object, alongside market, bait-shop, and boat-maintenance records. Three
+  successful deliveries pay 38–106 DreamBucks based on cargo quality and grant
+  existing energy, hygiene, and smarts stat changes. Failed completed attempts
+  consume the day's shift but pay no wages; cancellation before a result
+  consumes nothing. No top-level save schema is introduced.
