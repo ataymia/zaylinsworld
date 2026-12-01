@@ -4,7 +4,10 @@ export const HARBOR_BOAT_EXIT=Object.freeze({x:610,z:-2657});
 export const HARBOR_WATER_BOUNDS=Object.freeze({minX:-1120,maxX:1120,minZ:-3470,maxZ:-2814});
 export const BOAT_RENT_DREAMBUCKS=45,BOAT_BUY_DREAMBUCKS=450;
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
-const num=(v,d)=>Number.isFinite(Number(v))?Number(v):d;
+const num=(v,d)=>{
+ if(typeof v!=='number'&&(typeof v!=='string'||!v.trim()))return d;
+ const n=Number(v);return Number.isFinite(n)?n:d;
+};
 // Preserve orientation across saves even after many complete turns.
 const wrapYaw=y=>((y% (2*Math.PI))+2*Math.PI)%(2*Math.PI);
 const moored=Object.freeze([{x:-375,z:-3145,r:25},{x:178,z:-3120,r:27},{x:550,z:-3180,r:25}]);
