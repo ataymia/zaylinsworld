@@ -29,7 +29,7 @@ function makeButton(label, action) {
 function setup() {
   root = document.createElement('section');
   root.id = 'zw-harbor-courier';
-  root.setAttribute('role', 'dialog');
+  root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Harbor courier delivery run');
   root.style.cssText = 'position:fixed;top:14px;right:14px;width:min(360px,calc(100vw - 28px));' +
     'box-sizing:border-box;padding:14px;z-index:187;border:2px solid #79cbd7;border-radius:15px;' +
