@@ -178,3 +178,41 @@ assert.match(main,/session\.error==='permit-required'/,
 console.log('[fishing-harbor] connected shortened highway, 11 harbor roads, 3 fishing piers and 8 services verified');
 console.log('[fishing-harbor] '+sourceAssets.length+' existing harbor GLB paths, '+checkedRoadFootprints+' roadway-footprint clearance checks and runtime wiring passed');
 console.log('[fishing-harbor] cast, bite timing, reel, catch, market sale, bait, progression and save continuity verified');
+
+// Real Harbor service progression and actual entrance catalog.
+import {HARBOR_ROOMS,HARBOR_HOME_PRICE,buyHarborHome,restHarborHome} from '../src/runtime/HarborTownServices.js';
+assert.equal(HARBOR_ROOMS.length,13);
+assert.equal(new Set(HARBOR_ROOMS.map(r=>r.id)).size,HARBOR_ROOMS.length);
+assert.equal(new Set(HARBOR_ROOMS.map(r=>r.npc)).size,HARBOR_ROOMS.length);
+for(const room of HARBOR_ROOMS){
+ const asset=productionFootprints.find(a=>a.id===room.assetId);
+ assert(asset,'Missing authored exterior for '+room.id);
+ assert.equal(room.x,asset.x);
+ assert.equal(room.z,asset.z+2600+asset.d/2+4);
+ assert(inFishingHarbor(room),'Door outside Harbor: '+room.id);
+ assert.deepEqual(harborSafePoint(room),{x:room.x,z:room.z},'Door must be on dry land');
+ assert(room.actions.length&&room.text.length>35);
+ for(const a of room.actions)assert(main.includes("case '"+a.id+"':"),'Unwired service '+a.id);
+}
+const resident=defaultState(),initialCash=resident.money;
+assert.equal(restHarborHome(resident),false);
+assert.equal(buyHarborHome(resident).ok,true);
+assert.equal(resident.money,initialCash-HARBOR_HOME_PRICE);
+assert.equal(buyHarborHome(resident).reason,'owned');
+assert.equal(resident.money,initialCash-HARBOR_HOME_PRICE);
+const reloaded=JSON.parse(JSON.stringify(resident));
+reloaded.stats.energy=3;reloaded.stats.hygiene=4;reloaded.stats.health=20;
+assert.equal(ensureFishingState(reloaded).harborHome,true);
+assert.equal(restHarborHome(reloaded),true);
+assert.equal(reloaded.stats.energy,100);assert.equal(reloaded.stats.hygiene,100);assert.equal(reloaded.stats.health,55);
+const broke=defaultState();broke.money=0;assert.equal(buyHarborHome(broke).reason,'money');
+assert.equal(broke.fishing.harborHome,undefined);
+const roomsSource=readFileSync(new URL('../src/interiors.js',import.meta.url),'utf8');
+const uiSource=readFileSync(new URL('../src/ui.js',import.meta.url),'utf8');
+assert.match(roomsSource,/for \(const \[index, definition\] of HARBOR_ROOMS.entries\(\)\)/);
+assert.match(main,/entranceMap\[room.id\]=\{doorPos:new THREE.Vector3/);
+assert.match(main,/if\(door\)\{/);
+assert.match(main,/window\.__ZW_ACTIVE_CUSTOM__ = state.custom/);
+assert.match(uiSource,/handlers.hasSave && !handlers.wardrobe/);
+assert.match(uiSource,/reset.onclick = handlers.wardrobe \? null/);
+console.log('[harbor-town-services] thirteen authored building entrances, named service dialogue, housing persistence, wardrobe and room lifecycle wiring passed');
