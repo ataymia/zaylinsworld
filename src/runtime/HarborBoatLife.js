@@ -97,7 +97,7 @@ export function stepHarborBoat(boat,input={},dt=0){
  if(f&&usable){
    // Opposing throttle brakes to zero before reversing on the next frame.
    const next=boat.speed+f*12*t;
-   boat.speed=boat.speed*f<0&&next*f>0?0:next;
+   boat.speed=boat.speed*f<0&&next*f>=-1e-9?0:next;
  }
  else boat.speed-=Math.sign(boat.speed)*Math.min(Math.abs(boat.speed),4*t);
  boat.speed=clamp(boat.speed,-5,18);

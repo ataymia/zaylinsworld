@@ -501,3 +501,7 @@ performance verification. Do not promote an art preview to "playable".
 ## December 1 legacy boat field recovery (CI/device QA pending)
 
 - Recover missing/null/blank or malformed boat numeric fields using existing defaults, retaining numeric strings and valid zero fuel. Regression covers dock position, hull, fuel, heading and momentum. No save schema change.
+
+## December 1 exact boat braking (CI/device QA pending)
+
+- Snap floating-point residual velocity to zero when opposing throttle reaches a stop; regression covers both directions. No asset or save schema changes.
