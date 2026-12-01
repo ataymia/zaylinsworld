@@ -12,6 +12,8 @@ import { furnishInteriors } from './furnish.js';
 import { initMinimap, setMarkers } from './minimap.js';
 import { buildFishingHarbor } from './world/FishingHarbor.js';
 import { HARBOR_ROOMS, HARBOR_HOME_PRICE, buyHarborHome, restHarborHome } from './runtime/HarborTownServices.js';
+import {startHarborRescue,actHarborRescue,stepHarborRescue,cancelHarborRescue,rescueStatus,harborStoryStatus,advanceHarborStory} from './runtime/HarborRescueMission.js';
+import {createHarborRescueVisual} from './world/HarborRescueVisual.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
 import {HARBOR_BOAT_EXIT,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
 import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_PEDESTRIAN_LOOPS, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
@@ -334,6 +336,7 @@ let harborBaitShopResultOpen = false;
 let harborBoatMaintenanceSession = null;
 let harborBoatMaintenanceResultOpen = false;
 let harborCourierSession = null;
+let harborRescueSession=null,harborRescueVisual=null;
 let harborCourierResultOpen = false;
 let marineLessonSession = null;
 let marineNavigationSession = null;
@@ -459,6 +462,7 @@ function enterWorld() {
     car = createDrivableCar(scene, 13, 3);
     harborWorld = buildFishingHarbor(scene);
     harborRentalBoat = createHarborRentalBoat(scene);
+    harborRescueVisual=createHarborRescueVisual(scene);
     harborBuoyCourse = createHarborBuoyCourse(scene);
     harborWaterTraffic = createHarborWaterTraffic(scene);
     // Feed Harbor's own civic, school, residential and waterfront loops into the
@@ -2953,6 +2957,44 @@ function handleHarborAction(action) {
  }
  saveNow();
 }
+function beginRescueMission(){
+ if(!inBoat||harborRescueSession||harborCourierSession||buoyRaceSession)return;
+ const session=startHarborRescue(state);
+ if(session.error){notify(session.error==='certificate'?'Earn your Water Safety certificate at Maritime Academy first.':session.error==='already-worked'?'Patrol shift already completed today.':'Start at the marina with a valid, serviced boat.');return;}
+ harborRescueSession=session;
+ void harborRescueVisual?.hydrate(renderer).then(ready=>debug.set('harborRescueSkiffGLB',ready));
+ harborRescueVisual?.update(session,state.boating,performance.now()*.001);
+ notify(session.target.label+'! Follow the gold ring, stop beside the skiff, then attach the towline.');
+}
+function finishRescueMission(result){
+ harborRescueSession=null;harborRescueVisual?.update(null);
+ notify(result.success?'Rescue complete! Tow quality '+result.score+' · '+result.payout+' DreamBucks.':'Rescue failed: '+result.reason+'. No wages paid.');
+ openDialogue({name:'Harbor Patrol · Rescue report',text:result.success?'The skiff and its crew are safely back at the marina. Score '+result.score+'/100. Earned '+result.payout+' DreamBucks.':'The rescue ended: '+result.reason+'. Try again on a later game day.',choices:[{label:'Close report',onPick:()=>{}}]});
+ saveNow();
+}
+function doRescueAction(){
+ if(!harborRescueSession)return;
+ const result=actHarborRescue(state,harborRescueSession,ensureBoatState(state));
+ if(result.type==='attached')notify('Tow attached! Return to the marina below 10 m/s. Stop before releasing the line.');
+ else if(result.type==='finished')finishRescueMission(result);
+ else notify('Get closer and slow below 1.8 m/s. Keep the towed boat close at the marina.');
+}
+function stopRescueMission(){
+ if(!harborRescueSession)return;
+ cancelHarborRescue(harborRescueSession);harborRescueSession=null;harborRescueVisual?.update(null);
+ notify('Rescue cancelled. No wages paid.');
+}
+function openHarborStory(){
+ const status=harborStoryStatus(state),name='Captain Imani Brooks · Harbor Welcome';
+ if(status.complete){openDialogue({name,text:'You are a trusted member of the port now. Keep exploring, fishing and working the water.',choices:[{label:'See you around',onPick:()=>{}}]});return;}
+ openDialogue({name,text:status.objective.title+' — '+status.objective.text,
+   choices:[{label:!status.story.started?'Accept mission':status.ready?'Report objective complete':'Check mission progress',onPick:()=>{
+    const result=advanceHarborStory(state);saveNow();
+    if(result.type==='complete')notify('Harbor Welcome complete! '+result.payout+' DreamBucks earned.');
+    else if(result.type==='not-ready')notify('Complete the objective, then come back.');
+    openHarborStory();return 'keep';
+   }},{label:'Return later',onPick:()=>{}}]});
+}
 function updateHarborBoat(dt){
  const boat=ensureBoatState(state);
  const input=controls.moveInput();
@@ -2962,6 +3004,11 @@ function updateHarborBoat(dt){
  if(result.collision&&input.f)notify('⛵ Slow down near piers and moored boats.');
  updateBuoyRaceSession(dt);
  updateHarborCourierJob(dt,result);
+ if(harborRescueSession){
+  const rescueResult=stepHarborRescue(state,harborRescueSession,boat,dt,result);
+  if(rescueResult.type==='finished')finishRescueMission(rescueResult);
+  else harborRescueVisual?.update(harborRescueSession,boat,performance.now()*.001);
+ }
  const targetYaw=controls.mode===CAM.FIRST?boat.yaw:boat.yaw+Math.PI;
  let delta=targetYaw-controls.yaw;
  while(delta>Math.PI)delta-=Math.PI*2;
@@ -2972,6 +3019,7 @@ function updateHarborBoat(dt){
 }
 // Interactive on-water checkpoint mission. Only a real boat can start or finish.
 function startHarborBuoyRace(){
+ if(harborRescueSession){notify('Finish or cancel the rescue before racing.');return;}
  if(harborCourierSession){notify('📦 Finish or cancel the courier run before starting the Buoy Run.');return;}
  if(buoyRaceSession){notify('🏁 Buoy Run is already underway.');return;}
  const result=beginBuoyRace(state);
@@ -3144,6 +3192,7 @@ function updateHarborBoatMaintenance(dt){
  if(harborBoatMaintenanceSession)updateHarborBoatMaintenancePanel(harborBoatMaintenanceSession);
 }
 function beginHarborCourierJob(){
+ if(harborRescueSession){notify('Finish or cancel the rescue before starting a courier shift.');return;}
  if(!inBoat){notify('📦 Board your rented or owned boat before starting a courier run.');return;}
  if(harborCourierSession||harborCourierResultOpen||buoyRaceSession||harborMarketSession||harborBaitShopSession||harborBaitShopResultOpen||harborBoatMaintenanceSession||harborBoatMaintenanceResultOpen||fishingSession||marineLessonSession||marineNavigationSession||marineAcademyHubOpen)return;
  const result=startHarborCourierShift(state);
@@ -5025,6 +5074,7 @@ function runHarborRoomService(id,service){
   case 'bait': notify(buyFishingBait(state)?'Eight bait purchased.':'Eight bait cost 16 DreamBucks.');break;
   case 'sell': {const sold=sellFishingCatch(state);notify(sold.count?'Sold '+sold.count+' fish for '+sold.earnings+' DreamBucks.':'Catch fish before selling.');break;}
   case 'master': handleHarborAction({kind:'master'});return;
+  case 'story': openHarborStory();return;
   case 'patrol': handleHarborAction({kind:'patrol'});return;
   case 'diner': handleHarborAction({kind:'diner'});return;
   case 'restock': beginHarborBaitShopJob();return;
@@ -5034,8 +5084,8 @@ function runHarborRoomService(id,service){
   case 'wardrobe': openWardrobe();return;
   case 'fuel': handleHarborAction({kind:'fuel',x:room.x,z:room.z});return;
   case 'boat-service': {const result=serviceDockedBoat(state);notify(result.ok?'Moored boat serviced for '+result.cost+' DreamBucks.':'Dock your boat and bring sufficient funds.');break;}
-  case 'marina-info': openDialogue({name:room.npc,text:'Leave this office and use the outdoor rental counter. Rent for 45 DreamBucks or buy for 450 with Shift+E. Once aboard, C starts courier work, B starts the buoy race, F docks, and R requests rescue.',choices:[{label:'Understood',onPick:()=>{}}]});return;
-  case 'patrol-info': openDialogue({name:room.npc,text:'Earn the East Pier permit here. In a boat, R requests a return to the marina. Keep your speed low around piers and moored vessels.',choices:[{label:'Understood',onPick:()=>{}}]});return;
+  case 'marina-info': openDialogue({name:room.npc,text:'Leave this office and use the outdoor rental counter. Rent for 45 DreamBucks or buy for 450 with Shift+E. Once aboard, C starts courier work, B starts the buoy race, H starts a certified Patrol rescue mission, F docks, and R requests emergency rescue.',choices:[{label:'Understood',onPick:()=>{}}]});return;
+  case 'patrol-info': openDialogue({name:room.npc,text:'Earn the East Pier permit here. Earn your Maritime Academy certificate, then board a serviced boat and press H or Patrol rescue at the marina to answer distress calls. R requests emergency return. Keep your speed low around piers.',choices:[{label:'Understood',onPick:()=>{}}]});return;
   case 'clinic': {const cost=STARTER_TOWN_LIFE.clinicCost;
     openDialogue({name:room.npc,text:'Walk-in treatment restores health, energy and hygiene for '+cost+' DreamBucks.',
      choices:[{label:'Receive care · '+cost,onPick:()=>{const result=useCommunityCare(state);notify(result.ok?'Treatment complete.':result.reason==='money'?'Not enough DreamBucks.':'Already recovered.');saveNow();}},{label:'Not now',onPick:()=>{}}]});return;}
@@ -6045,17 +6095,29 @@ function handleInteraction(clicked = false) {
   if(inBoat){
     const boat=ensureBoatState(state);
     const docked=canDockBoat(boat);
+    if(harborRescueSession){
+      const session=harborRescueSession,status=rescueStatus(session,boat);
+      const label=session.phase==='approach'?'Attach towline':'Release tow at marina';
+      showPrompt((session.phase==='approach'?'Distress skiff':'Tow to marina')+' · '+Math.round(status.distance/10)*10+'m · '+Math.ceil(session.remaining)+'s · Quality '+Math.round(session.quality),'e',
+       [{label,onClick:doRescueAction},{label:'Cancel rescue',onClick:stopRescueMission}]);
+      if(controls.consumePress('e'))doRescueAction();
+      if(controls.consumePress('x'))stopRescueMission();
+      if(controls.consumePress('r')){stopRescueMission();const rescue=requestHarborBoatRescue(state);if(rescue.ok){harborRentalBoat?.update(state.boating);player.group.position.set(state.boating.x,0,state.boating.z);controls.snapTo(player.group.position,1.7);saveNow();}}
+      if(controls.consumePress('f'))notify('Finish or cancel the rescue before docking.');
+      return;
+    }
     const courierStop=harborCourierSession?HARBOR_COURIER_STOPS[harborCourierSession.index]:null;
     const raceText=harborCourierSession
       ?'📦 Courier '+(harborCourierSession.score+1)+'/3 · '+(courierStop?.label||'Final delivery')+' · E deliver · X cancel · R rescue'
       :buoyRaceSession
        ?'🏁 Buoy Run '+(buoyRaceSession.index+1)+'/'+BUOY_RACE_CHECKPOINTS.length+
         ' · '+Math.floor(buoyRaceSession.seconds)+'s / 240s · Quit (X)'
-       :docked?'Courier Run (C) · Buoy Run (B) · Dock (F) · Rescue (R)'
+       :docked?'Courier Run (C) · Buoy Run (B) · Patrol mission (H) · Dock (F) · Emergency rescue (R)'
         :'Return to marina for Courier Run / Buoy Run · Rescue (R)';
     const promptActions=!harborCourierSession&&!buoyRaceSession&&docked
-      ?[{label:'Courier Run',onClick:beginHarborCourierJob}]:null;
+      ?[{label:'Courier Run',onClick:beginHarborCourierJob},{label:'Buoy Run',onClick:startHarborBuoyRace},{label:'Patrol rescue',onClick:beginRescueMission}]:null;
     showPrompt(raceText,'f',promptActions);
+    if(!harborCourierSession&&!buoyRaceSession&&controls.consumePress('h')){beginRescueMission();return;}
     if(!harborCourierSession&&!buoyRaceSession&&controls.consumePress('c'))beginHarborCourierJob();
     if(harborCourierSession&&controls.consumePress('e'))deliverHarborCourierPackage();
     if(controls.consumePress('x')){
