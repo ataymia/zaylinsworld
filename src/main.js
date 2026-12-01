@@ -6803,6 +6803,14 @@ function animate() {
   if (gripDebug) updateGripDebug();
   liveSky.mesh.visible=area==='city'||!started;
   liveSky.update(camera,liveSunDirection,t,liveSunElevation,state.server==='midnight');
+  if(area==='city'&&player){
+    // Follow the player with the shadow camera. The old origin-anchored sun
+    // only cast useful shadows around downtown, not the expanded districts.
+    const target=inCar?(drivingVehicle||car).g.position:player.group.position;
+    sun.target.position.set(Math.round(target.x/8)*8,0,Math.round(target.z/8)*8);
+    sun.position.copy(sun.target.position).addScaledVector(liveSunDirection,120);
+    sun.target.updateMatrixWorld();
+  }
   renderer.render(scene, camera);
   controls.endFrame();
   revealOnce();

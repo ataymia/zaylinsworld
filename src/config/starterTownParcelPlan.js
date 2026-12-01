@@ -213,20 +213,23 @@ function makeCompactFrontage(existing){
   const residential=['willowbend-residential','parkside-commons','scholars-quarter','westside-blocks'].includes(district.id);
   const type=residential?'residential-row':district.id==='northworks-auto-row'?'industrial':district.id==='civic-heights'?'office':district.id==='dreamdrop-district'?'mixed-use':'commercial';
   const along=residential?22:type==='industrial'?36:26,depth=residential?24:type==='industrial'?32:26;
-  const xs=district.polygon.map(p=>p.x),zs=district.polygon.map(p=>p.z);let n=0;
+  const xs=district.polygon.map(p=>p.x),zs=district.polygon.map(p=>p.z);let n=0;const perRoute=new Map();
   for(const r of STARTER_TOWN_ROUTES.filter(r=>['main','local','parkway'].includes(r.tier)&&!r.gatewayId))for(let j=1;j<r.points.length;j++){
-   if(n>=18)break;
+   if(n>=12)break;
+   if((perRoute.get(r.id)||0)>=4)continue;
    const a=r.points[j-1],b=r.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
    if(len<35)continue;
    const horizontal=Math.abs(dx)>=Math.abs(dz),w=horizontal?along:depth,d=horizontal?depth:along;
-   const lateral=(r.width||ROAD_TIERS[r.tier]?.width||12)/2+Math.hypot(w,d)/2+6;
-   for(let t=along/2+10;t<len-along/2&&n<18;t+=along+3)for(const side of [-1,1]){
-    if(n>=18)break;
-    const x=Math.round(a.x+dx*t/len-dz/len*lateral*side),z=Math.round(a.z+dz*t/len+dx/len*lateral*side),box=rect(x,z,w,d);
+   const support=Math.abs(dz/len)*w/2+Math.abs(dx/len)*d/2;
+   const lateral=(r.width||ROAD_TIERS[r.tier]?.width||12)/2+support+5;
+   for(let t=along/2+10;t<len-along/2&&n<12;t+=Math.max(12,along*.65))for(const side of [-1,1])for(const setback of [0,8,18]){
+    if(n>=12||(perRoute.get(r.id)||0)>=4)break;
+    const x=Math.round(a.x+dx*t/len-dz/len*(lateral+setback)*side),z=Math.round(a.z+dz*t/len+dx/len*(lateral+setback)*side),box=rect(x,z,w,d);
     if(x-w/2<Math.min(...xs)+4||x+w/2>Math.max(...xs)-4||z-d/2<Math.min(...zs)+4||z+d/2>Math.max(...zs)-4)continue;
     if([...existingPlots,...existing,...reserved].some(p=>overlaps(box,p.bounds,4)))continue;
-    if(result.some(p=>overlaps(box,p.bounds,3))||!hasStreetClearance(box))continue;
-    result.push(parcel('compact-frontage-'+district.id+'-'+n++,district.id,type,x,z,w,d,{lots:1,infill:true,frontageRoute:r.id,frontage:true,floors:residential?[1,2]:[2,3]}));
+    if(result.some(p=>overlaps(box,p.bounds,3)))continue;
+    if(STARTER_TOWN_ROUTES.some(o=>o.points.slice(1).some((q,k)=>{const a=o.points[k],vx=q.x-a.x,vz=q.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*vx+(z-a.z)*vz)/(vx*vx+vz*vz||1))),rx=x-a.x-vx*t,rz=z-a.z-vz*t,dist=Math.hypot(rx,rz);return dist<(o.width||ROAD_TIERS[o.tier]?.width||12)/2+(dist?Math.abs(rx/dist)*w/2+Math.abs(rz/dist)*d/2:Math.hypot(w,d)/2)+4;})))continue;
+    result.push(parcel('compact-frontage-'+district.id+'-'+n++,district.id,type,x,z,w,d,{lots:1,infill:true,frontageRoute:r.id,frontage:true,floors:residential?[1,2]:[2,3]}));perRoute.set(r.id,(perRoute.get(r.id)||0)+1);
    }
   }
  }

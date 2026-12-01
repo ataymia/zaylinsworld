@@ -157,7 +157,9 @@ export async function buildStarterTownBuildingAssets({
     const pool = ASSET_POOLS[placement.type] || ASSET_POOLS.commercial;
     const name = pool[stableIndex(placement.id, pool.length)];
     const variant=stableIndex(placement.id,6);
-    const key=name+':'+placement.districtId+':'+placement.type+':'+variant+':'+Math.min(6,placement.floors||1);
+    const styleDistrict=['dreamdrop-district','civic-heights'].includes(placement.districtId)?placement.districtId:'standard';
+    const styleFloors=/office/.test(name)?Math.max(3,Math.min(6,placement.floors||3)):0;
+    const key=name+':'+styleDistrict+':'+placement.type+':'+variant+':'+styleFloors;
     if(!templates.has(key)){
       const authored=buildNeighborhoodArchitecture(name,variant,{district:placement.districtId,type:placement.type,floors:placement.floors});
       const normalized=normalizedTemplate(authored);
