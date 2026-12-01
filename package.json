@@ -73,7 +73,7 @@
     "asset:batch": "node tools/asset-factory/run-batch.mjs --batch-size 20",
     "asset:dry-run": "node tools/asset-factory/run-batch.mjs --batch-size 20 --dry-run",
     "check:world-navigation": "node tools/check-world-navigation-placements.mjs",
-    "check:fishing-harbor": "node tools/check-fishing-harbor.mjs",
+    "check:fishing-harbor": "node tools/check-fishing-harbor.mjs && node tools/check-harbor-interior-art.mjs",
     "check:harbor-boats": "node tools/check-harbor-boats.mjs",
     "check:harbor-market": "node tools/check-harbor-market.mjs",
     "check:marine-academy": "node tools/check-marine-academy.mjs",
