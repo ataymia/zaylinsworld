@@ -181,7 +181,7 @@ console.log('[fishing-harbor] cast, bite timing, reel, catch, market sale, bait,
 
 // Real Harbor service progression and actual entrance catalog.
 import {HARBOR_ROOMS,HARBOR_HOME_PRICE,buyHarborHome,restHarborHome} from '../src/runtime/HarborTownServices.js';
-assert.equal(HARBOR_ROOMS.length,13);
+assert.equal(HARBOR_ROOMS.length,17);
 assert.equal(new Set(HARBOR_ROOMS.map(r=>r.id)).size,HARBOR_ROOMS.length);
 assert.equal(new Set(HARBOR_ROOMS.map(r=>r.npc)).size,HARBOR_ROOMS.length);
 for(const room of HARBOR_ROOMS){
@@ -215,7 +215,7 @@ assert.match(main,/if\(door\)\{/);
 assert.match(main,/window\.__ZW_ACTIVE_CUSTOM__ = state.custom/);
 assert.match(uiSource,/handlers.hasSave && !handlers.wardrobe/);
 assert.match(uiSource,/reset.onclick = handlers.wardrobe \? null/);
-console.log('[harbor-town-services] thirteen authored building entrances, named service dialogue, housing persistence, wardrobe and room lifecycle wiring passed');
+console.log('[harbor-town-services] seventeen authored building entrances, named service dialogue, housing persistence, wardrobe and room lifecycle wiring passed');
 
 import {HARBOR_BOAT_DOCK,boatObstructed,boardHarborBoat} from '../src/runtime/HarborBoatLife.js';
 import {RESCUE_SITES,startHarborRescue,stepHarborRescue,actHarborRescue,cancelHarborRescue,rescueRecord,advanceHarborStory,harborStoryStatus} from '../src/runtime/HarborRescueMission.js';
@@ -260,4 +260,46 @@ assert.match(main,/stepHarborRescue\(state,harborRescueSession,boat,dt,result\)/
 assert.match(main,/onClick:beginRescueMission/);assert.match(main,/onClick:doRescueAction/);
 console.log('[harbor-rescue-story] actual tow simulation, safety gate, failure, payout, replay lockout and four-stage story passed');
 
+}
+
+import {CRANE_LOADS,startDockCrane,stepDockCrane,actDockCrane,cancelDockCrane,craneRecord,craneLoadPosition} from '../src/runtime/HarborDockCrane.js';
+{
+ const state=defaultState(),money=state.money,s=startDockCrane(state);
+ assert.equal(actDockCrane(state,s).type,'inactive');
+ for(let i=0;i<61;i++)stepDockCrane(state,s,.05);
+ assert.equal(s.phase,'active');
+ const step=(input={})=>stepDockCrane(state,s,.05,input);
+ const settle=()=>{for(let i=0;i<60;i++)step();};
+ const moveTo=(point)=>{
+  for(let i=0;i<400;i++){
+   const dx=point.x-s.x,dy=point.y-s.y;
+   if(Math.hypot(dx,dy)<.5)break;
+   step({x:Math.max(-1,Math.min(1,dx/8)),y:Math.max(-1,Math.min(1,dy/8))});
+  }
+  settle();
+  assert(Math.hypot(s.x-point.x,s.y-point.y)<2,'Crane did not reach target');
+ };
+ const raise=()=>{for(let i=0;i<36;i++)step({hoist:1});settle();assert(s.height>45);};
+ const lower=()=>{for(let i=0;i<60;i++)step({hoist:-1});settle();assert(s.height<8);};
+ for(const [i,load] of CRANE_LOADS.entries()){
+  moveTo(load.source);assert.equal(actDockCrane(state,s).type,'attached');
+  raise();moveTo(load.target);lower();
+  const result=actDockCrane(state,s);
+  if(i===2){assert.equal(result.type,'finished');assert(result.success);assert(result.payout>0);assert.equal(state.money,money+result.payout);}
+  else assert.equal(result.type,'delivered');
+ }
+ assert.equal(startDockCrane(state).error,'already-worked');
+ assert.equal(craneRecord(JSON.parse(JSON.stringify(state))).completed,1);
+ assert.equal(actDockCrane(state,s).type,'inactive');
+ const failed=defaultState(),bad=startDockCrane(failed),cash=failed.money;
+ for(let i=0;i<61;i++)stepDockCrane(failed,bad,.05);
+ assert.equal(actDockCrane(failed,bad).type,'attached');
+ for(let i=0;i<50;i++)stepDockCrane(failed,bad,.05,{x:1});
+ assert(bad.collisions>0);assert(bad.quality<100);assert(bad.x<50);
+ bad.remaining=.01;assert.equal(stepDockCrane(failed,bad,.05).payout,0);assert.equal(failed.money,cash);
+ const cancelled=defaultState(),cancelledShift=startDockCrane(cancelled);cancelDockCrane(cancelledShift);
+ assert.equal(craneRecord(cancelled).lastDay,null);
+ assert.match(main,/stepDockCrane\(state,dockCraneSession,dt/);
+ assert.match(main,/case 'dock-crane': beginDockCraneJob/);
+ console.log('[harbor-dock-crane] continuous controls, simulated transport, low clearance collision, payout, timeout and save continuity passed');
 }

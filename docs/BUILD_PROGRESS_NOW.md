@@ -36,6 +36,10 @@ update it after each narrowly scoped code/QA slice.
 of working 3D implementation. A scene that uses crude identical boxes does not
 satisfy the approved visual direction.*
 
+
+## December 1 Harbor cannery and land service expansion
+- Add a distinct continuous crane employment activity with three cargo lifts, independent controls, load swing, clearance obstacle, success/failure, daily replay and save-safe graded wages. Add four authored land building entrances (cannery, marina condos and two seaside cottages), named hosts, and services; total 17 rooms. CI and live acceptance pending. Offshore lighthouse/houseboats and warehouse art still need explicit access decisions and playtest.
+
 ## Confirmed existing technical foundations (do not replace)
 
 - [x] Modular avatar and Character Studio; saved appearance; accessory fitting foundation

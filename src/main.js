@@ -21,6 +21,8 @@ import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishi
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
 import {showHarborMarketPanel,hideHarborMarketPanel,getHarborMarketPanelInput} from './ui/HarborMarketPanel.js';
+import {startDockCrane,stepDockCrane,actDockCrane,cancelDockCrane} from './runtime/HarborDockCrane.js';
+import {showDockCranePanel,updateDockCranePanel,showDockCraneResult,hideDockCranePanel,getDockCraneInput} from './ui/HarborDockCranePanel.js';
 import {startHarborBaitShopShift,stepHarborBaitShopShift,actHarborBaitShopShift} from './runtime/HarborBaitShopJob.js';
 import {showHarborBaitShopPanel,showHarborBaitShopResultPanel,hideHarborBaitShopPanel,getHarborBaitShopPanelInput,updateHarborBaitShopPanel} from './ui/HarborBaitShopPanel.js';
 import {startHarborBoatMaintenanceShift,stepHarborBoatMaintenanceShift,selectHarborBoatMaintenanceTool} from './runtime/HarborBoatMaintenance.js';
@@ -331,6 +333,7 @@ let inBoat = false;
 let harborProductionRequested = false;
 let fishingSession = null;
 let harborMarketSession = null;
+let dockCraneSession=null,dockCraneResultOpen=false;
 let harborBaitShopSession = null;
 let harborBaitShopResultOpen = false;
 let harborBoatMaintenanceSession = null;
@@ -3140,6 +3143,38 @@ function updateHarborBaitShop(dt){
  if(result.type==='missed')notify('⏰ Incoming bait crate passed the end of the belt. The next order is moving.');
  if(harborBaitShopSession)updateHarborBaitShopPanel(harborBaitShopSession);
 }
+function beginDockCraneJob(){
+ if(dockCraneSession||dockCraneResultOpen||harborMarketSession||harborBaitShopSession||harborBoatMaintenanceSession||fishingSession||marineLessonSession||marineNavigationSession)return;
+ const result=startDockCrane(state);
+ if(result.error){notify('Crane shift already completed today. Return tomorrow.');return;}
+ dockCraneSession=result;showPrompt(null);
+ showDockCranePanel(result,{action:performDockCraneAction,cancel:cancelDockCraneJob});
+}
+function cancelDockCraneJob(){
+ cancelDockCrane(dockCraneSession);dockCraneSession=null;hideDockCranePanel();notify('Crane shift cancelled. No wages paid.');
+}
+function closeDockCraneResult(){dockCraneResultOpen=false;hideDockCranePanel();}
+function finishDockCraneJob(result){
+ dockCraneSession=null;dockCraneResultOpen=true;showDockCraneResult(result,closeDockCraneResult);saveNow();
+}
+function performDockCraneAction(){
+ if(!dockCraneSession)return;
+ const outcome=actDockCrane(state,dockCraneSession);
+ if(outcome.type==='finished')finishDockCraneJob(outcome);
+ else if(outcome.type==='align')notify(outcome.message);
+}
+function updateDockCraneJob(dt){
+ if(!dockCraneSession)return;
+ const touch=getDockCraneInput(),keys=controls.keys;
+ const outcome=stepDockCrane(state,dockCraneSession,dt,{
+  x:(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+touch.x,
+  y:(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+touch.y,
+  hoist:(keys.has('e')?1:0)-(keys.has('q')?1:0)+touch.hoist,
+ });
+ if(outcome.type==='finished'){finishDockCraneJob(outcome);return;}
+ if(controls.consumePress(' '))performDockCraneAction();
+ if(dockCraneSession)updateDockCranePanel(dockCraneSession);
+}
 function beginHarborBoatMaintenanceJob(){
  if(harborBoatMaintenanceSession||harborBoatMaintenanceResultOpen||harborMarketSession||harborBaitShopSession||harborBaitShopResultOpen||fishingSession||marineLessonSession||marineNavigationSession||marineAcademyHubOpen)return;
  showPrompt(null);
@@ -5079,6 +5114,7 @@ function runHarborRoomService(id,service){
   case 'diner': handleHarborAction({kind:'diner'});return;
   case 'restock': beginHarborBaitShopJob();return;
   case 'dispatch': beginHarborMarketJob();return;
+  case 'dock-crane': beginDockCraneJob();return;
   case 'repair-shift': beginHarborBoatMaintenanceJob();return;
   case 'academy': openMarineAcademyHub();return;
   case 'wardrobe': openWardrobe();return;
@@ -6329,6 +6365,10 @@ function teleportTo(which) {
 // ── global hotkeys ─────────────────────────────────────────────────────────────
 window.addEventListener('keydown', e => {
   const kc = e.key.toLowerCase();
+  if(dockCraneSession||dockCraneResultOpen){
+    if(kc==='escape'){if(dockCraneSession)cancelDockCraneJob();else closeDockCraneResult();}
+    e.preventDefault();return;
+  }
   if(harborBoatMaintenanceSession){
     if(kc==='escape'){cancelHarborBoatMaintenanceJob();e.preventDefault();return;}
     if([' ','1','2','3','q','r','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(kc))e.preventDefault();
@@ -6580,13 +6620,14 @@ function animate() {
     }
   }
   updateHarborBaitShop(dt);
+  updateDockCraneJob(dt);
   updateHarborBoatMaintenance(dt);
   if(marineLessonSession){
     for(let i=0;i<3;i++)if(controls.consumePress(String(i+1))){
       chooseMarineAcademyAnswer(i);break;
     }
   }
-  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!harborBaitShopSession || harborBaitShopResultOpen || !!harborBoatMaintenanceSession || harborBoatMaintenanceResultOpen || harborCourierResultOpen || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
+  const busy = !!dockCraneSession || dockCraneResultOpen || interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!harborBaitShopSession || harborBaitShopResultOpen || !!harborBoatMaintenanceSession || harborBoatMaintenanceResultOpen || harborCourierResultOpen || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
   // collectible gems: always bob/twinkle; only collectible while on foot in the city
   if (cityGems.length) {
     const pp = (!busy && !inCar && area === 'city' && player) ? player.group.position : null;

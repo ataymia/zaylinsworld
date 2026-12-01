@@ -275,3 +275,7 @@ replacement buoys or new binary assets.
   existing energy, hygiene, and smarts stat changes. Failed completed attempts
   consume the day's shift but pay no wages; cancellation before a result
   consumes nothing. No top-level save schema is introduced.
+
+### Fishing Harbor: Cannery Gantry Crane (employment activity)
+
+Three cargo lifts, independent gantry/trolley/hoist controls, acceleration and damped load swing, an obstruction requiring 45% clearance, precision release and quality scoring. Instructions, three-second countdown, 125-second active shift, success/failure result, 50–115 DreamBucks on success, daily replay, cancellation without reward. WASD/arrows plus Q/E and Space, equivalent pointer-held controls. A local 640x350 canvas animates trolley, hook, cargo and clearance; existing cannery GLB and workplace room are the environment. No new GLB or clips required; static in-world host, animated 2D simulation, no external asset/service dependency, bounded three-object inventory and 50ms simulation step. Record persists in fishing.dockCrane.
