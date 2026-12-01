@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import {loadModel} from '../assets.js';
 import {HARBOR_BOAT_DOCK} from '../runtime/HarborBoatLife.js';
-const path='./assets/models/generated/fishing-harbor/modular_prop/vehicle_harbor_rental_boat_a_v01.glb';
+import {harborModelPath} from '../config/curatedHarborAssets.js';
+const path=harborModelPath('vehicle_harbor_rental_boat_a_v01','modular_prop');
 export function createHarborRentalBoat(scene){
  const group=new THREE.Group();group.name='FH_player_operated_rental_boat';
  group.position.set(HARBOR_BOAT_DOCK.x,-.18,HARBOR_BOAT_DOCK.z);

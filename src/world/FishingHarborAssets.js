@@ -3,13 +3,14 @@
 // Loads only when a player approaches the harbor, with bounded concurrency.
 import * as THREE from 'three';
 import { loadModel } from '../assets.js';
+import {harborModelPath} from '../config/curatedHarborAssets.js';
 import {HARBOR_ROUTES,HARBOR_SHIFT_Z,HARBOR_ACTIONS} from '../config/fishingHarborPlan.js';
 
 // Coordinates are Harbor's AUTHORING-space coordinates. The parent town group
 // applies any world-location offset, so old site IDs never lose their positions.
 const asset=(id,name,kind,x,z,w,d,h,rot=0)=>Object.freeze({
  id,name,kind,x,z,w,d,h,rot,
- path:id==='lighthouse'?'./assets/models/curated/fishing-harbor/breakwater-lighthouse.glb':'./assets/models/generated/fishing-harbor/'+kind+'/'+name+'.glb',
+ path:harborModelPath(name,kind),
  y:id==='lighthouse'?-0.6:0,
 });
 export const HARBOR_PRODUCTION_SPECS=Object.freeze([
@@ -135,7 +136,7 @@ async function addRealNeighborhoods(group,renderer,report){
  // gameplay-safe position. No new unvalidated footprints or save identifiers.
  const cottages=group.children.filter(child=>/^FH_cottage_\d+$/.test(child.name));
  const homeName='building_harbor_waterfront_house_a_v01';
- const homePath='./assets/models/generated/fishing-harbor/building_shell/'+homeName+'.glb';
+ const homePath=harborModelPath(homeName,'building_shell');
  const house=await loadModel(homePath,renderer);
  report.neighborhoodHomes=0;
  if(house?.scene){
