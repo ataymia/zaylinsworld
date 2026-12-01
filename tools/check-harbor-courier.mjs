@@ -59,6 +59,26 @@ rentalState.boating.rentalDay = 6;
 assert.equal(startHarborCourierShift(rentalState).error, undefined,
   'owned boats do not require rental renewal');
 
+for (const action of ['tick', 'deliver']) {
+  const crossing = defaultState();
+  crossing.day = 7;
+  crossing.money = 0;
+  readyBoat(crossing);
+  crossing.boating.owned = false;
+  crossing.boating.rentalDay = 7;
+  const run = startHarborCourierShift(crossing);
+  crossing.day = 8;
+  Object.assign(crossing.boating, { x: HARBOR_COURIER_STOPS[0].x, z: HARBOR_COURIER_STOPS[0].z });
+  const result = action === 'tick'
+    ? tickHarborCourierShift(crossing, run, crossing.boating, 0.05)
+    : deliverHarborCourierStop(crossing, run, crossing.boating);
+  assert.equal(result.type, 'finished');
+  assert.equal(result.reason, 'service-required');
+  assert.equal(result.payout, 0);
+  assert.equal(result.score, 0);
+  assert.equal(crossing.money, 0);
+}
+
 const state = defaultState();
 state.day = 7;
 state.money = 0;
