@@ -5,6 +5,8 @@
 // visibly occupied without allowing one downtown crowd to consume the whole
 // character budget.
 
+import {STARTER_TOWN_RUNTIME_PLAN} from './starterTownRuntimePlan.js';
+import {ROAD_TIERS} from './worldMapPlan.js';
 const freezeRoute = (id, districtId, points, extra = {}) => Object.freeze({
   id,
   districtId,
@@ -12,7 +14,7 @@ const freezeRoute = (id, districtId, points, extra = {}) => Object.freeze({
   ...extra,
 });
 
-export const LARGE_TOWN_PEDESTRIAN_ROUTES = Object.freeze([
+const LONG_PEDESTRIAN_ROUTES = Object.freeze([
   freezeRoute('dreamdrop-core-walk', 'dreamdrop-district', [
     [-315, -190], [-65, -190], [315, -190], [315, 145], [70, 145], [-315, 145],
   ], { activity: 'mixed-use' }),
@@ -71,10 +73,35 @@ export const LARGE_TOWN_PEDESTRIAN_ROUTES = Object.freeze([
   ], { activity: 'residential' }),
 ]);
 
+// Add short local sidewalk circuits near businesses and neighborhoods. Long
+// district tours alone distributed citizens hundreds of metres apart.
+function sidewalkCircuits(){
+ const result=[],routes=STARTER_TOWN_RUNTIME_PLAN.routes;
+ const activities={'dreamdrop-district':'mixed-use','market-mile':'retail','scholars-quarter':'school','northworks-auto-row':'industrial','civic-heights':'civic','eastgate-corridor':'travel','parkside-commons':'park','willowbend-residential':'residential','westside-blocks':'residential'};
+ const dist=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a.x-t*dx,z-a.z-t*dz);};
+ for(const d of STARTER_TOWN_RUNTIME_PLAN.districts){
+  const xs=d.polygon.map(p=>p.x),zs=d.polygon.map(p=>p.z);let count=0;
+  for(const r of routes.filter(r=>['main','local'].includes(r.tier)))for(let j=1;j<r.points.length;j++){
+   if(count>=3)break;
+   const a=r.points[j-1],b=r.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+   if(len<75)continue;
+   const off=(r.width||ROAD_TIERS[r.tier].width)/2+2.1;
+   for(const side of [-1,1]){
+    if(count>=3)break;
+    const points=[.25,.45,.65].map(t=>[a.x+dx*t-dz/len*off*side,a.z+dz*t+dx/len*off*side]);
+    if(points.some(([x,z])=>x<Math.min(...xs)+4||x>Math.max(...xs)-4||z<Math.min(...zs)+4||z>Math.max(...zs)-4))continue;
+    if(points.some(([x,z])=>routes.some(o=>o.id!==r.id&&o.points.slice(1).some((q,k)=>dist(x,z,o.points[k],q)<(o.width||ROAD_TIERS[o.tier].width)/2+2))))continue;
+    result.push(freezeRoute(d.id+':sidewalk:'+count++,d.id,[...points,points[1]],{activity:activities[d.id],scheduleId:'always'}));
+   }
+  }
+ }
+ return result;
+}
+export const LARGE_TOWN_PEDESTRIAN_ROUTES=Object.freeze([...LONG_PEDESTRIAN_ROUTES,...sidewalkCircuits()]);
 export const LARGE_TOWN_PEDESTRIAN_BUDGET = Object.freeze({
-  sparse: 72,
-  normal: 108,
-  busy: 156,
+  sparse: 112,
+  normal: 176,
+  busy: 240,
 });
 
 export function largeTownPedestrianCount(density = 0.72) {

@@ -138,6 +138,7 @@ import {
 } from './runtime/StarterTownLife.js';
 import { handlingFor, addVehicleDamage, applyDamageVisual, tickDamageSmoke } from './vehicleDamage.js';
 import {starterTownGemSites,GEM_REWARD,GEM_RESPAWN_SECONDS} from './config/starterTownCollectibles.js';
+import {createLiveSky} from './world/LiveSky.js';
 import {
   breakableCount,
   collideVehicleImpact,
@@ -194,7 +195,9 @@ pmrem.compileEquirectangularShader();
 // atmospheric sky dome (Rayleigh/Mie scattering) with a sun the lighting follows
 const sky = new Sky();
 sky.scale.setScalar(4500);
-scene.add(sky);
+sky.visible=false; // retained scattering uniforms for environment lighting
+const liveSky=createLiveSky();scene.add(liveSky.mesh);
+let liveSunDirection=new THREE.Vector3(0,1,0),liveSunElevation=45;
 const skyU = sky.material.uniforms;
 skyU.turbidity.value = 6;
 skyU.rayleigh.value = 1.8;
@@ -6013,6 +6016,7 @@ function applyVibe() {
   sunSph.set(1, phi, theta);
   const sunDir = new THREE.Vector3().setFromSpherical(sunSph);
   skyU.sunPosition.value.copy(sunDir);
+  liveSunDirection.copy(sunDir);liveSunElevation=elevDeg;
 
   // directional light follows the sun
   sun.position.copy(sunDir).multiplyScalar(120);
@@ -6560,9 +6564,9 @@ function animate() {
       : player?.group?.position;
     updateCityNPCs(cityNPCs, dt, t, cityObserver, state.timeMin);
     trafficCoverageAccum += dt;
-    if (!inCar && cityObserver && trafficCoverageAccum >= 4) {
+    if (cityObserver && trafficCoverageAccum >= 3) {
       trafficCoverageAccum = 0;
-      const coverage = ensureTrafficCoverage(traffic, cityObserver, {coverageRadius: 95, approachDistance: 50, maxRouteDistance: 190});
+      const coverage = ensureTrafficCoverage(traffic, cityObserver, {coverageRadius: 110, approachDistance: 70, maxRouteDistance: 190,minNearby:3});
       debug.set('trafficCoverage', coverage.action);
     }
     // braking obstacles: other traffic + the player + the parked drivable car
@@ -6794,6 +6798,8 @@ function animate() {
   if (scopeEl) scopeEl.style.display = scoping ? 'block' : 'none';
   if (interiorDebug) updateInteriorDebug();
   if (gripDebug) updateGripDebug();
+  liveSky.mesh.visible=area==='city'||!started;
+  liveSky.update(camera,liveSunDirection,t,liveSunElevation,state.server==='midnight');
   renderer.render(scene, camera);
   controls.endFrame();
   revealOnce();

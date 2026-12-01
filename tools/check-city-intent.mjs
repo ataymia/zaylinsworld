@@ -80,8 +80,8 @@ for (const district of STARTER_TOWN_RUNTIME_PLAN.districts) {
 // Living-city budgets and the anti-stranding encounter director are behavioral,
 // not comments. A distant occupied car is brought onto a nearby authored loop
 // far enough away to approach naturally.
-assert.deepEqual(LARGE_TOWN_TRAFFIC_BUDGET, { sparse: 60, normal: 100, busy: 144 });
-assert.deepEqual(LARGE_TOWN_PEDESTRIAN_BUDGET, { sparse: 72, normal: 108, busy: 156 });
+assert.deepEqual(LARGE_TOWN_TRAFFIC_BUDGET, { sparse: 96, normal: 168, busy: 224 });
+assert.deepEqual(LARGE_TOWN_PEDESTRIAN_BUDGET, { sparse: 112, normal: 176, busy: 240 });
 assert.ok(LARGE_TOWN_TRAFFIC_ROUTES.length >= 16);
 assert.ok(LARGE_TOWN_PEDESTRIAN_ROUTES.length >= 18);
 for (const route of LARGE_TOWN_TRAFFIC_ROUTES) {

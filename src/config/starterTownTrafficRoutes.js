@@ -100,9 +100,9 @@ export const LARGE_TOWN_TRAFFIC_ROUTES = Object.freeze([
 ]);
 
 export const LARGE_TOWN_TRAFFIC_BUDGET = Object.freeze({
-  sparse: 60,
-  normal: 100,
-  busy: 144,
+  sparse: 96,
+  normal: 168,
+  busy: 224,
 });
 
 export function largeTownTrafficCount(density = 0.72) {

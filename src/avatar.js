@@ -434,7 +434,7 @@ export function buildHair(styleId, colorHex) {
 
 // ── Full avatar builder ──────────────────────────────────────────────────────
 // Returns { group, parts } where parts holds animatable references.
-export function buildAvatar(custom) {
+export function buildAvatar(custom,{civilian=false}={}) {
   const c = custom || defaultCustom();
   const skin = find(SKIN_TONES, c.skin).color;
   const bodyW = find(BODY_SHAPES, c.body).w;
@@ -456,17 +456,17 @@ export function buildAvatar(custom) {
   const torsoH = 0.6, torsoW = 0.5 * bodyW, torsoD = 0.28 * bodyW;
   const torsoCY = hipY + torsoH / 2;
   const shoulderY = hipY + torsoH;
-  const headR = 0.26;
+  const headR = civilian?.195:.26;
   const headCY = shoulderY + 0.12 + headR;
 
   // torso — rounded, slightly tapered chest (capsule flattened front-to-back)
-  const torso = capsule(torsoW * 0.5, torsoH * 0.7, topM);
+  const torso = civilian?new THREE.Mesh(new THREE.CylinderGeometry(torsoW*.47,torsoW*.39,torsoH,12),topM):capsule(torsoW * 0.5, torsoH * 0.7, topM);
   torso.scale.set(1, 1, (torsoD / torsoW) * 1.1);
   torso.position.y = torsoCY;
   root.add(torso);
   // chest / shoulder mass for a less tubular silhouette
   const chest = new THREE.Mesh(new THREE.SphereGeometry(torsoW * 0.54, 16, 12), topM);
-  chest.scale.set(1, 0.62, (torsoD / torsoW) * 1.15);
+  chest.scale.set(civilian?.87:1, civilian?.35:.62, (torsoD / torsoW) * 1.15);
   chest.position.y = shoulderY - 0.08;
   root.add(chest);
   if (topDef.hood) {
@@ -480,7 +480,7 @@ export function buildAvatar(custom) {
   // pelvis / bottoms — rounded hips
   const isShort = !!botDef.short;
   const pelvis = new THREE.Mesh(new THREE.SphereGeometry(torsoW * 0.5, 16, 12), botM);
-  pelvis.scale.set(1, 0.6, (torsoD / torsoW) * 1.05);
+  pelvis.scale.set(civilian?.88:1, civilian?.44:.6, (torsoD / torsoW) * 1.05);
   pelvis.position.y = hipY - 0.02;
   root.add(pelvis);
 
@@ -565,7 +565,7 @@ export function buildAvatar(custom) {
     const pivot = new THREE.Group();
     pivot.position.set(sx * (torsoW / 2 + 0.04), shoulderY - 0.04, 0);
     // shoulder cap
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.1 * bodyW, 12, 10), upperArmM);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry((civilian?.082:.1) * bodyW, 12, 10), upperArmM);
     const upper = capsule(0.075 * bodyW, 0.26, upperArmM);
     upper.position.y = -0.18;
     const fore = capsule(0.062 * bodyW, 0.24, skinM);
@@ -588,7 +588,7 @@ export function buildAvatar(custom) {
   const makeLeg = (sx) => {
     const pivot = new THREE.Group();
     pivot.position.set(sx * (torsoW * 0.26), hipY - 0.04, 0);
-    const legLen = isShort ? 0.42 : 0.78;
+    const legLen = civilian?.73:isShort ? 0.42 : 0.78;
     const thigh = capsule(0.092 * bodyW, legLen * 0.4, botM);
     thigh.position.y = -legLen * 0.28;
     const shin = capsule(0.072 * bodyW, legLen * 0.36, isShort ? skinM : botM);

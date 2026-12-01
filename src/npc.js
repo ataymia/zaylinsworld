@@ -35,7 +35,7 @@ export function createCityNPCs(scene, count = 8, routeDefinitions = PEDESTRIAN_R
       shoes: pick(SHOES).id, accessory: pick(['none', 'none', 'shades']),
       jewelry: pick(['none', 'none', 'chain']),
     };
-    const av = buildAvatar(custom);
+    const av = buildAvatar(custom,{civilian:true});
     // assign each pedestrian to a sidewalk/park route and start at a waypoint
     const routeDef = routes[i % routes.length];
     const activityProfile = pedestrianActivityProfile(routeDef.activity);
@@ -43,8 +43,9 @@ export function createCityNPCs(scene, count = 8, routeDefinitions = PEDESTRIAN_R
     // Deterministic staggering keeps every district populated immediately and
     // avoids one random clump consuming the whole pedestrian budget.
     const wp = Math.floor((i / routes.length) * route.length) % route.length;
-    const start = route[wp];
-    av.group.position.set(start.x, 0, start.z);
+    const start = route[wp],next=route[(wp+1)%route.length];
+    const fraction=((Math.floor(i/routes.length)*.61803398875)%1);
+    av.group.position.set(start.x+(next.x-start.x)*fraction,0,start.z+(next.z-start.z)*fraction);
     scene.add(av.group);
     npcs.push({
       // Preserve the original Starter Town IDs; other towns own their own namespace.
@@ -83,7 +84,8 @@ export function updateCityNPCs(npcs, dt, t, observer = null, timeMin = null) {
       || n.talking
       || n.panic > 0
       || n.downed
-      || scheduledActivityIsActive(n.scheduleId, timeMin, n.scheduleSlot);
+      || scheduledActivityIsActive(n.scheduleId, timeMin, n.scheduleSlot)
+      || (n.townId==='starter-town' && n.scheduleSlot<.22); // baseline residents even off peak
     n.scheduleActive = scheduled;
     n.av.group.visible = scheduled;
     if (!scheduled) {
@@ -238,6 +240,7 @@ export function ensureTrafficCoverage(cars, observer, {
   coverageRadius = 230,
   approachDistance = 110,
   maxRouteDistance = 280,
+  minNearby=1,
 } = {}) {
   if (!observer || !Array.isArray(cars) || !cars.length) return Object.freeze({ action: 'none' });
   const occupied = cars.filter((entry) => (
@@ -247,7 +250,8 @@ export function ensureTrafficCoverage(cars, observer, {
   const nearestCarDistance = Math.min(...occupied.map((entry) => (
     Math.hypot(entry.g.position.x - observer.x, entry.g.position.z - observer.z)
   )));
-  if (nearestCarDistance <= coverageRadius) {
+  const nearby=occupied.filter(c=>Math.hypot(c.g.position.x-observer.x,c.g.position.z-observer.z)<=coverageRadius).length;
+  if (nearby>=minNearby) {
     return Object.freeze({ action: 'covered', distance: nearestCarDistance });
   }
 
@@ -256,6 +260,7 @@ export function ensureTrafficCoverage(cars, observer, {
     const routeHit = nearestArcDistance(car.route, observer);
     if (!routeHit || routeHit.distance > maxRouteDistance) continue;
     const currentDistance = Math.hypot(car.g.position.x - observer.x, car.g.position.z - observer.z);
+    if(currentDistance<Math.max(coverageRadius*2,285))continue; // no visible teleport
     const score = routeHit.distance - Math.min(100, currentDistance * 0.02);
     if (!candidate || score < candidate.score) candidate = { car, routeHit, score };
   }
@@ -265,6 +270,7 @@ export function ensureTrafficCoverage(cars, observer, {
     candidate.car.route,
     candidate.routeHit.arcDistance + Math.max(70, approachDistance),
   );
+  if(occupied.some(c=>c!==candidate.car&&Math.hypot(c.g.position.x-at.pos.x,c.g.position.z-at.pos.z)<9))return Object.freeze({action:'occupied'});
   candidate.car.g.position.copy(at.pos);
   candidate.car.wp = at.nextWp;
   const target = candidate.car.route[candidate.car.wp];

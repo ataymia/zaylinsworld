@@ -69,13 +69,13 @@ for(const [i,name] of styles.entries()){
 
 // Vehicles: use the full-town performance budgets and ensure the default tier
 // actually places traffic in view of the Dreamdrop arrival.
-assert.deepEqual(LARGE_TOWN_TRAFFIC_BUDGET, { sparse: 60, normal: 100, busy: 144 });
-assert.equal(largeTownTrafficCount(0.45), 60);
-assert.equal(largeTownTrafficCount(0.72), 100);
-assert.equal(largeTownTrafficCount(1), 144);
+assert.deepEqual(LARGE_TOWN_TRAFFIC_BUDGET, { sparse: 96, normal: 168, busy: 224 });
+assert.equal(largeTownTrafficCount(0.45), 96);
+assert.equal(largeTownTrafficCount(0.72), 168);
+assert.equal(largeTownTrafficCount(1), 224);
 assert.ok(LARGE_TOWN_TRAFFIC_ROUTES.length >= 16, 'traffic must circulate throughout every district and the outskirts');
 const liveTraffic = trafficSpawnPlan(largeTownTrafficCount(0.72), LARGE_TOWN_TRAFFIC_ROUTES);
-assert.equal(liveTraffic.length, 100);
+assert.equal(liveTraffic.length, 168);
 assert.ok(liveTraffic.some((car) => Math.hypot(car.position.x, car.position.z) < 8),
   'at least one visible traffic car must spawn near Dreamdrop Core');
 
