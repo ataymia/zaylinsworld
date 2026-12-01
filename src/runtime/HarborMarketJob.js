@@ -83,7 +83,10 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const SAFE_MARKET_TEMPERATURE=Object.freeze({min:1,max:4});
 export function tickHarborMarketShift(state,session,dt,{cooling=false}={}){
  if(!session||session.finished)return {type:'inactive'};
- const step=clamp(Number.isFinite(Number(dt))?Number(dt):0,0,.12);
+ const step=typeof dt==='number'&&Number.isFinite(dt)?clamp(dt,0,.12):0;
+ // A paused, malformed or negative frame must not cool seafood, consume the
+ // conveyor clock, or submit an already-expiring crate as a timeout.
+ if(step===0)return {type:'paused',tempC:session.tempC,timeLeft:session.orderTime};
  session.orderTime=Math.max(0,session.orderTime-step);
  if(cooling){
    session.tempC=clamp(session.tempC-4.7*step,.1,18);

@@ -11,6 +11,28 @@ for(const order of MARKET_ORDERS)assert(MARKET_DESTINATIONS.some(d=>d.id===order
 const state=defaultState(),cash=state.money;
 const s=startHarborMarketShift(state,{random:()=>0});
 assert.equal(s.orders.length,4);
+// A malformed frame duration must be inert. In particular, numeric strings
+// and booleans must not advance the belt or turn a nearly-expired crate into
+// a timeout while the browser is paused or a caller supplies bad input.
+const pausedState=defaultState();
+const paused=startHarborMarketShift(pausedState,{random:()=>0});
+paused.orderTime=.01;
+paused.tempC=2.5;
+const pausedSnapshot=JSON.stringify(paused);
+const pausedCash=pausedState.money;
+for(const dt of [0,-.05,-1,NaN,Infinity,-Infinity,'0.05',true,false,null,undefined,{},[]]){
+ const outcome=tickHarborMarketShift(pausedState,paused,dt,{cooling:true});
+ assert.equal(outcome.type,'paused',`invalid frame step ${String(dt)} must be inert`);
+ assert.equal(JSON.stringify(paused),pausedSnapshot,`invalid frame step ${String(dt)} mutated the cold-chain session`);
+ assert.equal(pausedState.money,pausedCash);
+ assert.equal(pausedState.harborJobs.market.shifts,0);
+}
+paused.orderTime=19;
+paused.tempC=3;
+const resumed=tickHarborMarketShift(pausedState,paused,.05,{cooling:true});
+assert.equal(resumed.type,'running');
+assert.equal(paused.orderTime,18.95);
+assert(Math.abs(paused.tempC-2.765)<1e-9,'valid numeric frame time must resume cooling');
 assert.equal(new Set(s.orders.map(o=>o.id)).size,4);
 // A correct answer alone is not gameplay: cooling and temperature validation
 // are required before transferring any real seafood to a sales/storage bay.
