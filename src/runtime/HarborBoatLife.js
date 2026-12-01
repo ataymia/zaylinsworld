@@ -88,8 +88,9 @@ export function stepHarborBoat(boat,input={},dt=0){
  if(!boat?.riding)return {moved:false};
  const t=typeof dt==='number'&&Number.isFinite(dt)?clamp(dt,0,.05):0;
  if(t===0)return {moved:false,collision:false,boundary:false,atDock:canDockBoat(boat)};
- const f=clamp(num(input?.f,0),-1,1),
-   s=clamp(num(input?.s,0),-1,1),usable=boat.fuel>0&&boat.hull>0;
+ const axis=v=>typeof v==='number'&&Number.isFinite(v)?clamp(v,-1,1):0;
+ const f=axis(input?.f),
+   s=axis(input?.s),usable=boat.fuel>0&&boat.hull>0;
  if(f&&usable){
    // Opposing throttle brakes to zero before reversing on the next frame.
    const next=boat.speed+f*12*t;

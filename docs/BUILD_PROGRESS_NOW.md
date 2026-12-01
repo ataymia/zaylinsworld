@@ -493,3 +493,6 @@ performance verification. Do not promote an art preview to "playable".
 
 - PR #91 merged at `5290ca9b56c1b09df0d9a70417d6ccf1b5e6a99d` after Quality Gate and Validate Runtime Foundation succeeded.
 - Reject nonnumeric race frame durations before elapsed time or checkpoint advancement; regression covers coercible values and Symbol input. CI and deployed/device QA pending.
+
+## December 1 boat control integrity (CI/device QA pending)
+- Reject nonnumeric throttle and steering axes as neutral; preserve valid analog controls and coasting. Regression covers malformed values including Symbols. PR validation and deployed QA outstanding.
