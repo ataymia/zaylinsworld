@@ -11,6 +11,7 @@ import { placeWorldBuildings } from './worldBuildings.js';
 import { furnishInteriors } from './furnish.js';
 import { initMinimap, setMarkers } from './minimap.js';
 import { buildFishingHarbor } from './world/FishingHarbor.js';
+import { HARBOR_ROOMS, HARBOR_HOME_PRICE, buyHarborHome, restHarborHome } from './runtime/HarborTownServices.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
 import {HARBOR_BOAT_EXIT,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
 import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_PEDESTRIAN_LOOPS, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
@@ -395,6 +396,7 @@ function initCreator() {
   buildCreator(state, {
     onChange: rebuildCreatorPreview,
     hasSave: hasSave(),
+    wardrobe: wardrobeResume,
     onEnter: () => { wardrobeResume ? resumeFromWardrobe() : enterWorld(); },
     onContinue: () => { state = ensureStarterTownLifeState(loadState() || state); enterWorld(); },
     onReset: () => { clearSave(); state = ensureStarterTownLifeState(defaultState()); initCreator(); rebuildCreatorPreview(); notify('Save cleared'); },
@@ -426,6 +428,9 @@ function enterWorld() {
     cityInfo.entrances.forEach(e => { entranceMap[e.interiorId] = { doorPos: e.doorPos, faceDir: e.faceDir }; });
     interiors = buildInteriors();
     scene.add(interiors.group);
+    for(const room of HARBOR_ROOMS){
+      entranceMap[room.id]={doorPos:new THREE.Vector3(room.x,0,room.z),faceDir:0};
+    }
     trafficControl = buildTrafficControl(scene, { largeWorld: largeWorldActive });
     if (largeWorldActive) activatePreparedProductionWorldCollisions();
     debug.set('trafficLights', trafficControl.lightCount);
@@ -630,6 +635,7 @@ function rebuildPlayer() {
   const rot = player ? player.group.rotation.y : (state.facing || 0);
   const vis = player ? player.group.visible : true;
   if (player) scene.remove(player.group);
+  window.__ZW_ACTIVE_CUSTOM__ = state.custom;
   player = buildAvatar(state.custom);
   player.group.position.copy(pos);
   player.group.rotation.y = rot;
@@ -2162,6 +2168,13 @@ function registerInteractables(entrances) {
     });
   });
 
+  // Authored Harbor building doors lead to their own rooms, not Starter Town copies.
+  for(const room of HARBOR_ROOMS){
+    manager.register({id:'enter-'+room.id,area:'city',key:'e',radius:3.4,
+      getPosition:()=>entranceMap[room.id].doorPos,enabled:()=>!inCar&&!inBoat,
+      getPrompt:()=> 'Enter '+room.name,onInteract:()=>enterInterior(room.id)});
+  }
+
   // city NPCs (E talk)
   cityNPCs.forEach(n => {
     manager.register({
@@ -2410,8 +2423,9 @@ async function runInteriorAcceptance({ cycles = 1, holdMs = 320 } = {}) {
 
   const ids = Object.keys(interiors?.byId || {});
   const missingEntrances = ids.filter((id) => !entranceMap[id]?.doorPos);
-  if (ids.length !== 12) {
-    acceptanceTelemetry.recordError(`Expected 12 interiors; found ${ids.length}`, 'interior:catalog');
+  const expectedInteriorCount = 12 + HARBOR_ROOMS.length;
+  if (ids.length !== expectedInteriorCount) {
+    acceptanceTelemetry.recordError(`Expected ${expectedInteriorCount} interiors; found ${ids.length}`, 'interior:catalog');
   }
   for (const id of missingEntrances) {
     acceptanceTelemetry.recordInteriorFailure(id, 'exterior-door', new Error('missing exterior entrance mapping'));
@@ -2485,7 +2499,7 @@ async function runInteriorAcceptance({ cycles = 1, holdMs = 320 } = {}) {
     interiorAcceptanceRunning = false;
   }
 
-  const passed = ids.length === 12
+  const passed = ids.length === expectedInteriorCount
     && missingEntrances.length === 0
     && results.length === ids.length * repeat
     && results.every((entry) => entry.entered && entry.returned);
@@ -2789,8 +2803,8 @@ function syncCurrentWorldTown(position) {
  // Repeated boundary checks formerly wiped fish-market icons on every frame.
  if(renderedTownMarkers!==townId){
    setMarkers(townId==='fishing-harbor'
-     ? HARBOR_ACTIONS.map(a=>({x:a.x,z:a.z,
-         icon:a.kind==='fish'?'🎣':a.kind==='sell'?'🐟':'🏠',
+     ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS].map(a=>({x:a.x,z:a.z,
+         icon:a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
          color:a.kind==='fish'?'#4ee8ff':'#ffd996'}))
      : townMarkers);
    renderedTownMarkers=townId;
@@ -2823,7 +2837,7 @@ function useHarborGateway(direction) {
  showPrompt(null);saveNow();
 }
 function harborInteractionAt(position) {
- return harborWorld && inFishingHarbor(position)
+ return area==='city' && harborWorld && inFishingHarbor(position)
    ? harborWorld.nearestAction(position,9) : null;
 }
 function releaseFishingBobber() {
@@ -4905,6 +4919,7 @@ function updateQuestGuidance(position, dt) {
 }
 
 function talkToInterior(npc) {
+  if(npc.dialogue==='harbor-host'){openHarborRoomDialogue(npc.roomId);return;}
   const memKey = { id: 'int-' + npc.name };
   remember(memKey);
   missionEvent('talk-int', npc.dialogue);
@@ -4994,8 +5009,50 @@ function talkToInterior(npc) {
 }
 
 // ── STATIONS ───────────────────────────────────────────────────────────────────
+function openHarborRoomDialogue(id){
+ const room=HARBOR_ROOMS.find(r=>r.id===id);
+ if(!room||area!==id)return;
+ openDialogue({name:room.npc+' · '+room.name,text:room.text,
+  choices:[...room.actions.map(a=>({label:a.label,onPick:()=>{
+    closeMenus();runHarborRoomService(id,a.id);return 'keep';
+  }})),{label:'See you around',onPick:()=>{}}]});
+}
+function runHarborRoomService(id,service){
+ const room=HARBOR_ROOMS.find(r=>r.id===id);
+ if(!room||area!==id||!room.actions.some(a=>a.id===service))return;
+ const f=ensureFishingState(state);
+ switch(service){
+  case 'bait': notify(buyFishingBait(state)?'Eight bait purchased.':'Eight bait cost 16 DreamBucks.');break;
+  case 'sell': {const sold=sellFishingCatch(state);notify(sold.count?'Sold '+sold.count+' fish for '+sold.earnings+' DreamBucks.':'Catch fish before selling.');break;}
+  case 'master': handleHarborAction({kind:'master'});return;
+  case 'patrol': handleHarborAction({kind:'patrol'});return;
+  case 'diner': handleHarborAction({kind:'diner'});return;
+  case 'restock': beginHarborBaitShopJob();return;
+  case 'dispatch': beginHarborMarketJob();return;
+  case 'repair-shift': beginHarborBoatMaintenanceJob();return;
+  case 'academy': openMarineAcademyHub();return;
+  case 'wardrobe': openWardrobe();return;
+  case 'fuel': handleHarborAction({kind:'fuel',x:room.x,z:room.z});return;
+  case 'boat-service': {const result=serviceDockedBoat(state);notify(result.ok?'Moored boat serviced for '+result.cost+' DreamBucks.':'Dock your boat and bring sufficient funds.');break;}
+  case 'marina-info': openDialogue({name:room.npc,text:'Leave this office and use the outdoor rental counter. Rent for 45 DreamBucks or buy for 450 with Shift+E. Once aboard, C starts courier work, B starts the buoy race, F docks, and R requests rescue.',choices:[{label:'Understood',onPick:()=>{}}]});return;
+  case 'patrol-info': openDialogue({name:room.npc,text:'Earn the East Pier permit here. In a boat, R requests a return to the marina. Keep your speed low around piers and moored vessels.',choices:[{label:'Understood',onPick:()=>{}}]});return;
+  case 'clinic': {const cost=STARTER_TOWN_LIFE.clinicCost;
+    openDialogue({name:room.npc,text:'Walk-in treatment restores health, energy and hygiene for '+cost+' DreamBucks.',
+     choices:[{label:'Receive care · '+cost,onPick:()=>{const result=useCommunityCare(state);notify(result.ok?'Treatment complete.':result.reason==='money'?'Not enough DreamBucks.':'Already recovered.');saveNow();}},{label:'Not now',onPick:()=>{}}]});return;}
+  case 'housing':
+    if(f.harborHome===true){notify('Your Harbor residence is owned. Visit the village apartments to rest.');return;}
+    openDialogue({name:room.npc,text:'Own a permanent Harbor residence for '+HARBOR_HOME_PRICE+' DreamBucks. Rest and change outfits here without losing your Starter Town home.',
+      choices:[{label:'Purchase · '+HARBOR_HOME_PRICE,onPick:()=>{const result=buyHarborHome(state);notify(result.ok?'Harbor residence purchased.':result.reason==='owned'?'Already owned.':'Not enough DreamBucks.');saveNow();}},{label:'Not now',onPick:()=>{}}]});return;
+  case 'rest':
+    if(restHarborHome(state)){state.timeMin+=240;notify('Rested at your Harbor residence.');}
+    else notify('Purchase a Harbor residence before resting here.');
+    break;
+ }
+ saveNow();
+}
 function runStation(intr, st) {
   switch (st.type) {
+    case 'harbor-service': runHarborRoomService(st.roomId,st.service);break;
     case 'dealer-car': openCarMenu(st.data, st.mesh); break;
     case 'chain-builder': openChainBuilderUI(); break;
     case 'jewelry-shop': openJewelryShop(); break;
@@ -6053,6 +6110,15 @@ function handleInteraction(clicked = false) {
     showPrompt('Exit vehicle', 'f');
     if (controls.consumePress('f')) exitCar();
     return;
+  }
+  // A real building entrance takes precedence over the outdoor quick service.
+  if(area==='city' && inFishingHarbor(player.group.position)){
+    const door=HARBOR_ROOMS.find(room=>Math.hypot(room.x-player.group.position.x,room.z-player.group.position.z)<3.4);
+    if(door){
+      showPrompt('Enter '+door.name,'e',[{label:'Enter',onClick:()=>enterInterior(door.id)}]);
+      if(controls.consumePress('e')||clicked)enterInterior(door.id);
+      return;
+    }
   }
   const harborAction=harborInteractionAt(player.group.position);
   if(harborAction){
