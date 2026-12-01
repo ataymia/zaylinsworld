@@ -49,6 +49,7 @@ for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5,-Math.PI/4]){
 }
 assert.deepEqual(nextNavigationInstruction([{x:0,z:0},{x:0,z:100},{x:-100,z:100}],{x:0,z:40}),{kind:'Right',distance:60});
 assert.deepEqual(nextNavigationInstruction([{x:0,z:0},{x:0,z:100},{x:100,z:100}],{x:0,z:40}),{kind:'Left',distance:60});
+assert.deepEqual(nextNavigationInstruction([{x:0,z:0},{x:0,z:100}],{x:0,z:40},Math.PI),{kind:'U-turn',distance:0});
 const gems=starterTownGemSites();
 assert.equal(gems.length,81);
 assert.equal(new Set(gems.map(g=>g.id)).size,gems.length);

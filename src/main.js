@@ -6964,7 +6964,7 @@ window.ZW = Object.assign(window.ZW || {}, {
     population:{pedestrians:cityNPCs.length,traffic:traffic.length,parked:parkedCivilianCars.length},
     sky:{visible:liveSky.mesh.visible,daylight:liveSky.mesh.material.uniforms.daylight.value,position:liveSky.mesh.position.toArray()},
     map:{orientation:document.getElementById('minimap')?.dataset.orientation,heading:Number(document.getElementById('minimap')?.dataset.heading)},
-    world:window.__ZW_PRODUCTION_WORLD_BRIDGE__?.prepared?.group?.userData?.snapshot?.()||null}),
+    world:window.__ZW_PRODUCTION_WORLD_BRIDGE__?.prepared?{buildingAssets:window.__ZW_PRODUCTION_WORLD_BRIDGE__.prepared.buildingAssets?.report,conceptLandscape:window.__ZW_PRODUCTION_WORLD_BRIDGE__.prepared.conceptLandscape?.report}:null}),
   summonCar: () => summonOwnedCar(),
   mapDestination: () => customMapDestination && { ...customMapDestination },
   clearMapDestination: () => { customMapDestination = null; guidanceAccum = 1; },

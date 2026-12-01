@@ -260,7 +260,7 @@ export function ensureTrafficCoverage(cars, observer, {
     const routeHit = nearestArcDistance(car.route, observer);
     if (!routeHit || routeHit.distance > maxRouteDistance) continue;
     const currentDistance = Math.hypot(car.g.position.x - observer.x, car.g.position.z - observer.z);
-    if(currentDistance<Math.max(coverageRadius*2,285))continue; // no visible teleport
+    if(currentDistance<Math.max(coverageRadius+35,285))continue; // no visible teleport
     const score = routeHit.distance - Math.min(100, currentDistance * 0.02);
     if (!candidate || score < candidate.score) candidate = { car, routeHit, score };
   }
