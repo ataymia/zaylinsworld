@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { buildAvatar, SKIN_TONES, HAIRSTYLES, OUTFIT_TOPS, OUTFIT_BOTTOMS, SHOES } from './avatar.js';
 import { buildCar, CAR_TYPES } from './vehicles.js';
 import { TRAFFIC_ROUTES, PEDESTRIAN_ROUTES } from './config/mapConfig.js';
+import {HARBOR_PEDESTRIAN_LOOPS} from './config/fishingHarborPlan.js';
 import { trafficSpawnPlan } from './config/starterTownTrafficRoutes.js';
 import {
   pedestrianActivityProfile,
@@ -17,7 +18,7 @@ const NAMES = ['Marcus', 'Tre', 'Jaylen', 'Keisha', 'Dee', 'Andre', 'Nia', 'Mali
 // turn a [[x,z],…] config loop into THREE.Vector3 waypoints
 const toWaypoints = loop => loop.map(([x, z]) => new THREE.Vector3(x, 0, z));
 
-export function createCityNPCs(scene, count = 8, routeDefinitions = PEDESTRIAN_ROUTES) {
+export function createCityNPCs(scene, count = 8, routeDefinitions = PEDESTRIAN_ROUTES, townId = 'starter-town') {
   const npcs = [];
   const routes = Array.isArray(routeDefinitions) && routeDefinitions.length
     ? routeDefinitions
@@ -46,7 +47,8 @@ export function createCityNPCs(scene, count = 8, routeDefinitions = PEDESTRIAN_R
     av.group.position.set(start.x, 0, start.z);
     scene.add(av.group);
     npcs.push({
-      id: 'citynpc-' + i, av,
+      // Preserve the original Starter Town IDs; other towns own their own namespace.
+      id: (townId === 'starter-town' ? 'citynpc-' : townId + '-citynpc-') + i, townId, av,
       name: pick(NAMES),
       dialogue: 'random',
       mood: pick(['chill', 'hyped', 'busy', 'friendly']),
@@ -65,6 +67,14 @@ export function createCityNPCs(scene, count = 8, routeDefinitions = PEDESTRIAN_R
   }
 
   return npcs;
+}
+
+export const HARBOR_PEDESTRIAN_COUNT = 16;
+export function createWorldCityNPCs(scene, starterCount, starterRoutes = PEDESTRIAN_ROUTES) {
+  return [
+    ...createCityNPCs(scene, starterCount, starterRoutes, 'starter-town'),
+    ...createCityNPCs(scene, HARBOR_PEDESTRIAN_COUNT, HARBOR_PEDESTRIAN_LOOPS, 'fishing-harbor'),
+  ];
 }
 
 export function updateCityNPCs(npcs, dt, t, observer = null, timeMin = null) {

@@ -17,7 +17,7 @@ import {startHarborRescue,actHarborRescue,stepHarborRescue,cancelHarborRescue,re
 import {createHarborRescueVisual} from './world/HarborRescueVisual.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
 import {HARBOR_BOAT_EXIT,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
-import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_PEDESTRIAN_LOOPS, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
+import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
 import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishing, landFishingCatch, sellFishingCatch, buyFishingBait } from './runtime/FishingHarborLife.js';
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
@@ -40,7 +40,7 @@ import { preloadVehicles, swapVehicleVisual, TRAFFIC_FLEET, DRIVABLE_DEFAULT, DE
 import { buildCity, colliders as cityColliders } from './world.js';
 import { buildInteriors, DEALER_CARS, JEWELRY_STOCK, GEAR_STOCK } from './interiors.js';
 import {
-  createCityNPCs, updateCityNPCs, createTraffic, updateTraffic, createDrivableCar,
+  createWorldCityNPCs, HARBOR_PEDESTRIAN_COUNT, updateCityNPCs, createTraffic, updateTraffic, createDrivableCar,
   ensureTrafficCoverage,
 } from './npc.js';
 import {
@@ -354,14 +354,15 @@ let acceptanceFrameAt = performance.now();
 let acceptanceGameplayStarted = false;
 let interiorAcceptanceRunning = false;
 
+const HARBOR_TRAFFIC_COUNT = 9;
 function createLiveTownTraffic(count, largeWorldActive) {
-  if (!largeWorldActive) return createTraffic(scene, count);
-  const serviceCount = starterTownServiceTrafficCount(count);
+  const serviceCount = largeWorldActive ? starterTownServiceTrafficCount(count) : 0;
   const ambientCount = Math.max(0, count - serviceCount);
-  return [
-    ...createTraffic(scene, ambientCount, LARGE_TOWN_TRAFFIC_ROUTES),
-    ...createTraffic(scene, serviceCount, STARTER_TOWN_SERVICE_TRAFFIC_ROUTES),
-  ];
+  const starterTraffic = largeWorldActive
+    ? [...createTraffic(scene, ambientCount, LARGE_TOWN_TRAFFIC_ROUTES),
+       ...createTraffic(scene, serviceCount, STARTER_TOWN_SERVICE_TRAFFIC_ROUTES)]
+    : createTraffic(scene, count);
+  return [...starterTraffic, ...createTraffic(scene, HARBOR_TRAFFIC_COUNT, HARBOR_TRAFFIC_LOOPS)];
 }
 
 const dialogueRuntime = new DialogueRuntime({
@@ -447,7 +448,7 @@ function enterWorld() {
     }
     initializeRecurringCharacters();
     initializePolicePools();
-    cityNPCs = createCityNPCs(
+    cityNPCs = createWorldCityNPCs(
       scene,
       largeWorldActive
         ? largeTownPedestrianCount(graphics.npcDensity)
@@ -466,10 +467,7 @@ function enterWorld() {
     harborRescueVisual=createHarborRescueVisual(scene);
     harborBuoyCourse = createHarborBuoyCourse(scene);
     harborWaterTraffic = createHarborWaterTraffic(scene);
-    // Feed Harbor's own civic, school, residential and waterfront loops into the
-    // SAME scheduling, traffic, driver and pedestrian systems as Starter Town.
-    cityNPCs.push(...createCityNPCs(scene,16,HARBOR_PEDESTRIAN_LOOPS));
-    traffic.push(...createTraffic(scene,9,HARBOR_TRAFFIC_LOOPS));
+    // The combined population factories above include Harbor pedestrians and traffic.
     ensureFishingState(state);
     ensureMarineAcademyState(state);
     ensureHarborRaceRecord(state);
@@ -5916,9 +5914,9 @@ function rebuildDensity() {
     ? largeTownTrafficCount(graphics.trafficDensity)
     : Math.max(3, Math.round(10 * graphics.trafficDensity));
   let changed = false;
-  if (cityNPCs.length !== targetN) {
+  if (cityNPCs.length !== targetN + HARBOR_PEDESTRIAN_COUNT) {
     cityNPCs.forEach(n => scene.remove(n.av.group));
-    cityNPCs = createCityNPCs(
+    cityNPCs = createWorldCityNPCs(
       scene,
       targetN,
       largeWorldActive ? LARGE_TOWN_PEDESTRIAN_ROUTES : undefined,
@@ -5930,7 +5928,7 @@ function rebuildDensity() {
     }
     changed = true;
   }
-  if (traffic.length !== targetT) {
+  if (traffic.length !== targetT + HARBOR_TRAFFIC_COUNT) {
     traffic.forEach(c => scene.remove(c.g));
     traffic = createLiveTownTraffic(targetT, !!state.world?.largeWorldEnabled);
     // re-skin the rebuilt traffic with kit cars (preload is cached, so sync)
