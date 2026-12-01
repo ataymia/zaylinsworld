@@ -60,8 +60,8 @@ function pier(group,x,id,length=320){
  }
  const mark=makeTextSprite('FISHING PIER');mark.position.set(x,6.2,-5340);group.add(mark);
 }
-function fishBoat(group,x,z,yaw=0){
- const boat=new THREE.Group();boat.name='FH_decorative_moored_boat';boat.position.set(x,-0.01,z);
+function fishBoat(group,id,x,z,yaw=0){
+ const boat=new THREE.Group();boat.name='FH_fallback_boat_'+id;boat.position.set(x,-0.01,z);
  boat.rotation.y=yaw;
  block(boat,'hull',0,0,0,8,2,18,mat('#f5f2d9',0.7));
  block(boat,'deck',0,1.0,0,7,0.4,14,wood);
@@ -129,7 +129,9 @@ function decorate(group,colliders){
  for(const [i,x,length] of [[0,-330,335],[1,120,320],[2,490,330]])pier(group,x,String(i),length);
  block(group,'FH_wooden_boardwalk',10,0.11,-5345,1500,0.23,27,deck);
  block(group,'FH_beach',0,-0.025,-5402,2400,0.12,45,sand);
- fishBoat(group,-375,-5745,Math.PI/4);fishBoat(group,178,-5720,-0.3);fishBoat(group,550,-5780,-0.5);
+ fishBoat(group,'rental-skiff',-385,-5745,Math.PI/2);
+ fishBoat(group,'rental-boat',183,-5715,-.45);
+ fishBoat(group,'patrol-boat',530,-5770,-.2);
  // Waterfront bollards, cargo crates, picnic tables, safety lights.
  for(let i=0;i<28;i++){
    const x=-1020+i*74;block(group,'FH_seawall_post_'+i,x,0.8,-5354,1.3,1.6,1.3,concrete);
@@ -271,6 +273,8 @@ export function buildFishingHarbor(scene){
      // Keep interaction signage, but hide crude building boxes whenever a
      // verified production exterior replaces that exact action's placeholder.
      const fallback=group.getObjectByName('FH_'+spec.id);
+     const oldBoat=group.getObjectByName('FH_fallback_boat_'+spec.id);
+     if(oldBoat)oldBoat.visible=false;
      // Fit() uses uniform scaling; the final render footprint can differ from
      // the old shop box. Update the existing collider in place (runtime holds
      // the same array) and register other solid landmark buildings as well.
