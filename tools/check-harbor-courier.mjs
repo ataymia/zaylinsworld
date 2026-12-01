@@ -58,6 +58,8 @@ assert.equal(session.timeLeft, 210);
 assert.equal(session.index, 0);
 assert.equal(session.score, 0);
 assert.equal(HARBOR_COURIER_STOPS.length, 3);
+assert.deepEqual(HARBOR_COURIER_STOPS.map(stop => stop.markerIndex), [1, 2, 3],
+  'courier deliveries must reuse the existing authored buoy course markers');
 assert.equal(new Set(HARBOR_COURIER_STOPS.map(stop => stop.id)).size, 3);
 
 const beforeInvalid = {
@@ -151,6 +153,12 @@ assert.match(main, /updateHarborCourierJob\(dt,result\)/);
 assert.match(main, /Courier Run \(C\)/);
 assert.match(main, /deliverHarborCourierStop/);
 assert.match(main, /harborCourierResultOpen/);
+assert.match(main, /Return to the marina before docking/,
+  'F must not cancel a courier run while the boat is offshore');
+const busyLine = main.match(/const busy = ([^\n]+);/)?.[1] || '';
+assert.match(busyLine, /harborCourierResultOpen/);
+assert.doesNotMatch(busyLine, /harborCourierSession/,
+  'the active courier run must keep the boat simulation and interaction loop running');
 assert.match(panel, /DELIVER CARGO \(E\)/);
 assert.match(panel, /CARGO CONDITION/);
 assert.match(panel, /CANCEL RUN \(X\)/);
