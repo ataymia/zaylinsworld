@@ -477,3 +477,9 @@ performance verification. Do not promote an art preview to "playable".
 
 - Require a current-day rental or owned boat before starting paid courier work; an occupied expired rental cannot bypass renewal. Existing daily lockout and save format remain unchanged.
 - Regression covers expired rental rejection without consuming a shift, current rental and owned boat eligibility. Deployed/device QA remains outstanding.
+
+
+## November 30 courier terminal-state guard (CI pending)
+
+- Reject delivery and suppress ready-to-unload status when cargo is ruined or the deadline has expired; regression covers both paths and zero payout.
+- Deployed browser and device acceptance remain outstanding.

@@ -45,6 +45,9 @@ export function startHarborCourierShift(state) {
 export function getHarborCourierDeliveryStatus(session, boat) {
   if (!session || session.finished) return { ready: false, reason: 'inactive', distance: Infinity, stop: null };
   const stop = HARBOR_COURIER_STOPS[session.index] || null;
+  if (session.cargoCondition <= 10 || session.timeLeft <= 0) {
+    return { ready: false, reason: session.cargoCondition <= 10 ? 'cargo-damaged' : 'timeout', distance: Infinity, stop };
+  }
   if (!stop || !boat?.riding || !Number.isFinite(boat.x) || !Number.isFinite(boat.z)) {
     return { ready: false, reason: 'not-aboard', distance: Infinity, stop };
   }
@@ -154,6 +157,8 @@ export function tickHarborCourierShift(state, session, boat, dt, boatStep = {}) 
 
 export function deliverHarborCourierStop(state, session, boat) {
   if (!session || session.finished) return { type: 'inactive' };
+  if (session.cargoCondition <= 10) return finishHarborCourierShift(state, session, 'cargo-damaged');
+  if (session.timeLeft <= 0) return finishHarborCourierShift(state, session, 'timeout');
   const delivery = getHarborCourierDeliveryStatus(session, boat);
   if (!delivery.ready) return { type: delivery.reason, distance: delivery.distance, stop: delivery.stop };
   session.score += 1;
