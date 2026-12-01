@@ -227,3 +227,12 @@ for(const value of [null,undefined,'','  ',false,[],{},Symbol('legacy')]){
 }
 assert.equal(normalizeBoatState({fuel:'25'}).fuel,25);
 assert.equal(normalizeBoatState({fuel:0}).fuel,0);
+
+// Exact braking at common frame intervals must not leave residual reverse momentum.
+for(const f of [-1,1]){
+ const b=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,speed:-f*.6});
+ stepHarborBoat(b,{f},.05);
+ assert.equal(b.speed,0,'exact braking must reach zero');
+ stepHarborBoat(b,{f},.05);
+ assert(b.speed*f>0,'next frame must engage requested direction');
+}
