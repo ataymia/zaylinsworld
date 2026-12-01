@@ -93,7 +93,7 @@ const checks = [
   ['studio preview throttled', /timestamp - this\.lastRenderMs < 32/.test(studio)],
   ['studio uses true drawing-buffer dimensions', /canvas\.width !== expectedWidth/.test(studio) && /setSize\(width, height, false\)/.test(studio)],
   ['studio face close-up', /fov:\s*27/.test(studio) && /z:\s*1\.92/.test(studio)],
-  ['city NPC creation', /createCityNPCs\s*\(/.test(sources['src/main.js'])],
+  ['city NPC creation', /createWorldCityNPCs\s*\(/.test(sources['src/main.js'])],
   ['interior construction', /buildInteriors\s*\(/.test(sources['src/main.js'])],
   ['interior furnishing', /furnishInteriors\s*\(/.test(sources['src/main.js'])],
   ['interaction manager', /new\s+InteractionManager\s*\(/.test(sources['src/main.js'])],
