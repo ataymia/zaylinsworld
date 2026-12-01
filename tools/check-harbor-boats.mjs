@@ -208,3 +208,12 @@ assert.match(main,/case 'boats':/);
 assert.match(main,/requestHarborBoatRescue\(state\)/,'player must be able to call water rescue from input');
 assert(existsSync(new URL('../public/assets/models/generated/fishing-harbor/modular_prop/vehicle_harbor_rental_boat_a_v01.glb',import.meta.url)));
 console.log('[harbor-boats] water physics, pier collisions, boat purchase/rent, service, saves and existing authored GLB checks passed');
+
+// Malformed control axes must behave as neutral, not accelerate or throw.
+for(const value of [true,false,'1',[],[1],{},Symbol('axis'),NaN,Infinity,null,undefined]){
+ const b=normalizeBoatState({owned:true,riding:true,x:400,z:-3410,speed:4});
+ const expected={...b};
+ stepHarborBoat(expected,{},.05);
+ stepHarborBoat(b,{f:value,s:value},.05);
+ assert.deepEqual(b,expected);
+}
