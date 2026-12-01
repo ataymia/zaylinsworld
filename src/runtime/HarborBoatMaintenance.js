@@ -54,8 +54,10 @@ export function startHarborBoatMaintenanceShift(state) {
 export function selectHarborBoatMaintenanceTool(session, toolId) {
   if (!session || session.finished) return { type: 'inactive' };
   if (!HARBOR_MAINTENANCE_TOOLS.some(tool => tool.id === toolId)) return { type: 'invalid' };
-  session.selectedTool = toolId;
-  session.wrongToolActive = false;
+  if (session.selectedTool !== toolId) {
+    session.selectedTool = toolId;
+    session.wrongToolActive = false;
+  }
   return { type: 'selected', tool: toolId };
 }
 
