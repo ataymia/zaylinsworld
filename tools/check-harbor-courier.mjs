@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { defaultState } from '../src/state.js';
-import { normalizeBoatState, HARBOR_BOAT_DOCK } from '../src/runtime/HarborBoatLife.js';
+import { normalizeBoatState, HARBOR_BOAT_DOCK, boatObstructed, stepHarborBoat } from '../src/runtime/HarborBoatLife.js';
 import { ensureHarborJobsState } from '../src/runtime/HarborMarketJob.js';
 import {
   HARBOR_COURIER_STOPS,
@@ -60,6 +60,8 @@ assert.equal(session.score, 0);
 assert.equal(HARBOR_COURIER_STOPS.length, 3);
 assert.deepEqual(HARBOR_COURIER_STOPS.map(stop => stop.markerIndex), [1, 2, 3],
   'courier deliveries must reuse the existing authored buoy course markers');
+assert(HARBOR_COURIER_STOPS.every(stop => !boatObstructed(stop)),
+  'every delivery relay must remain in clear, navigable water');
 assert.equal(new Set(HARBOR_COURIER_STOPS.map(stop => stop.id)).size, 3);
 
 const beforeInvalid = {
@@ -75,6 +77,15 @@ for (const dt of [0, -1, NaN, Infinity, -Infinity, '0.05', true, null, undefined
   assert.equal(session.cargoCondition, beforeInvalid.cargoCondition);
   assert.equal(session.collisions, beforeInvalid.collisions);
 }
+
+const roughState = defaultState();
+readyBoat(roughState);
+const rough = startHarborCourierShift(roughState);
+roughState.boating.speed = 18;
+const physicalStep = stepHarborBoat(roughState.boating, { f: 0, s: 0 }, 0.05);
+tickHarborCourierShift(roughState, rough, roughState.boating, 0.05, physicalStep);
+assert(rough.cargoCondition < 100, 'high-speed handling must degrade temperature-sensitive cargo');
+assert(rough.roughSeconds > 0, 'high-speed handling time must be tracked for quality grading');
 
 const far = getHarborCourierDeliveryStatus(session, state.boating);
 assert.equal(far.ready, false);
