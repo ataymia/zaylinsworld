@@ -5,7 +5,7 @@ export function headingUpPoint(dx,dz,heading){
  const a=headingUpRotation(heading),c=Math.cos(a),s=Math.sin(a);
  return {x:dx*c-dz*s,y:dx*s+dz*c};
 }
-export function nextNavigationInstruction(points,position){
+export function nextNavigationInstruction(points,position,heading=null){
  if(!Array.isArray(points)||points.length<2)return null;
  let best=null;
  for(let i=0;i<points.length-1;i++){
@@ -16,6 +16,8 @@ export function nextNavigationInstruction(points,position){
   if(!best||d<best.d)best={i,t,d,len};
  }
  if(!best)return null;
+ const a0=points[best.i],b0=points[best.i+1];
+ if(Number.isFinite(heading)&&((b0.x-a0.x)*Math.sin(heading)+(b0.z-a0.z)*Math.cos(heading))/best.len<-.72)return {kind:'U-turn',distance:0};
  let remaining=(1-best.t)*best.len;
  for(let i=best.i+1;i<points.length-1;i++){
   const a=points[i-1],b=points[i],c=points[i+1];

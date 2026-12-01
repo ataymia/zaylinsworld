@@ -258,6 +258,7 @@ if (typeof window !== 'undefined') {
 export function draw(playerPos, headingRad, traffic = [], npcs = []) {
   if (!ctx) return;
   lastPlayerPosition = { x: playerPos.x, z: playerPos.z };
+  canvas.dataset.orientation=expanded?'north-up':'heading-up';canvas.dataset.heading=String(headingRad);
   if(expanded && mapMode==='city' && followTravelCorridor && Math.abs(playerPos.x)<90
      && playerPos.z<-950 && playerPos.z>-1500){
     cityCenter={x:playerPos.x,z:playerPos.z};expandedView=550;
@@ -460,7 +461,7 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.fillText(expanded ? 'CITY MAP · wheel: zoom · drag: pan · click: route · N: close' : 'N: map · heading up', 8, 7);
   if(!expanded&&guidance?.points){
-    const instruction=nextNavigationInstruction(guidance.points,playerPos);
+    const instruction=nextNavigationInstruction(guidance.points,playerPos,headingRad);
     if(instruction){
       ctx.fillStyle='rgba(12,34,48,.94)';roundRect(ctx,7,css-33,css-14,26,6);ctx.fill();
       ctx.fillStyle='#a7f5ff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
