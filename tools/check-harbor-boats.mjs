@@ -217,3 +217,13 @@ for(const value of [true,false,'1',[],[1],{},Symbol('axis'),NaN,Infinity,null,un
  stepHarborBoat(b,{f:value,s:value},.05);
  assert.deepEqual(b,expected);
 }
+
+// Null/blank legacy fields must recover defaults rather than strand the player.
+for(const value of [null,undefined,'','  ',false,[],{},Symbol('legacy')]){
+ const boat=normalizeBoatState({owned:true,riding:true,x:value,z:value,fuel:value,hull:value,yaw:value,speed:value});
+ assert.deepEqual({x:boat.x,z:boat.z},HARBOR_BOAT_DOCK);
+ assert.equal(boat.fuel,100);assert.equal(boat.hull,100);
+ assert.equal(boat.yaw,Math.PI);assert.equal(boat.speed,0);
+}
+assert.equal(normalizeBoatState({fuel:'25'}).fuel,25);
+assert.equal(normalizeBoatState({fuel:0}).fuel,0);
