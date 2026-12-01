@@ -133,6 +133,7 @@ export function tickHarborCourierShift(state, session, boat, dt, boatStep = {}) 
   const step = typeof dt === 'number' && Number.isFinite(dt) ? clamp(dt, 0, 0.05) : 0;
   if (step === 0) return courierSnapshot(session, boat, 'paused');
   if (!boat?.riding) return finishHarborCourierShift(state, session, 'left-boat');
+  if (!boat.owned && boat.rentalDay !== dayNumber(state)) return finishHarborCourierShift(state, session, 'service-required');
 
   session.elapsed += step;
   session.timeLeft = Math.max(0, session.timeLeft - step);
@@ -144,7 +145,7 @@ export function tickHarborCourierShift(state, session, boat, dt, boatStep = {}) 
     session.cargoCondition = Math.max(0, session.cargoCondition - 8);
   }
 
-  const speed = Math.abs(Number(boat.speed) || 0);
+  const speed = Number.isFinite(boat.speed) ? Math.abs(boat.speed) : 0;
   if (speed > 16) {
     session.roughSeconds += step;
     session.cargoCondition = Math.max(0, session.cargoCondition - (speed - 16) * 0.35 * step);
@@ -159,6 +160,7 @@ export function deliverHarborCourierStop(state, session, boat) {
   if (!session || session.finished) return { type: 'inactive' };
   if (session.cargoCondition <= 10) return finishHarborCourierShift(state, session, 'cargo-damaged');
   if (session.timeLeft <= 0) return finishHarborCourierShift(state, session, 'timeout');
+  if (boat?.riding && !boat.owned && boat.rentalDay !== dayNumber(state)) return finishHarborCourierShift(state, session, 'service-required');
   const delivery = getHarborCourierDeliveryStatus(session, boat);
   if (!delivery.ready) return { type: delivery.reason, distance: delivery.distance, stop: delivery.stop };
   session.score += 1;
