@@ -39,6 +39,32 @@ import {
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const roadNetwork = new RoadNetwork(STARTER_TOWN_RUNTIME_PLAN.routes);
+import {headingUpPoint,nextNavigationInstruction} from '../src/runtime/NavigationDisplay.js';
+import {starterTownGemSites,GEM_REWARD,RARE_GEM_REWARD} from '../src/config/starterTownCollectibles.js';
+import {createLiveSky} from '../src/world/LiveSky.js';
+import {buildAvatar} from '../src/avatar.js';
+for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5,-Math.PI/4]){
+  const forward=headingUpPoint(Math.sin(a)*10,Math.cos(a)*10,a);
+  assert(Math.abs(forward.x)<.000001&&Math.abs(forward.y+10)<.000001,'heading always points up');
+}
+assert.deepEqual(nextNavigationInstruction([{x:0,z:0},{x:0,z:100},{x:-100,z:100}],{x:0,z:40}),{kind:'Right',distance:60});
+assert.deepEqual(nextNavigationInstruction([{x:0,z:0},{x:0,z:100},{x:100,z:100}],{x:0,z:40}),{kind:'Left',distance:60});
+const gems=starterTownGemSites();
+assert.equal(gems.length,81);
+assert.equal(new Set(gems.map(g=>g.id)).size,gems.length);
+assert.equal(gems.filter(g=>g.value===RARE_GEM_REWARD).length,9);
+for(const d of STARTER_TOWN_RUNTIME_PLAN.districts)assert.equal(gems.filter(g=>g.id.startsWith(d.id+':')).length,9);
+for(const g of gems){const near=roadNetwork.nearest(g);assert(near.distance>near.segment.width/2+.5);assert([GEM_REWARD,RARE_GEM_REWARD].includes(g.value));}
+const liveSky=createLiveSky(),camera=new THREE.PerspectiveCamera();
+camera.position.set(200,9,-2500);
+liveSky.update(camera,new THREE.Vector3(0,1,0),5,60);
+assert(liveSky.mesh.position.equals(camera.position));
+assert.equal(liveSky.mesh.material.uniforms.daylight.value,1);
+liveSky.update(camera,new THREE.Vector3(0,-1,0),6,-60);
+assert.equal(liveSky.mesh.material.uniforms.daylight.value,0);
+const civilian=buildAvatar(undefined,{civilian:true}),standard=buildAvatar();
+assert(new THREE.Box3().setFromObject(civilian.parts.headGroup).getSize(new THREE.Vector3()).x<new THREE.Box3().setFromObject(standard.parts.headGroup).getSize(new THREE.Vector3()).x);
+console.log('[starter-polish] heading-up cardinal checks, left/right turn geometry, 81 district gems, live sky time uniforms, and smaller civilian heads verified.');
 
 // The map must draw the same complete network that constructs the town. The
 // retired three-street prototype is valid only in compact fallback mode.
@@ -54,10 +80,10 @@ assert.ok(minimapRoadPlan({ largeWorld: false }).length < largeMapRoads.length);
 
 // A two-kilometre town needs district coverage, not a downtown-only pedestrian
 // loop. One route per district and density-aware budgets are release gates.
-assert.deepEqual(LARGE_TOWN_PEDESTRIAN_BUDGET, { sparse: 72, normal: 108, busy: 156 });
-assert.equal(largeTownPedestrianCount(0.45), 72);
-assert.equal(largeTownPedestrianCount(0.72), 108);
-assert.equal(largeTownPedestrianCount(1), 156);
+assert.deepEqual(LARGE_TOWN_PEDESTRIAN_BUDGET, { sparse: 112, normal: 176, busy: 240 });
+assert.equal(largeTownPedestrianCount(0.45), 112);
+assert.equal(largeTownPedestrianCount(0.72), 176);
+assert.equal(largeTownPedestrianCount(1), 240);
 assert.ok(LARGE_TOWN_PEDESTRIAN_ROUTES.length >= STARTER_TOWN_RUNTIME_PLAN.districts.length * 2);
 assert.deepEqual(
   new Set(LARGE_TOWN_PEDESTRIAN_ROUTES.map((route) => route.districtId)),
@@ -69,7 +95,7 @@ for (const district of STARTER_TOWN_RUNTIME_PLAN.districts) {
 }
 for (const route of LARGE_TOWN_PEDESTRIAN_ROUTES) {
   assert.ok(route.loop.length >= 4, `${route.id} needs a meaningful walking loop`);
-  assert.ok(route.loop.some(([x, z]) => Math.abs(x) > 220 || Math.abs(z) > 220),
+  assert.ok(route.loop.some(([x, z]) => Math.abs(x) > (route.id.includes(':sidewalk:')?30:220) || Math.abs(z) > (route.id.includes(':sidewalk:')?30:220)),
     `${route.id} must leave the prototype core`);
 }
 

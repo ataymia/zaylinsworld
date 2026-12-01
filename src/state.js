@@ -109,6 +109,7 @@ export function defaultState() {
       relocatedLocations: [],
     },
     properties: { primaryResidenceId: null, owned: [], homeDeedIssued: false, mailboxLastDay: null },
+    gemCooldowns: {},
     education: { schoolId: null, certificates: [], subjects: {}, attendance: 0 },
     careers: { activeId: null, records: {} },
     crimeRecord: { official: [], hidden: [], settlements: [], convictionsByTown: {} },

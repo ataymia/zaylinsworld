@@ -1458,7 +1458,8 @@ function placeCityGems() {
   group.name = 'city-gems';
   const texLoader = new THREE.TextureLoader();
   if(cityGemsGroup)scene.remove(cityGemsGroup);
-  const sites=state.world?.largeWorldEnabled?starterTownGemSites():GEMS.map(p=>({...p,value:GEM_REWARD}));
+  const sites=state.world?.largeWorldEnabled||productionWorldRelocationIds().length?starterTownGemSites():GEMS.map((p,i)=>({...p,id:'compact-gem:'+i,value:GEM_REWARD}));
+  state.gemCooldowns=state.gemCooldowns&&typeof state.gemCooldowns==='object'?state.gemCooldowns:{};
   sites.forEach((spot, i) => {
     const name = GEM_TEXTURES[i % GEM_TEXTURES.length];
     const tex = texLoader.load(assetUrl('textures/gems/' + name + '.png'));
@@ -1470,7 +1471,8 @@ function placeCityGems() {
     spr.scale.set(s, s, s);
     spr.position.set(spot.x, GEM_HOVER_Y, spot.z);
     group.add(spr);
-    cityGems.push({ sprite: spr, x: spot.x, z: spot.z, value: spot.value ?? GEM_REWARD, phase: i * 0.7, collected: false,respawnAt:0 });
+    const until=Number(state.gemCooldowns[spot.id])||0;const collected=until>Date.now();spr.visible=!collected;
+    cityGems.push({ id:spot.id,sprite: spr, x: spot.x, z: spot.z, value: spot.value ?? GEM_REWARD, phase: i * 0.7, collected,respawnAt:until });
   });
   scene.add(group);
   cityGemsGroup = group;
@@ -1480,8 +1482,8 @@ function placeCityGems() {
 function updateCityGems(dt, t, playerPos) {
   for (const it of cityGems) {
     if (it.collected) {
-      if(t<it.respawnAt|| (playerPos&&Math.hypot(playerPos.x-it.x,playerPos.z-it.z)<25))continue;
-      it.collected=false;it.sprite.visible=true;
+      if(Date.now()<it.respawnAt|| (playerPos&&Math.hypot(playerPos.x-it.x,playerPos.z-it.z)<25))continue;
+      it.collected=false;it.sprite.visible=true;delete state.gemCooldowns[it.id];
     }
     it.sprite.position.y = GEM_HOVER_Y + Math.sin(t * 1.6 + it.phase) * 0.12;
     it.sprite.material.rotation += dt * 0.6;
@@ -1489,7 +1491,8 @@ function updateCityGems(dt, t, playerPos) {
       const dx = playerPos.x - it.x, dz = playerPos.z - it.z;
       if (dx * dx + dz * dz <= GEM_PICK_R * GEM_PICK_R) {
         it.collected = true;
-        it.sprite.visible=false;it.respawnAt=t+GEM_RESPAWN_SECONDS;
+        it.sprite.visible=false;it.respawnAt=Date.now()+GEM_RESPAWN_SECONDS*1000;
+        state.gemCooldowns[it.id]=it.respawnAt;
         collectGem(it.value);
       }
     }
