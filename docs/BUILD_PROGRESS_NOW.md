@@ -525,3 +525,10 @@ performance verification. Do not promote an art preview to "playable".
 - Harbor home ownership and recovery use a backward-compatible fishing save extension; Starter residence is untouched. Village market and apartments expose the in-game wardrobe, and the wardrobe no longer exposes destructive reset or continue-save actions.
 - Harbor minimap includes the new doors; all-room transition runner includes the Harbor catalog. Quality gate regression added for asset/door alignment, service wiring, home purchase/reload/recovery and wardrobe.
 - PR #98 courier abandonment merged after Quality Gate and Runtime Foundation passed. This new feature branch is not yet accepted: interior art/asset hydration, story/rescue expansion, deployed visuals, physical-device QA and remaining buildings remain open.
+
+
+## December 1 Harbor rescue and local narrative (CI pending)
+- Harbor service-town PR #99 merged after Quality Gate and Runtime Foundation passed; merge 2193e345. Device and visual acceptance remain open.
+- Add a certificate-gated daily Patrol distress mission with an authored stranded skiff, actual rate-limited tow following, line tension, condition scoring, docking/attachment controls, safety failures, reward, cancellation and persistent progression.
+- Add Harbor Welcome four-stage story with a named Harbor Master, fishing, permit, training and rescue objectives; one-time completion reward. Existing saves and GLBs preserved.
+- Regression covers tow, deadline, reward/lockout, story save continuity, controls. Need executable CI on this branch and deployed/device QA.
