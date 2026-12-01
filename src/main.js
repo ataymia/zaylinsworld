@@ -635,6 +635,7 @@ function rebuildPlayer() {
   const rot = player ? player.group.rotation.y : (state.facing || 0);
   const vis = player ? player.group.visible : true;
   if (player) scene.remove(player.group);
+  window.__ZW_ACTIVE_CUSTOM__ = state.custom;
   player = buildAvatar(state.custom);
   player.group.position.copy(pos);
   player.group.rotation.y = rot;
@@ -2802,8 +2803,8 @@ function syncCurrentWorldTown(position) {
  // Repeated boundary checks formerly wiped fish-market icons on every frame.
  if(renderedTownMarkers!==townId){
    setMarkers(townId==='fishing-harbor'
-     ? HARBOR_ACTIONS.map(a=>({x:a.x,z:a.z,
-         icon:a.kind==='fish'?'🎣':a.kind==='sell'?'🐟':'🏠',
+     ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS].map(a=>({x:a.x,z:a.z,
+         icon:a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
          color:a.kind==='fish'?'#4ee8ff':'#ffd996'}))
      : townMarkers);
    renderedTownMarkers=townId;
