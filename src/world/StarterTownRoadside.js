@@ -29,7 +29,7 @@ const COLORS = Object.freeze({
   lane: '#eeeeeb',
   crosswalk: '#f5f4ef',
   guardrail: '#9aa0a5',
-  pole: '#474b51',
+  pole: '#40594b',
   lamp: '#f7df9b',
   sign: '#446b58',
   drain: '#4d5358',
@@ -209,21 +209,37 @@ function intersectionInfrastructure(graph, placements, seen, roadNetwork) {
     const routes = [...node.routes];
     const districtId = worldRegistry.districtAt(node)?.id || null;
     const school = routes.includes('school-loop') || routes.includes('scholar-road');
-    const stripeCount = school ? 9 : 7;
-    for (let index = 0; index < stripeCount; index++) {
-      addUnique(placements, seen, {
-        id: `crosswalk:${node.id}:${index}`,
-        type: 'crosswalk-stripe',
-        intersectionId: node.id,
-        districtId,
-        x: node.x + (index - (stripeCount - 1) / 2) * 0.9,
-        y: starterTownHeightAt(node.x, node.z) + (school ? 0.13 : 0.07),
-        z: node.z,
-        rotationY: 0,
-        length: school ? 7.5 : 6.5,
-        width: 0.5,
-        raised: school,
-      });
+    // Each leg gets its own zebra crossing just outside the intersection.
+    // Do not draw a single fixed north/south crosswalk through every junction.
+    const legs=[];
+    for(const segment of roadNetwork.segments){
+      if(!routes.includes(segment.routeId)||!['local','main','parkway'].includes(segment.tier))continue;
+      const dx=segment.end.x-segment.start.x,dz=segment.end.z-segment.start.z,den=dx*dx+dz*dz||1;
+      const t=clamp(((node.x-segment.start.x)*dx+(node.z-segment.start.z)*dz)/den,0,1);
+      if(Math.hypot(node.x-segment.start.x-dx*t,node.z-segment.start.z-dz*t)>1.2)continue;
+      for(const end of [segment.start,segment.end]){
+        const ex=end.x-node.x,ez=end.z-node.z,len=Math.hypot(ex,ez);
+        if(len<12)continue;
+        const ux=ex/len,uz=ez/len,yaw=Math.atan2(ux,uz);
+        if(legs.some(l=>Math.abs(Math.atan2(Math.sin(l.yaw-yaw),Math.cos(l.yaw-yaw)))<.15))continue;
+        legs.push({ux,uz,yaw,len,width:segment.width,routeId:segment.routeId});
+      }
+    }
+    const widest=Math.max(6,...legs.map(l=>l.width));
+    for(const [legIndex,leg] of legs.entries()){
+      const {ux,uz,yaw,width,len}=leg,offset=widest/2+3.2;
+      if(len<offset+4)continue;
+      const x=node.x+ux*offset,z=node.z+uz*offset;
+      const stripes=Math.max(3,Math.floor((width-1)/.85));
+      for(let i=0;i<stripes;i++){
+        const lateral=(i-(stripes-1)/2)*.85;
+        addUnique(placements,seen,{id:'crosswalk:'+node.id+':'+legIndex+':'+i,type:'crosswalk-stripe',intersectionId:node.id,districtId,
+          x:x-uz*lateral,y:starterTownHeightAt(x,z)+.07,z:z+ux*lateral,rotationY:yaw,length:2.8,width:.47,raised:school});
+      }
+      // Inbound lane stop bar before the crosswalk.
+      const sx=x+ux*2.9-uz*width*.25,sz=z+uz*2.9+ux*width*.25;
+      addUnique(placements,seen,{id:'stopbar:'+node.id+':'+legIndex,type:'stop-line',intersectionId:node.id,districtId,
+        x:sx,y:starterTownHeightAt(sx,sz)+.07,z:sz,rotationY:yaw+Math.PI/2,length:width*.43,width:.23});
     }
     // Junction signs belong beyond the pavement and curb of EVERY connecting
     // road. The old fixed (+7.5,+7.5) position often landed in crossing lanes.
@@ -341,7 +357,7 @@ function geometryFor(type) {
   if(type==='sidewalk-cap')return new THREE.CylinderGeometry(.5,.5,.12,24);
   if(type==='curb-cap')return new THREE.CylinderGeometry(.5,.5,.2,16);
   if (type === 'curb') return new THREE.BoxGeometry(1, 0.2, 1);
-  if (type === 'center-dash' || type === 'edge-line' || type === 'crosswalk-stripe') return new THREE.BoxGeometry(1, 0.025, 1);
+  if (type === 'center-dash' || type === 'edge-line' || type === 'crosswalk-stripe' || type==='stop-line') return new THREE.BoxGeometry(1, 0.025, 1);
   if (type === 'guardrail') return new THREE.BoxGeometry(1, 0.42, 1);
   if (type === 'drain') return new THREE.BoxGeometry(0.5, 0.025, 0.8);
   if (type === 'streetlight-pole') return new THREE.CylinderGeometry(0.1, 0.14, 6.5, 8);
@@ -356,11 +372,11 @@ function instanceTransform(placement, type, matrix) {
   const position = new THREE.Vector3(placement.x, placement.y || 0, placement.z);
   const quaternion = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), placement.rotationY || 0);
   const scale = new THREE.Vector3(1, 1, 1);
-  if (type === 'sidewalk' || type === 'curb' || type === 'guardrail' || type === 'center-dash' || type === 'edge-line' || type === 'crosswalk-stripe') {
+  if (type === 'sidewalk' || type === 'curb' || type === 'guardrail' || type === 'center-dash' || type === 'edge-line' || type === 'crosswalk-stripe' || type==='stop-line') {
     scale.set(placement.width || 1, 1, placement.length || 1);
   }
   if(type==='sidewalk-cap'||type==='curb-cap')scale.set(placement.width||1,1,placement.width||1);
-  if(['center-dash','edge-line','crosswalk-stripe'].includes(type))position.y+=.055;
+  if(['center-dash','edge-line','crosswalk-stripe','stop-line'].includes(type))position.y+=.055;
   if (type === 'bench') position.y += .275;
   if (type === 'bin') position.y += .45;
   if (type === 'bike-rack') position.y += .375;

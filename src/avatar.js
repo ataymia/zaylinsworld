@@ -537,6 +537,7 @@ export function buildAvatar(custom,{civilian=false}={}) {
 
   // hair
   const hairGroup = buildHair(c.hair, hairColor);
+  if(civilian)hairGroup.scale.multiplyScalar(headR/.26);
   headGroup.add(hairGroup);
   root.add(headGroup);
 

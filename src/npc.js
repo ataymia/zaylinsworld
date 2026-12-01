@@ -356,7 +356,8 @@ export function updateTraffic(cars, dt, obstacles = [], control = null, observer
     const scheduled = timeMin == null
       || c.stolen
       || !c.scheduleId
-      || scheduledActivityIsActive(c.scheduleId, timeMin, c.scheduleSlot);
+      || scheduledActivityIsActive(c.scheduleId, timeMin, c.scheduleSlot)
+      || (!c.serviceType && c.scheduleSlot<.22 && c.routeName?.startsWith('harbor-')!==true);
     c.scheduleActive = scheduled;
     c.g.visible = scheduled;
     if (!scheduled) {

@@ -97,6 +97,15 @@ export const LARGE_TOWN_TRAFFIC_ROUTES = Object.freeze([
   twoWayRoadLoop('marigold-bend-traffic','marigold-bend',{trafficKind:'neighborhood',scheduleId:'residential-rhythm',baseSpeed:6.2}),
   twoWayRoadLoop('garden-court-traffic','willowbend-garden-court',{trafficKind:'neighborhood',scheduleId:'residential-rhythm',baseSpeed:4.5}),
   twoWayRoadLoop('marigold-terrace-traffic','marigold-terrace',{trafficKind:'neighborhood',scheduleId:'residential-rhythm',baseSpeed:4.5}),
+  twoWayRoadLoop('homeplace-residents','willowbend-home-street',{trafficKind:'neighborhood',scheduleId:'residential-rhythm',baseSpeed:6}),
+  twoWayRoadLoop('market-mile-shoppers','market-mile-road',{trafficKind:'retail',scheduleId:'retail-hours',baseSpeed:7}),
+  twoWayRoadLoop('foundry-local','dreamdrop-west-street',{trafficKind:'commuter',scheduleId:'mixed-use-day',baseSpeed:7}),
+  twoWayRoadLoop('council-street-local','civic-middle-road',{trafficKind:'civic',scheduleId:'civic-hours',baseSpeed:7}),
+  twoWayRoadLoop('eastgate-travel-local','eastgate-frontage-road',{trafficKind:'traveler',scheduleId:'traveler-flow',baseSpeed:7}),
+  twoWayRoadLoop('commons-residents','parkside-commons-road',{trafficKind:'recreation',scheduleId:'park-hours',baseSpeed:6}),
+  twoWayRoadLoop('westside-community-local','westside-community-road',{trafficKind:'neighborhood',scheduleId:'residential-rhythm',baseSpeed:6}),
+  twoWayRoadLoop('auto-row-customers','auto-row-frontage',{trafficKind:'shift-traffic',scheduleId:'industrial-shift',baseSpeed:7}),
+  twoWayRoadLoop('scholar-parents','scholar-road',{trafficKind:'school-zone',scheduleId:'school-day',baseSpeed:6}),
 ]);
 
 export const LARGE_TOWN_TRAFFIC_BUDGET = Object.freeze({

@@ -163,7 +163,7 @@ function createPlacements(parcel, profile, roadNetwork = DEFAULT_ROAD_NETWORK) {
   const count = placementCount(parcel);
   const bounds = parcel.bounds;
   const horizontal = bounds.w >= bounds.d;
-  const padding = parcel.type === 'industrial' || parcel.type === 'vehicle' ? 10 : 6;
+  const padding = parcel.id.startsWith('compact-frontage-')?3:parcel.type === 'industrial' || parcel.type === 'vehicle' ? 10 : 6;
   const usableW = Math.max(4, bounds.w - padding * 2);
   const usableD = Math.max(4, bounds.d - padding * 2);
   const [minFloors, maxFloors] = floorRange(parcel, profile);
@@ -179,8 +179,9 @@ function createPlacements(parcel, profile, roadNetwork = DEFAULT_ROAD_NETWORK) {
       : Math.max(5, usableD / count * (0.72 + rand() * 0.2));
     const limit = FOOTPRINT_LIMITS[parcel.type] || FOOTPRINT_LIMITS.commercial;
     const minimum=architectureFootprintMinimum(parcel.type);
-    const width = Math.max(minimum,Math.min(rawWidth, limit.w));
-    const depth = Math.max(minimum,Math.min(rawDepth, limit.d));
+    const compact=parcel.id.startsWith('compact-frontage-');
+    const width = Math.max(minimum,Math.min(compact?usableW:rawWidth, limit.w));
+    const depth = Math.max(minimum,Math.min(compact?usableD:rawDepth, limit.d));
     const floors = Math.max(1, Math.round(minFloors + rand() * Math.max(0, maxFloors - minFloors)));
     const floorHeight = parcel.type === 'industrial' || parcel.type === 'vehicle' ? 4.2 : 3.15;
     const height = floors * floorHeight;
