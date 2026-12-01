@@ -160,7 +160,8 @@ export function deliverHarborCourierStop(state, session, boat) {
   if (!session || session.finished) return { type: 'inactive' };
   if (session.cargoCondition <= 10) return finishHarborCourierShift(state, session, 'cargo-damaged');
   if (session.timeLeft <= 0) return finishHarborCourierShift(state, session, 'timeout');
-  if (boat?.riding && !boat.owned && boat.rentalDay !== dayNumber(state)) return finishHarborCourierShift(state, session, 'service-required');
+  if (!boat?.riding) return finishHarborCourierShift(state, session, 'left-boat');
+  if (!boat.owned && boat.rentalDay !== dayNumber(state)) return finishHarborCourierShift(state, session, 'service-required');
   const delivery = getHarborCourierDeliveryStatus(session, boat);
   if (!delivery.ready) return { type: delivery.reason, distance: delivery.distance, stop: delivery.stop };
   session.score += 1;
