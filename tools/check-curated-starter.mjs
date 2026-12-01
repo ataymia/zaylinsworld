@@ -6,6 +6,15 @@ import {STARTER_TOWN_LOCATIONS} from '../src/config/starterTownRuntimePlan.js';
 import {LANDMARKS,POLICE_POST} from '../src/config/mapConfig.js';
 import * as THREE from 'three';
 const parts={'police-station':['main_civic_block','police_badge','radio_mast'],'zaylins-prep':['classroom_wing','central_gable','school_clock_face'],'iron-city-gym':['industrial_training_hall','dumbbell_bar','weight_plate'],'chicken-spot':['order_pickup_wing','striped_entrance_awning','chicken_logo_roundel']};
+Object.assign(parts,{
+ frostbox:['jewelry_showroom','jewel_display_stand','silver_canopy'],
+ 'kicks-fits':['shoe_display_shelf','sneaker_upper','streetwear_marquee'],
+ 'block-supply':['reinforced_entry_surround','purple_sign_fascia','rear_service_door'],
+ 'auto-haus':['full_height_showroom_glass','display_vehicle_silhouette','dealer_marquee'],
+ 'city-garage':['roller_shutter','service_bay_frame','yellow_safety_column'],
+ worktower:['office_tower_core','office_window','elevator_penthouse'],
+ 'zaylins-home':['main_pitched_roof','porch_post','chimney']
+});
 const hashes=new Set();
 for(const [id,spec] of Object.entries(CURATED_STARTER_EXTERIORS)){
  const bytes=readFileSync(new URL('../public/assets/models/curated/starter-town/'+spec.file,import.meta.url));
@@ -28,4 +37,4 @@ for(const [id,spec] of Object.entries(CURATED_STARTER_EXTERIORS)){
  assert(Math.abs(center.x-location.position.x)<.001 && Math.abs(center.z-location.position.z)<.001);
  assert(Math.abs(bounds.min.y-.04)<.001);
 }
-console.log('Four unique curated Starter Town landmark models and collision-compatible placements verified');
+console.log('Eleven unique curated Starter Town landmark models and collision-compatible placements verified');

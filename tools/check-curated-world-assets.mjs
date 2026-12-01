@@ -47,9 +47,9 @@ const groups=[...duplicates.values()].filter(g=>g.length>1).sort((a,b)=>b.length
 mkdirSync('reports',{recursive:true});writeFileSync('reports/world-geometry-audit.json',JSON.stringify({models:models.length,invalid,duplicateGeometryGroups:groups,curated:[...curated.keys()]},null,2));
 console.log('Geometry audit:',models.length,'models;',invalid.length,'format/dependency findings;',groups.length,'duplicate geometry groups');
 for(const group of groups.slice(0,10))console.log(group.length,'models share geometry:',group.slice(0,4).join(', '));
-const required=[...CURATED_HARBOR_MODELS.map(name=>harborModelPath(name,'unused').replace('./assets/models/','')),...['police-station','zaylins-prep','iron-city-gym','chicken-spot'].map(id=>'curated/starter-town/'+id+'.glb')];
+const required=[...CURATED_HARBOR_MODELS.map(name=>harborModelPath(name,'unused').replace('./assets/models/','')),...['police-station','zaylins-prep','iron-city-gym','chicken-spot','frostbox','kicks-fits','block-supply','auto-haus','city-garage','worktower','zaylins-home'].map(id=>'curated/starter-town/'+id+'.glb')];
 for(const rel of required)assert(curated.has(rel),'invalid or missing curated model '+rel);
 assert.equal(new Set(required.map(p=>curated.get(p))).size,required.length,'required curated models must not duplicate geometry');
 for(let x=-32;x<=32;x++)for(let z=-32;z<=32;z++){const p=pushOffRoad(x,z);assert(clearOfRoads(p.x,p.z,2.89),'road crossing projection failed '+x+','+z);}
-console.log('Nine required curated models and 4,225 road-clearance checks passed.');
+console.log('Sixteen required curated models and 4,225 road-clearance checks passed.');
 // Legacy findings are diagnostic until individually resolved. Curated regressions fail CI.

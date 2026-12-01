@@ -150,6 +150,13 @@ export const CURATED_STARTER_EXTERIORS = Object.freeze({
   'zaylins-prep': { legacyId: 'school', file: 'zaylins-prep.glb' },
   'iron-city-gym': { legacyId: 'gym', file: 'iron-city-gym.glb' },
   'chicken-spot': { legacyId: 'chicken', file: 'chicken-spot.glb' },
+  frostbox: { legacyId: 'frostbox', file: 'frostbox.glb', signY: .78 },
+  'kicks-fits': { legacyId: 'kicks', file: 'kicks-fits.glb', signY: .75 },
+  'block-supply': { legacyId: 'blocksupply', file: 'block-supply.glb', signY: .76 },
+  'auto-haus': { legacyId: 'dealership', file: 'auto-haus.glb', signY: .90 },
+  'city-garage': { legacyId: 'garage', file: 'city-garage.glb', signY: .76 },
+  worktower: { legacyId: 'office', file: 'worktower.glb', signY: .25 },
+  'zaylins-home': { legacyId: 'home', file: 'zaylins-home.glb', signY: .79 },
 });
 
 export function fitCuratedStarterExterior(scene, location, heightAt) {
@@ -228,7 +235,7 @@ function addLocationIdentity(layer, location, exterior, heightAt) {
   const frontExtent = Math.abs(face.x) * size.x / 2 + Math.abs(face.z) * size.z / 2;
   const ground = Number(heightAt(location.position.x, location.position.z)) || 0;
   const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(Math.max(6.5, Math.min(10, size.x * 0.52)), 2.05),
+    new THREE.PlaneGeometry(Math.max(6.5, Math.min(10, (Math.abs(face.x)*size.z+Math.abs(face.z)*size.x) * 0.52)), 2.05),
     new THREE.MeshBasicMaterial({
       map: identityTexture(location, accent),
       transparent: true,
@@ -239,7 +246,7 @@ function addLocationIdentity(layer, location, exterior, heightAt) {
   sign.name = `ZW_LocationIdentity_${location.id}`;
   sign.position.set(
     location.position.x + face.x * (frontExtent + 0.16),
-    ground + Math.max(4.2, Math.min(8.8, size.y * 0.72)),
+    ground + (exterior.userData.curatedExterior && CURATED_STARTER_EXTERIORS[location.id]?.signY ? size.y * CURATED_STARTER_EXTERIORS[location.id].signY : Math.max(4.2, Math.min(8.8, size.y * 0.72))),
     location.position.z + face.z * (frontExtent + 0.16),
   );
   sign.lookAt(sign.position.clone().add(face));
