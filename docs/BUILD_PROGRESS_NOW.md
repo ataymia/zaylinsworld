@@ -518,3 +518,10 @@ performance verification. Do not promote an art preview to "playable".
 ## December 1 courier abandonment consistency (CI pending)
 
 - Direct delivery after leaving the boat now ends the shift with no payout, matching the simulation tick. Regression covers daily record and repeated delivery. Device QA remains outstanding.
+
+
+## December 1 Harbor town release expansion (branch implementation; CI and deployed QA pending)
+- Thirteen dedicated Harbor rooms are linked to existing authored exterior GLB coordinates, with named hosts, differentiated room layouts, stations, exits, and actual service dialogue. Includes clinic, village market, apartments, Boatworks and dock room.
+- Harbor home ownership and recovery use a backward-compatible fishing save extension; Starter residence is untouched. Village market and apartments expose the in-game wardrobe, and the wardrobe no longer exposes destructive reset or continue-save actions.
+- Harbor minimap includes the new doors; all-room transition runner includes the Harbor catalog. Quality gate regression added for asset/door alignment, service wiring, home purchase/reload/recovery and wardrobe.
+- PR #98 courier abandonment merged after Quality Gate and Runtime Foundation passed. This new feature branch is not yet accepted: interior art/asset hydration, story/rescue expansion, deployed visuals, physical-device QA and remaining buildings remain open.
