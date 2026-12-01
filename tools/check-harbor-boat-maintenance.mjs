@@ -95,6 +95,13 @@ stepHarborBoatMaintenanceShift(wrongState, wrong, 0.1, { work: true });
 stepHarborBoatMaintenanceShift(wrongState, wrong, 0.1, { work: true });
 assert.equal(wrong.mistakes, 1, 'a held wrong tool counts once until the work input is released');
 assert.equal(wrongStation.progress, 0, 'the wrong tool cannot repair the panel');
+assert.equal(selectHarborBoatMaintenanceTool(wrong, 'wrench').type, 'selected');
+assert.equal(wrong.wrongToolActive, true, 'reselecting the held tool must not reset the penalty latch');
+stepHarborBoatMaintenanceShift(wrongState, wrong, 0.1, { work: true });
+assert.equal(wrong.mistakes, 1, 'repeated selection must not add a penalty');
+stepHarborBoatMaintenanceShift(wrongState, wrong, 0.1, { work: false });
+assert.equal(wrong.wrongToolActive, false, 'releasing work resets the latch');
+
 
 const hotState = defaultState();
 hotState.day = 14;
