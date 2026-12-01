@@ -3,7 +3,7 @@
 // Loads only when a player approaches the harbor, with bounded concurrency.
 import * as THREE from 'three';
 import { loadModel } from '../assets.js';
-import {HARBOR_ROUTES,HARBOR_SHIFT_Z,HARBOR_ACTIONS} from '../config/fishingHarborPlan.js';
+import {HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_SHIFT_Z,HARBOR_ACTIONS} from '../config/fishingHarborPlan.js';
 
 // Coordinates are Harbor's AUTHORING-space coordinates. The parent town group
 // applies any world-location offset, so old site IDs never lose their positions.
@@ -77,7 +77,11 @@ const fit=(scene,spec)=>{
  cloned.position.sub(new THREE.Vector3(center.x,bounds.min.y,center.z));
  align.add(cloned);
  const wrapper=new THREE.Group();wrapper.name='FH_production_'+spec.id;
- const sx=spec.w/dims.x,sz=spec.d/dims.z,sy=spec.h/dims.y;
+ // The requested envelope describes the placed object, not its unrotated
+ // source mesh. A broadside boat must not be shrunk to its bow-on width.
+ const cos=Math.abs(Math.cos(spec.rot||0)),sin=Math.abs(Math.sin(spec.rot||0));
+ const rotatedWidth=dims.x*cos+dims.z*sin,rotatedDepth=dims.x*sin+dims.z*cos;
+ const sx=spec.w/rotatedWidth,sz=spec.d/rotatedDepth,sy=spec.h/dims.y;
  const scale=Math.max(.0001,Math.min(sx,sz,sy));
  align.scale.setScalar(scale);
  wrapper.add(align);
@@ -93,6 +97,21 @@ function pointToSegmentDistance(point,a,b) {
  const dx=b.x-a.x,dz=b.z-a.z,span=dx*dx+dz*dz;
  const t=span?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/span)):0;
  return Math.hypot(point.x-a.x-dx*t,point.z-a.z-dz*t);
+}
+// Conservative actual placed footprint against every complete road segment.
+ // Pier ramps are the authored exception because they join service-road ends.
+function productionRoadClear(object,spec){
+ if(spec.id.startsWith('pier-ramp'))return true;
+ object.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(object);
+ if(box.isEmpty())return false;
+ const center=box.getCenter(new THREE.Vector3());
+ const size=box.getSize(new THREE.Vector3());
+ const radius=Math.hypot(size.x,size.z)/2;
+ const world={x:center.x,z:center.z+HARBOR_SHIFT_Z};
+ return [FISHING_HIGHWAY,...HARBOR_ROUTES].every(road=>
+   road.points.slice(1).every((b,i)=>
+     pointToSegmentDistance(world,road.points[i],b)>=road.width/2+radius+3.5));
 }
 export function harborStreetlightSites(limit=64) {
  // Both axes are AUTHORITATIVE world coordinates when checking every road.
@@ -174,6 +193,7 @@ export async function populateHarborAssets({group,renderer,onModel=null}={}){
     const loaded=await loadModel(spec.path,renderer);
     const object=loaded?.scene?fit(loaded.scene,spec):null;
     if(!object)throw Error('model unavailable or empty');
+    if(!productionRoadClear(object,spec))throw Error('placed model would obstruct roadway or sidewalk');
     group.add(object);report.loaded++;report.byId[spec.id]=spec.path;
     onModel?.(spec,object);
    }catch(error){report.failed.push({id:spec.id,path:spec.path,error:String(error?.message||error)});}

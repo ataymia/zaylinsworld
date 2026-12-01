@@ -1,0 +1,101 @@
+{
+  "format": "harbor-identity-repair-v1",
+  "status": "structural geometry generated; browser visual review pending",
+  "models": [
+    {
+      "path": "public/assets/models/generated/fishing-harbor/modular_prop/vehicle_harbor_skiff_a_v01.glb",
+      "meshes": 34,
+      "materials": 11,
+      "triangles": 1110,
+      "bounds": {
+        "min": [
+          -0.9749500000000001,
+          -0.07740000000000007,
+          -2.8994999999999997
+        ],
+        "max": [
+          0.9749500000000001,
+          0.8926000000000001,
+          2.5897590174132787
+        ]
+      },
+      "byteLength": 98872
+    },
+    {
+      "path": "public/assets/models/generated/fishing-harbor/modular_prop/vehicle_harbor_rental_boat_a_v01.glb",
+      "meshes": 46,
+      "materials": 11,
+      "triangles": 1696,
+      "bounds": {
+        "min": [
+          -1.18575,
+          0.01719999999999995,
+          -3.5755000000000003
+        ],
+        "max": [
+          1.18575,
+          1.5942,
+          3.247792974941619
+        ]
+      },
+      "byteLength": 147004
+    },
+    {
+      "path": "public/assets/models/generated/fishing-harbor/modular_prop/vehicle_harbor_patrol_boat_a_v01.glb",
+      "meshes": 52,
+      "materials": 11,
+      "triangles": 1810,
+      "bounds": {
+        "min": [
+          -1.39655,
+          0.03276,
+          -4.1475
+        ],
+        "max": [
+          1.39655,
+          2.8577999999999997,
+          3.806397048399339
+        ]
+      },
+      "byteLength": 158136
+    },
+    {
+      "path": "public/assets/models/generated/fishing-harbor/modular_prop/prop_harbor_life_ring_a_v01.glb",
+      "meshes": 17,
+      "materials": 5,
+      "triangles": 2052,
+      "bounds": {
+        "min": [
+          -0.518,
+          0,
+          -0.18146924688726657
+        ],
+        "max": [
+          0.518,
+          1.9100000000000001,
+          0.31
+        ]
+      },
+      "byteLength": 157684
+    },
+    {
+      "path": "public/assets/models/generated/fishing-harbor/building_shell/building_breakwater_lighthouse_exterior_v01.glb",
+      "meshes": 54,
+      "materials": 7,
+      "triangles": 4148,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          18.32,
+          3
+        ]
+      },
+      "byteLength": 326776
+    }
+  ]
+}

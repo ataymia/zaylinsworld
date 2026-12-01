@@ -33,6 +33,8 @@ jobs:
           npm run check 2>&1 | tee reports/quality-gate.log
       - run: npm run audit:characters
       - run: npm run audit:assets
+      - name: Audit GLB structure and repeated template signatures
+        run: node tools/audit-model-identity.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
