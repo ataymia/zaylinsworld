@@ -50,6 +50,19 @@ assert.match(production,/roadWidth|width\/2\+4\.2/,
 for(const [,name,category] of sourceAssets)
  assert(existsSync(new URL('../public/assets/models/generated/fishing-harbor/'+category+'/'+name+'.glb',import.meta.url)),
   'production Harbor model missing: '+category+'/'+name);
+// Verify the actual curated landmark, not just the obsolete generated path.
+assert.match(production,/path:id==='lighthouse'\?'\.\/assets\/models\/curated\/fishing-harbor\/breakwater-lighthouse\.glb'/);
+const lighthouse=readFileSync(new URL('../public/assets/models/curated/fishing-harbor/breakwater-lighthouse.glb',import.meta.url));
+assert.equal(lighthouse.readUInt32LE(0),0x46546c67);
+assert.equal(lighthouse.readUInt32LE(4),2);
+assert.equal(lighthouse.readUInt32LE(8),lighthouse.length);
+const chunkLength=lighthouse.readUInt32LE(12);
+const landmark=JSON.parse(lighthouse.subarray(20,20+chunkLength).toString('utf8'));
+assert(landmark.meshes.length>=40);
+assert(landmark.materials.length>=5);
+for(const name of ['breakwater_rock_plinth','tower_band_0','lantern_glass','lantern_roof','entrance_door'])
+ assert(landmark.nodes.some(node=>node.name===name),'Missing lighthouse part '+name);
+assert.match(production,/wrapper\.position\.set\(spec\.x,spec\.y\?\?0,spec\.z\)/);
 assert(HARBOR_TRAFFIC_LOOPS.length>=4,'Harbor needs separate car-service routes');
 assert(HARBOR_PEDESTRIAN_LOOPS.length>=5,'Harbor needs local resident/school/patrol schedules');
 const sceneCode=readFileSync(new URL('../src/world/FishingHarbor.js',import.meta.url),'utf8');

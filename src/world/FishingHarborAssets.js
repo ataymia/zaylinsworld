@@ -9,7 +9,8 @@ import {HARBOR_ROUTES,HARBOR_SHIFT_Z,HARBOR_ACTIONS} from '../config/fishingHarb
 // applies any world-location offset, so old site IDs never lose their positions.
 const asset=(id,name,kind,x,z,w,d,h,rot=0)=>Object.freeze({
  id,name,kind,x,z,w,d,h,rot,
- path:'./assets/models/generated/fishing-harbor/'+kind+'/'+name+'.glb',
+ path:id==='lighthouse'?'./assets/models/curated/fishing-harbor/breakwater-lighthouse.glb':'./assets/models/generated/fishing-harbor/'+kind+'/'+name+'.glb',
+ y:id==='lighthouse'?-0.6:0,
 });
 export const HARBOR_PRODUCTION_SPECS=Object.freeze([
  // Functioning civic and service landmarks, anchored to real gameplay sites.
@@ -81,7 +82,7 @@ const fit=(scene,spec)=>{
  const scale=Math.max(.0001,Math.min(sx,sz,sy));
  align.scale.setScalar(scale);
  wrapper.add(align);
- wrapper.position.set(spec.x,0,spec.z);
+ wrapper.position.set(spec.x,spec.y??0,spec.z);
  wrapper.rotation.y=spec.rot;
  wrapper.userData.assetPath=spec.path;
  wrapper.userData.production=true;

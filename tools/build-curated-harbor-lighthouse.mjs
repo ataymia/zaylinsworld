@@ -1,0 +1,24 @@
+import {mkdirSync,writeFileSync} from 'node:fs';
+function makeLighthouse(){
+ const meshes=[],nodes=[],accessors=[],bufferViews=[],buffer=[],materials=[];
+ const colors={ivory:[.93,.90,.81,1],red:[.70,.14,.12,1],navy:[.06,.15,.20,1],stone:[.38,.40,.39,1],metal:[.42,.48,.50,1],glass:[.27,.65,.78,1],gold:[1,.69,.22,1]};
+ const keys=Object.keys(colors);for(const k of keys)materials.push({name:k,pbrMetallicRoughness:{baseColorFactor:colors[k],metallicFactor:k==="metal"?.6:0,roughnessFactor:k==="glass"?.2:.75},...(k==="gold"?{emissiveFactor:[.8,.5,.12]}:{})});
+ function part(name,tri,color){const pos=[],nor=[];for(const [a,b,c] of tri){const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);if(l<1e-9)continue;for(const p of [a,b,c]){pos.push(...p);nor.push(...n.map(x=>x/l));}}function write(arr,withBounds){const offset=buffer.length;const b=new Uint8Array(arr.length*4),d=new DataView(b.buffer);arr.forEach((v,i)=>d.setFloat32(i*4,v,true));for(const v of b)buffer.push(v);const view=bufferViews.length;bufferViews.push({buffer:0,byteOffset:offset,byteLength:b.length,target:34962});const a={bufferView:view,componentType:5126,count:arr.length/3,type:"VEC3"};if(withBounds){a.min=[0,1,2].map(k=>arr.reduce((m,v,i)=>i%3===k?Math.min(m,v):m,Infinity));a.max=[0,1,2].map(k=>arr.reduce((m,v,i)=>i%3===k?Math.max(m,v):m,-Infinity));}accessors.push(a);return accessors.length-1;}const p=write(pos,true),n=write(nor,false);meshes.push({name,primitives:[{attributes:{POSITION:p,NORMAL:n},material:keys.indexOf(color)}]});nodes.push({name,mesh:meshes.length-1});}
+ function quad(t,a,b,c,d){t.push([a,b,c],[a,c,d]);}
+ function cyl(name,x,y,z,r0,r1,h,c,s=24){const t=[];for(let i=0;i<s;i++){const a=i*Math.PI*2/s,b=(i+1)*Math.PI*2/s,p=[x+r0*Math.cos(a),y,z+r0*Math.sin(a)],q=[x+r0*Math.cos(b),y,z+r0*Math.sin(b)],r=[x+r1*Math.cos(a),y+h,z+r1*Math.sin(a)],u=[x+r1*Math.cos(b),y+h,z+r1*Math.sin(b)];quad(t,p,r,u,q);t.push([[x,y,z],p,q],[[x,y+h,z],u,r]);}part(name,t,c);}
+ function box(name,x,y,z,w,h,d,c){const a=x-w/2,b=x+w/2,f=z-d/2,g=z+d/2,l=y,u=y+h,v=[[a,l,f],[b,l,f],[b,u,f],[a,u,f],[a,l,g],[b,l,g],[b,u,g],[a,u,g]],t=[];for(const [i,j,k,m] of [[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[3,7,6,2],[0,1,5,4]])quad(t,v[i],v[j],v[k],v[m]);part(name,t,c);}
+ cyl("breakwater_rock_plinth",0,0,0,5.2,4.7,1.5,"stone",12);cyl("stone_foundation",0,1.5,0,3.3,3.15,.65,"stone");
+ for(let i=0;i<6;i++)cyl("tower_band_"+i,0,2.15+i*3.5,0,2.85-i*.19,2.85-(i+1)*.19,3.5,i%2?"red":"ivory");
+ box("entrance_frame",0,2.15,2.83,1.45,2.5,.25,"stone");box("entrance_door",0,2.25,2.99,1.08,2.18,.12,"navy");box("door_handle",.35,3.25,3.08,.12,.18,.12,"gold");
+ for(let i=0;i<4;i++)box("tower_slit_window_"+i,0,6+i*4.1,2.75-i*.24,.34,.78,.16,"glass");
+ cyl("gallery_cornice",0,23.15,0,2.15,2.85,.6,"navy");cyl("gallery_walkway",0,23.75,0,2.85,2.85,.32,"stone");
+ for(let i=0;i<16;i++){const a=i*Math.PI/8;box("gallery_post_"+i,2.65*Math.cos(a),24.07,2.65*Math.sin(a),.095,1,.095,"metal");}
+ // ring rails as polygon tubes, not solid discs
+ for(const y of [24.55,25.05]){const t=[];for(let i=0;i<32;i++){const a=i*Math.PI/16,b=(i+1)*Math.PI/16;const p=(r,y,a)=>[r*Math.cos(a),y,r*Math.sin(a)];quad(t,p(2.68,y,a),p(2.68,y+.09,a),p(2.68,y+.09,b),p(2.68,y,b));quad(t,p(2.59,y,b),p(2.59,y+.09,b),p(2.59,y+.09,a),p(2.59,y,a));quad(t,p(2.59,y+.09,a),p(2.59,y+.09,b),p(2.68,y+.09,b),p(2.68,y+.09,a));}part("gallery_rail_"+y,t,"metal");}
+ cyl("lantern_base",0,24.07,0,1.65,1.65,.45,"navy");cyl("lantern_glass",0,24.52,0,1.55,1.55,2.6,"glass",16);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;box("lantern_frame_"+i,1.56*Math.cos(a),24.52,1.56*Math.sin(a),.10,2.6,.10,"navy");}
+ cyl("lens_crown",0,26.9,0,1.62,1.62,.22,"gold");cyl("lantern_roof",0,27.12,0,1.96,.15,1.55,"navy");cyl("finial",0,28.67,0,.08,.08,.5,"metal",8);
+ const j={asset:{version:"2.0",generator:"Zaylins curated landmark v1"},scene:0,scenes:[{nodes:nodes.map((_,i)=>i)}],nodes,meshes,materials,accessors,bufferViews,buffers:[{byteLength:buffer.length}]};
+ const json=Array.from(JSON.stringify(j),c=>c.charCodeAt(0));while(json.length%4)json.push(32);const bytes=new Uint8Array(28+json.length+buffer.length),dv=new DataView(bytes.buffer);[0x46546c67,2,bytes.length,json.length,0x4e4f534a].forEach((v,i)=>dv.setUint32(i*4,v,true));bytes.set(json,20);dv.setUint32(20+json.length,buffer.length,true);dv.setUint32(24+json.length,0x004e4942,true);bytes.set(buffer,28+json.length);return {bytes,parts:meshes.length,triangles:accessors.filter((_,i)=>i%2===0).reduce((s,a)=>s+a.count/3,0),j};
+}
+const dir=new URL('../public/assets/models/curated/fishing-harbor/',import.meta.url);mkdirSync(dir,{recursive:true});const model=makeLighthouse();writeFileSync(new URL('breakwater-lighthouse.glb',dir),model.bytes);console.log(model.parts, model.triangles);
