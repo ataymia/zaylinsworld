@@ -505,3 +505,8 @@ performance verification. Do not promote an art preview to "playable".
 ## December 1 exact boat braking (CI/device QA pending)
 
 - Snap floating-point residual velocity to zero when opposing throttle reaches a stop; regression covers both directions. No asset or save schema changes.
+
+## December 1 courier rental expiry during shift (CI/device QA pending)
+
+- End courier work without wages if a rental expires during a shift, including direct delivery attempts. Owned boats remain eligible. Ignore malformed speed values in cargo wear calculation.
+- Regression covers midnight crossing via tick and direct delivery. Deployed QA remains outstanding.
