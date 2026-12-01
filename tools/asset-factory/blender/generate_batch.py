@@ -13,6 +13,7 @@ if SCRIPT_DIR not in sys.path:
 
 import common as common_module
 from builders import BUILDERS
+from geometry_gate import GeometryGate
 from builder_repairs import install_repairs
 from common import (
     collect_stats,
@@ -145,6 +146,7 @@ def main():
     os.makedirs(args.preview_dir, exist_ok=True)
     os.makedirs(args.output_root, exist_ok=True)
 
+    geometry_gate = GeometryGate(args.output_root)
     results = []
     for spec in batch.get("assets", []):
         asset_id = spec["id"]
@@ -204,8 +206,18 @@ def main():
                 continue
 
             output_path = os.path.join(args.output_root, spec["town"], spec["family"], spec["fileName"])
-            export_glb(root, output_path)
-            result["exportBytes"] = verify_export(output_path)
+            # Stage exports before replacing anything already in the library.
+            # A renamed clone fails even if it passes mesh-count and preview checks.
+            staged_path = output_path + ".pending.glb"
+            try:
+                export_glb(root, staged_path)
+                result["exportBytes"] = verify_export(staged_path)
+                fingerprint = geometry_gate.verify(staged_path, output_path)
+                os.replace(staged_path, output_path)
+                geometry_gate.register(fingerprint, output_path)
+            finally:
+                if os.path.exists(staged_path):
+                    os.remove(staged_path)
             result["exportVerified"] = True
             result["outputPath"] = relative_to_cwd(output_path)
             result["passed"] = True

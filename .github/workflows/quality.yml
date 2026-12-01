@@ -33,6 +33,9 @@ jobs:
           npm run check 2>&1 | tee reports/quality-gate.log
       - run: npm run audit:characters
       - run: npm run audit:assets
+      - name: Test asset-factory duplicate rejection
+        if: always()
+        run: python3 tools/asset-factory/blender/test_geometry_gate.py
       - name: Check curated model quality and legacy geometry duplicates
         if: always()
         run: node tools/check-curated-world-assets.mjs
