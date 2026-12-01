@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { worldRegistry } from '../runtime/WorldRegistry.js';
 import { assetRuntimeRegistry } from '../runtime/AssetRuntimeRegistry.js';
-import { loadRegisteredAsset } from '../assets.js';
+import { loadRegisteredAsset, loadModel } from '../assets.js';
+import { LANDMARKS, POLICE_POST } from '../config/mapConfig.js';
 import { RoadNetwork } from './RoadNetwork.js';
 import { buildDistrictMassing } from './DistrictMassing.js';
 import { buildStreetscapeLayer } from './StreetscapeLayer.js';
@@ -142,6 +143,44 @@ function normalizeModel(scene, location, heightAt) {
   scene.updateWorldMatrix(true, true);
 }
 
+// Hand-authored civic models have their entrance on +Z. Fit them to the
+// exact footprint already used by world.js for colliders and door anchors.
+export const CURATED_STARTER_EXTERIORS = Object.freeze({
+  'police-station': { legacyId: 'police', file: 'police-station.glb' },
+  'zaylins-prep': { legacyId: 'school', file: 'zaylins-prep.glb' },
+  'iron-city-gym': { legacyId: 'gym', file: 'iron-city-gym.glb' },
+  'chicken-spot': { legacyId: 'chicken', file: 'chicken-spot.glb' },
+});
+
+export function fitCuratedStarterExterior(scene, location, heightAt) {
+  const spec = CURATED_STARTER_EXTERIORS[location.id];
+  const legacy = spec.legacyId === 'police' ? POLICE_POST : LANDMARKS.find(b => b.id === spec.legacyId);
+  const factor = (location.category === 'school' ? 34 : 20) / Math.max(legacy.w, legacy.d);
+  // The chicken pickup wing is asymmetric; align the visible central entry to
+  // the existing interaction anchor without changing any saved locations.
+  if (location.id === 'chicken-spot') scene.traverse(node => {
+    if (/^(entry_frame|double_glass_entry|door_center_mullion|door_handle)/.test(node.name)) node.position.x -= 1.1;
+  });
+  const oriented = new THREE.Group();
+  oriented.add(scene);
+  const [fx, fz] = location.frontageFace || [0, 1];
+  scene.rotation.y = Math.atan2(fx, fz);
+  oriented.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(oriented);
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  if (![size.x,size.y,size.z].every(v => Number.isFinite(v) && v > 0.001)) return null;
+  oriented.position.set(-center.x, -bounds.min.y, -center.z);
+  const fit = new THREE.Group();
+  fit.add(oriented);
+  fit.scale.set(legacy.w * factor / size.x, legacy.h * factor / size.y, legacy.d * factor / size.z);
+  fit.position.set(location.position.x, heightAt(location.position.x,location.position.z)+0.04, location.position.z);
+  fit.userData.curatedExterior = true;
+  fit.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+  fit.updateMatrixWorld(true);
+  return fit;
+}
+
 function identityTexture(location, accent) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
@@ -207,6 +246,8 @@ function addLocationIdentity(layer, location, exterior, heightAt) {
   sign.renderOrder = 2;
   sign.userData.locationId = location.id;
   layer.add(sign);
+
+  if (exterior.userData.curatedExterior) return { sign, canopy: null };
 
   // A category-colored canopy makes the use readable before the words resolve:
   // restaurant, retail, public safety, school, garage, and home no longer share
@@ -352,6 +393,27 @@ export async function buildLargeStarterTown({
   if (placeReadyAssets) {
     await assetRuntimeRegistry.load();
     for (const location of plan.locations) {
+      const curated = CURATED_STARTER_EXTERIORS[location.id];
+      if (curated) {
+        try {
+          const path = './assets/models/curated/starter-town/' + curated.file;
+          const loaded = await loadModel(path, renderer);
+          const model = loaded?.scene ? fitCuratedStarterExterior(loaded.scene.clone(true),location,heightAt) : null;
+          if (model) {
+            model.name = `ZW_LocationAsset_${location.id}`;
+            model.userData.locationId = location.id;
+            model.userData.assetId = location.assetRef.preferred;
+            model.userData.curatedPath = path;
+            locationLayer.add(model);
+            placeholders.get(location.id).visible = false;
+            placementReport.placedAssets.push({locationId: location.id, assetId: location.assetRef.preferred, curatedPath:path});
+            placementReport.placeholders = placementReport.placeholders.filter(id => id !== location.id);
+            continue;
+          }
+        } catch (error) {
+          placementReport.skipped.push({locationId:location.id,reason:'curated model failed: '+String(error?.message||error)});
+        }
+      }
       const record = assetRuntimeRegistry.resolve(location.assetRef.preferred);
       if (!record || record.kind !== 'model') {
         placementReport.skipped.push({ locationId: location.id, reason: 'registered final model not ready' });
