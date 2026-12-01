@@ -11,6 +11,8 @@ import { DISTRICT_PROFILE_BY_ID } from '../config/starterTownDistrictProfiles.js
 import { STARTER_TOWN_RUNTIME_PLAN } from '../config/starterTownRuntimePlan.js';
 import { RoadNetwork } from './RoadNetwork.js';
 import {architectureFootprintMinimum} from '../config/worldArchitectureScale.js';
+import {resolveConceptZones} from '../config/starterTownConceptPlan.js';
+const CONCEPT_RESERVATIONS=resolveConceptZones().map(z=>({position:{x:z.x,z:z.z},size:{x:z.w+8,z:z.d+8}}));
 
 const NON_BUILDING_TYPES = new Set([
   'parking', 'park', 'park-support', 'civic-plaza', 'recreation', 'purposeful-empty', 'future-update',
@@ -134,7 +136,7 @@ function resolveRoadSafePlacement(bounds, preferred, initialSize, placements, ro
   for (let attempt = 0; attempt < 8; attempt++) {
     let bestSafe = null;
     for (const position of candidatePositions(bounds, size, preferred)) {
-      if (overlapsPlacement(position, size, placements)) continue;
+      if (overlapsPlacement(position, size, placements) || overlapsPlacement(position,size,CONCEPT_RESERVATIONS,1)) continue;
       const roadClearance = buildingRoadClearance(position, size, roadNetwork);
       const deviation = Math.hypot(position.x - preferred.x, position.z - preferred.z);
       // Prefer the designed row/frontage slot, not the most isolated back corner.

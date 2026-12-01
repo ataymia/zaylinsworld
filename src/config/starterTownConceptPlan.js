@@ -4,12 +4,12 @@ import {STARTER_TOWN_RUNTIME_PLAN} from './starterTownRuntimePlan.js';
 import {ROAD_TIERS} from './worldMapPlan.js';
 export const STARTER_CONCEPT_ZONES=Object.freeze([
  {id:'dreamdrop-square',district:'dreamdrop-district',kind:'square',centers:[[100,-55],[100,-210],[-100,140]],w:42,d:42},
- {id:'scholar-athletics',district:'scholars-quarter',kind:'athletics',centers:[[-870,-70],[-870,76],[-840,-235],[-850,190]],w:82,d:54},
- {id:'parkside-courts',district:'parkside-commons',kind:'courts',centers:[[470,615],[365,615],[365,710],[540,610]],w:36,d:38},
+ {id:'scholar-athletics',district:'scholars-quarter',kind:'athletics',centers:[[-830,-165],[-830,-220],[-830,-100],[-870,-70],[-840,-235]],w:82,d:54},
+ {id:'parkside-courts',district:'parkside-commons',kind:'courts',centers:[[365,710],[480,608],[365,615],[540,610]],w:36,d:38},
  {id:'parkside-pond',district:'parkside-commons',kind:'pond',centers:[[365,535],[470,550],[520,560],[520,620]],w:37,d:30},
  {id:'parkside-play',district:'parkside-commons',kind:'play',centers:[[470,525],[365,565],[365,610],[510,600]],w:27,d:26},
  {id:'civic-gardens',district:'civic-heights',kind:'formal',centers:[[455,-160],[500,-170],[480,-75]],w:48,d:38},
- {id:'westside-court',district:'westside-blocks',kind:'courts',centers:[[-860,620],[-830,645],[-850,670]],w:36,d:38},
+ {id:'westside-court',district:'westside-blocks',kind:'courts',centers:[[-808,625],[-795,665],[-800,710],[-775,635]],w:36,d:38},
  {id:'northworks-service-yard',district:'northworks-auto-row',kind:'yard',centers:[[-700,-420],[-735,-435],[-755,-450]],w:50,d:24},
 ]);
 export function conceptRoadClear(x,z,w,d,routes=STARTER_TOWN_RUNTIME_PLAN.routes,margin=3){

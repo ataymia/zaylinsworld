@@ -179,6 +179,7 @@ export function createStarterTownVegetationPlan(
         : edge;
       if (!clearOfRoadNetwork(candidate.x, candidate.z, roadNetwork)) continue;
       if (!clearOfFunctionalLocation(candidate.x, candidate.z)) continue;
+      if (!clearOfPlacements(trees,candidate.x,candidate.z,7)) continue;
       trees.push({
         id: `${parcel.id}:tree:${placed}`,
         x: candidate.x,
@@ -427,6 +428,7 @@ export async function buildStarterTownGroundCover({
   renderer = null,
   parcels = STARTER_TOWN_RENDER_PARCELS,
   heightAt = () => 0,
+  exclusions = [],
 } = {}) {
   const group = new THREE.Group();
   group.name = 'ZW_StarterTownGroundCover';
@@ -436,7 +438,9 @@ export async function buildStarterTownGroundCover({
   const parking = buildParkingStripes(parcels, heightAt);
   group.add(parking.mesh);
 
-  const placements = createStarterTownVegetationPlan(parcels);
+  const rawPlacements = createStarterTownVegetationPlan(parcels);
+  const clear=(p,r)=>exclusions.every(b=>Math.abs(p.x-b.x)>b.w/2+r||Math.abs(p.z-b.z)>b.d/2+r);
+  const placements={trees:rawPlacements.trees.filter(p=>clear(p,2.5*(p.scale||1))),rocks:rawPlacements.rocks.filter(p=>clear(p,1.4*(p.scale||1)))};
   const [treeTemplate, rockTemplate] = await Promise.all([
     realTemplate('tree', renderer),
     realTemplate('rock', renderer),

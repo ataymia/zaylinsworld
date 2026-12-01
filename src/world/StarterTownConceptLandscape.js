@@ -1,6 +1,6 @@
 // Real runtime geometry for the approved concept's civic and green spaces.
 import * as THREE from 'three';
-import {resolveConceptZones,conceptRoadClear,starterConceptHeight} from '../config/starterTownConceptPlan.js';
+import {resolveConceptZones,conceptRoadClear} from '../config/starterTownConceptPlan.js';
 import {STARTER_TOWN_RUNTIME_PLAN} from '../config/starterTownRuntimePlan.js';
 import {registerWorldObject} from '../worldCollision.js';
 const colors={grass:'#5a8147',lawn:'#689350',path:'#c5bca6',brick:'#a87b60',stone:'#9b9b91',water:'#398ba7',white:'#e9e8dc',wood:'#80583b',metal:'#424e50',red:'#b45a45',blue:'#326b9a',yellow:'#d9ad4c',rubber:'#c49b69',leaf:'#37653e',leaf2:'#648747',flower:'#e6ac52'};
@@ -82,7 +82,7 @@ export function buildStarterTownConceptLandscape({placements=[],heightAt=()=>0}=
    box('rubber',x,.055,z,w,.11,d);
    for(const dx of [-3,3])for(const dz of [-3,3])box('wood',x+dx,1.7,z+dz,.18,3.4,.18);
    box('wood',x,1.4,z,6,.18,6);put('cone','red',x,4.15,z,4.7,2,4.7);
-   const slide=put('box','blue',x+4,1.2,z,4.2,.15,1.4,0,.55);
+   put('box','blue',x+4,1.2,z,4.2,.15,1.4,0,.55);
    for(const dx of [-1,1]){box('metal',x-9+dx*2.4,1.7,z+5,.12,3.4,.12);box('metal',x-9+dx*2.4,1.7,z+7,.12,3.4,.12);}
    box('metal',x-9,3.4,z+6,5,.14,.14);
    for(const dx of [-1,1]){box('metal',x-9+dx*1.15,2.1,z+6,.035,2.5,.035);box('blue',x-9+dx*1.15,.85,z+6,.8,.12,.4);}
@@ -97,7 +97,7 @@ export function buildStarterTownConceptLandscape({placements=[],heightAt=()=>0}=
  }
  // Residential/retail landscaping tied to ACTUAL resolved building footprints.
  // No shrubs or paths if they would extend into another building or road.
- const bclear=(x,z,r,ignore)=>placements.every(b=>b===ignore||Math.abs(x-b.position.x)>b.size.x/2+r||Math.abs(z-b.position.z)>b.size.z/2+r);
+ const bclear=(x,z,r,ignore)=>placements.every(b=>b===ignore||Math.abs(x-b.position.x)>b.size.x/2+r||Math.abs(z-b.position.z)>b.size.z/2+r) && zones.every(b=>Math.abs(x-b.x)>b.w/2+r||Math.abs(z-b.z)>b.d/2+r);
  let landscaped=0;
  for(const b of placements){
   if(!['residential-row','residential-block','commercial-row','commercial','mixed-use'].includes(b.type))continue;

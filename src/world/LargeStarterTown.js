@@ -13,6 +13,7 @@ import { LANDMARKS, POLICE_POST } from '../config/mapConfig.js';
 import { RoadNetwork } from './RoadNetwork.js';
 import { buildDistrictMassing } from './DistrictMassing.js';
 import {buildStarterTownConceptLandscape} from './StarterTownConceptLandscape.js';
+import {resolveConceptZones} from '../config/starterTownConceptPlan.js';
 import { buildStreetscapeLayer } from './StreetscapeLayer.js';
 import {
   starterTownHeightAt,
@@ -370,13 +371,12 @@ export async function buildLargeStarterTown({
     : null;
   if (generatedRoadside) group.add(generatedRoadside.group);
 
-  const groundCover = includeGroundCover
-    ? await buildStarterTownGroundCover({ renderer, heightAt })
-    : null;
-  if (groundCover) group.add(groundCover.group);
-
   const massing = includeMassing ? buildDistrictMassing({ heightAt }) : null;
   if (massing) group.add(massing.group);
+  const groundCover = includeGroundCover
+    ? await buildStarterTownGroundCover({ renderer, heightAt, exclusions:[...resolveConceptZones().map(z=>({x:z.x,z:z.z,w:z.w+6,d:z.d+6})),...(massing?.placements||[]).map(p=>({x:p.position.x,z:p.position.z,w:p.size.x,d:p.size.z}))] })
+    : null;
+  if (groundCover) group.add(groundCover.group);
 
   const buildingAssets = includeBuildingAssets && massing
     ? await buildStarterTownBuildingAssets({ renderer, placements: massing.placements, heightAt })
