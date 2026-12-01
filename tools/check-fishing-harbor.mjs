@@ -219,6 +219,7 @@ console.log('[harbor-town-services] thirteen authored building entrances, named 
 
 import {HARBOR_BOAT_DOCK,boatObstructed,boardHarborBoat} from '../src/runtime/HarborBoatLife.js';
 import {RESCUE_SITES,startHarborRescue,stepHarborRescue,actHarborRescue,cancelHarborRescue,rescueRecord,advanceHarborStory,harborStoryStatus} from '../src/runtime/HarborRescueMission.js';
+{
 const rescueState=defaultState();boardHarborBoat(rescueState);
 assert.equal(startHarborRescue(rescueState).error,'certificate');
 rescueState.marineAcademy={...rescueState.marineAcademy,certified:true};
@@ -258,3 +259,5 @@ assert.equal(advanceHarborStory(storyPlayer).payout,0);assert.equal(harborStoryS
 assert.match(main,/stepHarborRescue\(state,harborRescueSession,boat,dt,result\)/);
 assert.match(main,/onClick:beginRescueMission/);assert.match(main,/onClick:doRescueAction/);
 console.log('[harbor-rescue-story] actual tow simulation, safety gate, failure, payout, replay lockout and four-stage story passed');
+
+}
