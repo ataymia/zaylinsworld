@@ -10,7 +10,8 @@
 import { ROAD, LANDMARKS } from './config/mapConfig.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
 import { ROAD_TIERS, DISTRICTS as WORLD_TOWNS, CONNECTIONS as WORLD_CONNECTIONS } from './config/worldMapPlan.js';
-import { ALL_FISHING_ROUTES } from './config/fishingHarborPlan.js';
+import { ALL_FISHING_ROUTES, HARBOR_BOUNDS, HARBOR_SHORE_Z, inFishingHarbor, onFishingHighway } from './config/fishingHarborPlan.js';
+import {STARTER_TOWN_RENDER_PARCELS} from './config/starterTownParcelPlan.js';
 
 let canvas = null, ctx = null, expanded = false;
 let markers = [];            // [{ x, z, color, icon }] extra points (gas/diner)
@@ -33,7 +34,7 @@ let followTravelCorridor=true;
 
 const COMPACT = 168;
 const EXPANDED = 560;
-const VIEW_COMPACT = 46;
+const VIEW_COMPACT = 95;
 const CITY_MIN_ZOOM = 110;
 const CITY_MAX_ZOOM = 1950;
 const WORLD_MIN_ZOOM = 2600;
@@ -97,6 +98,7 @@ export function minimapRoadPlan({
     name: route.name,
     tier: route.tier,
     width: Number(route.width) || Number(ROAD_TIERS[route.tier]?.width) || 9,
+    culDeSac:!!route.culDeSac,
     points: Object.freeze(route.points.map((point) => Object.freeze({
       x: Number(point.x) || 0,
       z: Number(point.z) || 0,
@@ -170,7 +172,7 @@ export function initMinimap({
       return;
     }
     if (largeWorldMode && ((Math.abs(position.x) <= 1000 && Math.abs(position.z) <= 1000)
-      || (Math.abs(position.x) <= 1200 && position.z <= -4100 && position.z >= -6300))) {
+      || inFishingHarbor(position) || onFishingHighway(position))) {
       selectDestination?.({ x: position.x, z: position.z });
     }
   });
@@ -300,38 +302,45 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
     }
   }
 
-  // Authoritative road polylines. Width and tier come from the same plan that
-  // builds the drivable world and routes traffic.
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const route of routeLayout) {
-    if (route.points.length < 2) continue;
-    ctx.strokeStyle = route.tier === 'dirt' ? '#8b6746'
-      : route.tier === 'alley' ? '#55545a'
-        : route.tier === 'expressway' || route.tier === 'highway' ? '#303744'
-          : '#4a5160';
-    ctx.lineWidth = Math.max(expanded ? 1.8 : 2.4, route.width * scale);
-    ctx.setLineDash(route.tier === 'dirt' ? [5, 4] : route.tier === 'alley' ? [3, 3] : []);
-    ctx.beginPath();
-    ctx.moveTo(px(route.points[0].x), py(route.points[0].z));
-    for (let index = 1; index < route.points.length; index++) {
-      ctx.lineTo(px(route.points[index].x), py(route.points[index].z));
+  // Show the real coastline and land-use blocks beneath the street network.
+  if(largeWorldMode){
+    ctx.fillStyle='#244e62';
+    ctx.fillRect(px(HARBOR_BOUNDS.minX),py(HARBOR_SHORE_Z),
+      (HARBOR_BOUNDS.maxX-HARBOR_BOUNDS.minX)*scale,
+      (HARBOR_SHORE_Z-HARBOR_BOUNDS.minZ)*scale*-1);
+    for(const parcel of STARTER_TOWN_RENDER_PARCELS){
+      const {x,z,w,d}=parcel.bounds;
+      const green=['park','recreation','park-support','purposeful-empty'].includes(parcel.type);
+      ctx.fillStyle=green?'#53745b':parcel.type==='parking'?'#747c82':'#68726d';
+      ctx.fillRect(px(x-w/2),py(z-d/2),w*scale,d*scale);
+      if(scale>.35&&!green&&parcel.type!=='parking'){
+        ctx.strokeStyle='#85918a';ctx.lineWidth=.7;ctx.strokeRect(px(x-w/2),py(z-d/2),w*scale,d*scale);
+      }
     }
-    ctx.stroke();
   }
-  ctx.setLineDash([]);
-
-  // Main-route center markings keep intersections and turns legible.
-  for (const route of routeLayout.filter((entry) => !['alley', 'dirt'].includes(entry.tier))) {
-    ctx.strokeStyle = route.tier === 'expressway' || route.tier === 'highway' ? '#e8e4d0' : '#d2bd43';
-    ctx.lineWidth = expanded ? 0.8 : 1;
-    ctx.setLineDash(expanded ? [3, 3] : [4, 5]);
-    ctx.beginPath();
-    ctx.moveTo(px(route.points[0].x), py(route.points[0].z));
-    for (let index = 1; index < route.points.length; index++) {
-      ctx.lineTo(px(route.points[index].x), py(route.points[index].z));
-    }
+  // Solid, contrasted street hierarchy. First draw all outlines, then all
+  // pavement, so crossings join cleanly without a line through the junction.
+  ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([]);
+  const minor=r=>['local','service','alley'].includes(r.tier);
+  const width=r=>Math.max(expanded?(minor(r)?2.2:3.8):2.8,r.width*scale);
+  const trace=r=>{
+    ctx.beginPath();ctx.moveTo(px(r.points[0].x),py(r.points[0].z));
+    for(const p of r.points.slice(1))ctx.lineTo(px(p.x),py(p.z));
     ctx.stroke();
+  };
+  for(const r of routeLayout){
+    if(r.points.length<2)continue;ctx.strokeStyle='#242e34';ctx.lineWidth=width(r)+2;trace(r);
+  }
+  for(const r of routeLayout){
+    if(r.points.length<2)continue;
+    ctx.strokeStyle=r.tier==='dirt'?'#9c886b':minor(r)?'#a0a7aa':'#d5d8d5';
+    ctx.lineWidth=width(r);trace(r);
+    if(r.culDeSac){const p=r.points.at(-1);ctx.beginPath();ctx.arc(px(p.x),py(p.z),Math.max(2.8,r.width*scale*.76),0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle;ctx.fill();}
+  }
+  // Markings are subtle and only appear at street-level zoom. The route
+  // guidance is the sole bright line, not a sea of yellow dotted streets.
+  if(scale>.75)for(const r of routeLayout.filter(r=>['main','highway','expressway','parkway'].includes(r.tier))){
+    ctx.strokeStyle='#717d83';ctx.lineWidth=.7;ctx.setLineDash([5,7]);trace(r);
   }
   ctx.setLineDash([]);
 
@@ -369,10 +378,11 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
     ctx.font = '8px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const route of routeLayout.filter((entry) => ['expressway', 'highway', 'parkway', 'main'].includes(entry.tier))) {
+    for (const route of routeLayout.filter((entry) => scale>.65 || ['expressway', 'highway', 'parkway', 'main'].includes(entry.tier))) {
       const point = route.points[Math.floor(route.points.length / 2)];
       ctx.fillStyle = 'rgba(7,10,16,.78)';
-      ctx.fillRect(px(point.x) - 30, py(point.z) - 6, 60, 12);
+      const labelWidth=ctx.measureText(route.name).width+8;
+      ctx.fillRect(px(point.x)-labelWidth/2,py(point.z)-6,labelWidth,12);
       ctx.fillStyle = '#e8edf8';
       ctx.fillText(route.name, px(point.x), py(point.z));
     }

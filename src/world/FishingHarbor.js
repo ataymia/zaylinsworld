@@ -44,6 +44,11 @@ function roadSurface(group,route){
    }
    count++;
  }
+ if(route.culDeSac){
+   const end=points.at(-1);
+   const cap=new THREE.Mesh(new THREE.CylinderGeometry(route.width*.76,route.width*.76,.07,32),asphalt);
+   cap.position.set(end.x,.048,end.z);cap.name='FH_turnaround_'+route.id;cap.receiveShadow=true;group.add(cap);
+ }
  return count;
 }
 function pier(group,x,id,length=320){

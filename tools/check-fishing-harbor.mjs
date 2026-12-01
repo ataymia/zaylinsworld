@@ -18,7 +18,8 @@ assert(harbor.playable);
 assert.equal(harbor.origin.z,-2600);
 assert.equal(FISHING_SPOTS.length,3);
 assert.equal(HARBOR_ACTIONS.filter(a=>a.kind!=='fish').length,8);
-assert(HARBOR_ROUTES.length>=10);
+assert(HARBOR_ROUTES.length>=15);
+assert(HARBOR_ROUTES.filter(r=>r.culDeSac).length>=2);
 assert(onFishingHighway({x:0,z:-1350}),'short highway must join Starter and Harbor');
 for(const direction of [-1,1])for(const x of [-8,0,8]){
  let z=direction===1?-1555:-980;

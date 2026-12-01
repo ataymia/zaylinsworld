@@ -237,6 +237,16 @@ export const STARTER_TOWN_ROUTES = freeze([
   route('willowbend-south-road', 'Willowbend South', 'local', [
     [-330, 960], [76, 960], [220, 960],
   ]),
+  // Residential connectors follow the neighborhood rather than another grid.
+  route('marigold-bend', 'Marigold Bend', 'local', [
+    [-620, 700], [-565, 708], [-515, 745], [-465, 753], [-400, 721], [-330, 700],
+  ]),
+  route('willowbend-garden-court', 'Garden Court', 'local', [
+    [-330, 960], [-395, 960], [-448, 945], [-486, 919], [-510, 910],
+  ], {culDeSac:true}),
+  route('marigold-terrace', 'Marigold Terrace', 'local', [
+    [-515, 745], [-525, 784], [-500, 811],
+  ], {culDeSac:true}),
 ]);
 
 export const STARTER_TOWN_LOCATIONS = freeze([

@@ -163,6 +163,15 @@ export class RoadNetwork {
       mesh.instanceMatrix.needsUpdate = true;
       group.add(mesh);
     }
+    // Dead ends have a paved turning head, not an abrupt rectangular cutoff.
+    for(const route of this.routes.values()){
+      if(!route.culDeSac)continue;
+      const end=route.points.at(-1),width=Number(route.width)||Number(this.tiers[route.tier]?.width)||9;
+      const cap=new THREE.Mesh(new THREE.CylinderGeometry(width*.76,width*.76,.04,32),
+        new THREE.MeshStandardMaterial({color:palette[route.tier]||palette.local,roughness:.94}));
+      cap.position.set(end.x,(options.heightAt?.(end.x,end.z)||end.y||0)+(options.yOffset??.018)+.003,end.z);
+      cap.name='ZW_Turnaround_'+route.id;cap.receiveShadow=true;group.add(cap);
+    }
     group.userData.roadNetwork = this;
     group.userData.routes = this.routes.size;
     group.userData.segments = this.segments.length;

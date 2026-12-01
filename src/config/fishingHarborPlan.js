@@ -10,8 +10,8 @@ export const FISHING_HIGHWAY = Object.freeze({
   id:'starter-harbor-highway', name:'Fishing Harbor Highway', tier:'highway', width:22,
   points:Object.freeze([{x:0,z:-1200},{x:0,z:-1300},{x:0,z:-1400},{x:0,z:-1500}]),
 });
-const route=(id,name,tier,coords)=>Object.freeze({
-  id,name,tier,width:ROAD_TIERS[tier]?.width||12,
+const route=(id,name,tier,coords,extra={})=>Object.freeze({
+  id,name,tier,width:ROAD_TIERS[tier]?.width||12,...extra,
   points:Object.freeze(coords.map(([x,z])=>Object.freeze({x,z:z+HARBOR_SHIFT_Z,y:0}))),
 });
 export const HARBOR_ROUTES=Object.freeze([
@@ -26,6 +26,10 @@ export const HARBOR_ROUTES=Object.freeze([
   route('harbor-ferry-approach','Ferry Approach','service',[[0,-5220],[120,-5300],[120,-5355]]),
   route('west-pier-access','West Pier Access','service',[[-310,-5220],[-330,-5300],[-330,-5355]]),
   route('east-pier-access','East Pier Access','service',[[320,-5220],[490,-5300],[490,-5355]]),
+  route('saltgrass-bend','Saltgrass Bend','local',[[-650,-4490],[-590,-4430],[-520,-4350],[-390,-4310],[-250,-4300],[0,-4300]]),
+  route('seaglass-crescent','Seaglass Crescent','local',[[0,-4380],[70,-4350],[120,-4330],[220,-4350],[320,-4380]]),
+  route('oyster-court','Oyster Court','local',[[-250,-4300],[-280,-4240],[-250,-4180]],{culDeSac:true}),
+  route('driftwood-court','Driftwood Court','local',[[120,-4330],[155,-4270],[155,-4200]],{culDeSac:true}),
 ]);
 export const ALL_FISHING_ROUTES=Object.freeze([FISHING_HIGHWAY,...HARBOR_ROUTES]);
 
@@ -47,8 +51,8 @@ export const HARBOR_PEDESTRIAN_LOOPS=Object.freeze([
  localLoop('harbor-boatworks-shift','industrial',[
    [-1050,-4970],[-750,-4970],[-750,-4800],[-1050,-4800]]),
 ]);
-const trafficLoop=(id,name,coords,trafficKind='ambient')=>Object.freeze({
- id,name,trafficKind,baseSpeed:9.5,
+const trafficLoop=(id,name,coords,trafficKind='ambient',baseSpeed=9.5)=>Object.freeze({
+ id,name,trafficKind,baseSpeed,
  loop:Object.freeze(coords.map(([x,z])=>Object.freeze([x,z+HARBOR_SHIFT_Z]))),
 });
 export const HARBOR_TRAFFIC_LOOPS=Object.freeze([
@@ -60,6 +64,10 @@ export const HARBOR_TRAFFIC_LOOPS=Object.freeze([
    [-310,-4710],[320,-4710],[320,-4950],[-310,-4950]],'service'),
  trafficLoop('harbor-market-delivery','Market Wharf Delivery',[
    [-650,-4710],[-310,-4710],[-310,-4950],[-650,-4950]],'service'),
+ trafficLoop('harbor-saltgrass-residential','Saltgrass Neighborhood',[
+   [-650,-4710],[-650,-4490],[-590,-4430],[-520,-4350],[-390,-4310],[-250,-4300],[0,-4300],[0,-4710]],'neighborhood',6),
+ trafficLoop('harbor-seaglass-residential','Seaglass Neighborhood',[
+   [0,-4710],[0,-4380],[70,-4350],[120,-4330],[220,-4350],[320,-4380],[320,-4710]],'neighborhood',6),
 ]);
 
 const ORIGINAL_HARBOR_LOCATIONS=Object.freeze([
