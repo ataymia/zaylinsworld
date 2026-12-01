@@ -25,6 +25,18 @@ import {
 } from '../src/world/DistrictMassing.js';
 import { RoadNetwork } from '../src/world/RoadNetwork.js';
 import {buildNeighborhoodArchitecture} from '../src/world/NeighborhoodArchitecture.js';
+import {resolveConceptZones,conceptRoadClear,starterConceptHeight} from '../src/config/starterTownConceptPlan.js';
+import {buildStarterTownConceptLandscape} from '../src/world/StarterTownConceptLandscape.js';
+const conceptZones=resolveConceptZones();
+assert.equal(conceptZones.length,8,'all approved concept public spaces must receive real sites');
+for(const z of conceptZones)assert(conceptRoadClear(z.x,z.z,z.w,z.d),z.id+' must clear every road');
+assert.equal(starterConceptHeight(640,-430),0,'preserve flat live gameplay anchors');
+assert(starterConceptHeight(1150,1150)>10,'visible rolling perimeter');
+for(let z=-1200;z<=-980;z+=5)assert.equal(starterConceptHeight(0,z),0,'highway must remain flat');
+const conceptScene=buildStarterTownConceptLandscape();
+assert.equal(conceptScene.report.zones.length,8);
+assert(conceptScene.report.instances>250);
+assert(conceptScene.group.children.every(m=>m.isInstancedMesh));
 import {architectureScaleForParcel,WORLD_SCALE} from '../src/config/worldArchitectureScale.js';
 assert.equal(architectureScaleForParcel({x:12,y:6,z:10},{x:20,y:30,z:20}).y,1);
 assert.equal(architectureScaleForParcel({x:12,y:6,z:10},{x:5,y:3,z:5}),null);

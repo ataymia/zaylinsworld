@@ -155,11 +155,25 @@ export async function buildStarterTownBuildingAssets({
   for (const placement of placements) {
     const pool = ASSET_POOLS[placement.type] || ASSET_POOLS.commercial;
     const name = pool[stableIndex(placement.id, pool.length)];
-    const template = templates.get(name);
-    const object = template?.clone(true) || fallbackBuilding(placement);
+    const variant=stableIndex(placement.id,6);
+    const key=name+':'+placement.districtId+':'+placement.type+':'+variant+':'+Math.min(6,placement.floors||1);
+    if(!templates.has(key)){
+      const authored=buildNeighborhoodArchitecture(name,variant,{district:placement.districtId,type:placement.type,floors:placement.floors});
+      const normalized=normalizedTemplate(authored);
+      if(normalized){normalized.userData.assetId=authored.userData.assetId;templates.set(key,normalized);}
+    }
+    let template=templates.get(key)||templates.get(name);
+    let object=template?.clone(true) || fallbackBuilding(placement);
     object.name = `ZW_ProductionBuilding_${placement.id}`;
-    const fit = fitToPlacement(object, placement);
+    let fit = fitToPlacement(object, placement);
+    if(!fit){
+      // Try another native footprint in the same land-use class; do not shrink doors.
+      for(const alternate of pool){const t=templates.get(alternate);if(!t)continue;
+        const candidate=t.clone(true);const next=fitToPlacement(candidate,placement);
+        if(next){template=t;object=candidate;fit=next;break;}}
+    }
     if(!fit)continue; // leave a real yard rather than squeezing a house into a toy
+    object.name = `ZW_ProductionBuilding_${placement.id}`;
     object.position.set(
       placement.position.x,
       Number(heightAt(placement.position.x, placement.position.z)) || 0,

@@ -4,7 +4,7 @@ import {STARTER_TOWN_RUNTIME_PLAN} from './starterTownRuntimePlan.js';
 import {ROAD_TIERS} from './worldMapPlan.js';
 export const STARTER_CONCEPT_ZONES=Object.freeze([
  {id:'dreamdrop-square',district:'dreamdrop-district',kind:'square',centers:[[100,-55],[100,-210],[-100,140]],w:42,d:42},
- {id:'scholar-athletics',district:'scholars-quarter',kind:'athletics',centers:[[-830,-165],[-830,-220],[-830,-100],[-870,-70],[-840,-235]],w:82,d:54},
+ {id:'scholar-athletics',district:'scholars-quarter',kind:'athletics',centers:[[-780,-60],[-790,-60],[-560,70],[-830,-165]],w:82,d:54},
  {id:'parkside-courts',district:'parkside-commons',kind:'courts',centers:[[365,710],[480,608],[365,615],[540,610]],w:36,d:38},
  {id:'parkside-pond',district:'parkside-commons',kind:'pond',centers:[[365,535],[470,550],[520,560],[520,620]],w:37,d:30},
  {id:'parkside-play',district:'parkside-commons',kind:'play',centers:[[470,525],[365,565],[365,610],[510,600]],w:27,d:26},

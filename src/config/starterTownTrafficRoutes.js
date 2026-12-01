@@ -95,8 +95,8 @@ export const LARGE_TOWN_TRAFFIC_ROUTES = Object.freeze([
     trafficKind: 'neighborhood', scheduleId: 'residential-rhythm', baseSpeed: 6.2,
   }),
   twoWayRoadLoop('marigold-bend-traffic','marigold-bend',{trafficKind:'neighborhood',scheduleId:'residential-rhythm',baseSpeed:6.2}),
-  twoWayRoadLoop('garden-court-traffic','willowbend-garden-court',{trafficKind:'neighborhood',baseSpeed:4.5}),
-  twoWayRoadLoop('marigold-terrace-traffic','marigold-terrace',{trafficKind:'neighborhood',baseSpeed:4.5}),
+  twoWayRoadLoop('garden-court-traffic','willowbend-garden-court',{trafficKind:'neighborhood',scheduleId:'residential-rhythm',baseSpeed:4.5}),
+  twoWayRoadLoop('marigold-terrace-traffic','marigold-terrace',{trafficKind:'neighborhood',scheduleId:'residential-rhythm',baseSpeed:4.5}),
 ]);
 
 export const LARGE_TOWN_TRAFFIC_BUDGET = Object.freeze({

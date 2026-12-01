@@ -8,9 +8,10 @@ const PALETTES=[
  ['#b88773','#553f36','#eadfc8'],['#c6b9a8','#414b56','#eee9d9'],
  ['#a0aebd','#3a4754','#d9d7cd'],['#c7a774','#5b493b','#f2e5c7'],
 ];
-export function buildNeighborhoodArchitecture(name,variant=0){
+export function buildNeighborhoodArchitecture(name,variant=0,style={}){
  const group=new THREE.Group(),parts=new Map();
- const [wall,roof,trim]=PALETTES[variant%PALETTES.length];
+ const [baseWall,roof,trim]=PALETTES[variant%PALETTES.length];
+ const wall=style.district==='dreamdrop-district'?'#9e6550':style.district==='civic-heights'?'#c3c2b7':baseWall;
  const glass='#587d8e',dark='#37434d',metal='#84949a';
  const place=(g,x,y,z,c)=>{
    g.translate(x,y,z);if(!parts.has(c))parts.set(c,[]);parts.get(c).push(g);
@@ -30,11 +31,12 @@ export function buildNeighborhoodArchitecture(name,variant=0){
  };
  const home=/house_[abc]|townhouse|duplex/.test(name), apartment=/apartment/.test(name),
  warehouse=/warehouse|utility_shed|fire_rescue/.test(name), civic=/cityhall|library/.test(name),
- office=/office/.test(name), motel=/motel/.test(name);
+ office=/office/.test(name), motel=/motel/.test(name), mixed=style.type==='mixed-use';
  if(home){
    const tall=/townhouse/.test(name),duplex=/duplex/.test(name),w=duplex?15:12,d=9,h=tall?6:3.8;
    box(0,h/2,0,w,h,d,wall);box(0,.18,0,w+.25,.36,d+.25,trim);
    ridge(w+1,d+1,h,2.25,roof);
+   if(variant%3===2){box(-w/2+1.9,1.55,-d/2-1.2,3.8,3.1,3.5,wall);box(-w/2+1.9,3.21,-d/2-1.2,4.1,.22,3.8,roof);}
    if(variant%3===1)box(-3,h+.9,-1,.8,2.4,.8,'#9b6b57');
    if(duplex){door(-3,d/2);door(3,d/2);pane(-6,2,d/2,1.5,1.3);pane(6,2,d/2,1.5,1.3);}
    else{door(0,d/2);pane(-3.5,2,d/2,2,1.4);pane(3.5,2,d/2,2,1.4);}
@@ -42,14 +44,21 @@ export function buildNeighborhoodArchitecture(name,variant=0){
    box(0,.16,d/2+1.0,5,.32,2.1,'#c2b9a8');
    if(variant%2===0){box(0,2.8,d/2+.9,5.2,.18,2.2,roof);for(const x of [-2.3,2.3])box(x,1.45,d/2+1.8,.15,2.7,.15,trim);}
    else{box(3.7,1.2,d/2+.11,2.6,2.2,.12,trim);for(let i=0;i<4;i++)box(3.7,.4+i*.55,d/2+.19,2.4,.07,.07,roof);}
- }else if(apartment||office||motel){
-   const w=16,d=11,floors=apartment?(/mid/.test(name)?4:3):office?3:2,h=floors*3.1;
+ }else if(apartment||office||motel||mixed){
+   const w=16,d=11,floors=mixed?3+variant%2:office?Math.max(3,Math.min(6,style.floors||3)):apartment?(/mid/.test(name)?4:3):2,h=floors*3.1;
    box(0,h/2,0,w,h,d,wall);box(0,h+.2,0,w+.4,.4,d+.4,roof);
    for(let f=0;f<floors;f++)for(let i=0;i<5;i++){
      if(f===0&&i===2)continue;const x=(i-2)*2.8,y=f*3.1+1.8;pane(x,y,d/2,1.65,1.5);
      if(apartment&&f>0&&i%2===0){box(x,y-.85,d/2+.6,2.1,.18,1.2,trim);box(x,y-.35,d/2+1.16,2.1,.07,.08,metal);}
    }
    door(0,d/2,1.8,2.6);box(0,2.95,d/2+.75,4,.18,1.65,roof);
+   if(mixed){
+     for(const x of [-4.8,4.8]){pane(x,1.6,d/2,4.3,2.3);box(x,3.02,d/2+.7,5.1,.17,1.4,variant%2?'#38647e':'#487254');}
+     for(let f=1;f<floors;f++)box(0,f*3.1,d/2+.09,w,.13,.18,trim);
+     box(0,h-.16,d/2+.13,w+.3,.3,.35,trim);
+     for(const x of [-7.5,7.5])box(x,h/2,d/2+.07,.36,h,.14,trim);
+   }
+   if(office){for(const x of [-7.4,7.4])box(x,h/2,d/2+.12,.40,h,.27,trim);}
    for(const x of [-w/2,w/2])box(x*.95,h/2,d/2+.06,.35,h,.1,trim);
  }else if(warehouse){
    const w=20,d=13,h=6;box(0,h/2,0,w,h,d,wall);ridge(w+.5,d+.5,h,1.1,roof);
@@ -71,6 +80,8 @@ export function buildNeighborhoodArchitecture(name,variant=0){
    door(0,d/2,1.55,2.6);for(const x of [-4,4])pane(x,1.8,d/2,4.1,2.45);
    for(let i=0;i<7;i++)box(-6+i*2,3.02,d/2+.65,2,.15,1.2,i%2?trim:accent);
    box(0,.12,d/2+.65,w,.24,1.6,'#aaa99e');
+   // Storefront sign band with distinct raised letter-like plaques, not blank cubes.
+   for(let i=0;i<5;i++)box(-2.4+i*1.2,3.5,d/2+.25,.65,.27,.08,trim);
  }
  // One merged mesh per material keeps the repeated buildings economical.
  for(const [color,geometries] of parts){
