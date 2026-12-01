@@ -388,7 +388,7 @@ export async function buildLargeStarterTown({
     group.add(buildingAssets.group);
   }
 
-  const conceptLandscape=buildStarterTownConceptLandscape({placements:massing?.placements||[],heightAt});
+  const conceptLandscape=buildStarterTownConceptLandscape({placements:buildingAssets?.renderedPlacements||massing?.placements||[],heightAt});
   group.add(conceptLandscape.group);
   const locationLayer = new THREE.Group();
   locationLayer.name = 'ZW_StarterLocationParcels';

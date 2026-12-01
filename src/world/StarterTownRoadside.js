@@ -289,7 +289,7 @@ export function createStarterTownRoadsidePlan({
     if(!stripTypes.has(p.type)){placements.push(p);continue;}
     const half=(p.length||1)/2,step=1;
     const dx=Math.sin(p.rotationY||0),dz=Math.cos(p.rotationY||0);
-    const other=roadNetwork.segments.filter(s=>s.routeId!==p.routeId);
+    const other=roadNetwork.segments.filter(s=>s.routeId!==p.routeId || (['sidewalk','curb'].includes(p.type)&&s.id!==p.segmentId));
     const safe=t=>other.every(s=>{
       const x=p.x+dx*t,z=p.z+dz*t,ax=s.start.x,az=s.start.z;
       const vx=s.end.x-ax,vz=s.end.z-az;
@@ -417,7 +417,7 @@ export function buildStarterTownRoadsideLayer({
       expanded.push({ ...placement, type: 'streetlight-pole' });
       expanded.push({ ...placement, type: 'streetlight-lamp' });
     } else {
-      expanded.push(placement);
+      expanded.push(['sidewalk','curb'].includes(placement.type)?{...placement,length:Math.max(.08,placement.length-placement.width)}:placement);
       // Rounded end caps are separate meshes with their real radius, never an
       // elongated circle scaled by an entire street length.
       if(['sidewalk','curb'].includes(placement.type)){

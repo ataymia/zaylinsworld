@@ -85,7 +85,7 @@ import { initDebugBadge, debug } from './debug.js';
 import { acceptanceTelemetry } from './runtime/AcceptanceTelemetry.js';
 import {
   activatePreparedProductionWorldCollisions,
-  productionWorldRelocationIds,
+  productionWorldRelocationIds, productionWorldParkingSites,
   setPreparedProductionWorldVisible,
 } from './runtime/ProductionWorldBridge.js';
 import { functionalLocationRelocation } from './runtime/FunctionalLocationRelocation.js';
@@ -374,7 +374,7 @@ function createLiveTownTraffic(count, largeWorldActive) {
 function createParkedTownCars(largeWorldActive){
   const parked=[];
   const colors=['#b9bdc2','#245e86','#934739','#3e474f','#d8cfb0','#507369'];
-  for(const site of townParkingSites({starter:largeWorldActive})){
+  for(const site of [...townParkingSites({starter:largeWorldActive}),...(largeWorldActive?productionWorldParkingSites():[])]){
     const bounds=site.town==='fishing-harbor'?harborWorld.colliders:cityColliders;
     if(bounds.some(b=>site.x+2.8>b.min.x&&site.x-2.8<b.max.x&&site.z+3.2>b.min.z&&site.z-3.2<b.max.z))continue;
     const v=createDrivableCar(scene,site.x,site.z,colors[parked.length%colors.length]);

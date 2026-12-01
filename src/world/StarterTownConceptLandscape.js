@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {resolveConceptZones,conceptRoadClear} from '../config/starterTownConceptPlan.js';
 import {STARTER_TOWN_RUNTIME_PLAN} from '../config/starterTownRuntimePlan.js';
+import {ROAD_TIERS} from '../config/worldMapPlan.js';
 import {registerWorldObject} from '../worldCollision.js';
 const colors={grass:'#5a8147',lawn:'#689350',path:'#c5bca6',brick:'#a87b60',stone:'#9b9b91',water:'#398ba7',white:'#e9e8dc',wood:'#80583b',metal:'#424e50',red:'#b45a45',blue:'#326b9a',yellow:'#d9ad4c',rubber:'#c49b69',leaf:'#37653e',leaf2:'#648747',flower:'#e6ac52'};
 export function buildStarterTownConceptLandscape({placements=[],heightAt=()=>0}={}){
@@ -98,7 +99,14 @@ export function buildStarterTownConceptLandscape({placements=[],heightAt=()=>0}=
  // Residential/retail landscaping tied to ACTUAL resolved building footprints.
  // No shrubs or paths if they would extend into another building or road.
  const bclear=(x,z,r,ignore)=>placements.every(b=>b===ignore||Math.abs(x-b.position.x)>b.size.x/2+r||Math.abs(z-b.position.z)>b.size.z/2+r) && zones.every(b=>Math.abs(x-b.x)>b.w/2+r||Math.abs(z-b.z)>b.d/2+r);
- let landscaped=0;
+ let landscaped=0,walkways=0,forecourts=0,fences=0;
+ const parkingSites=[],surfaceReservations=[];
+ const clearSite=(x,z,r,b)=>bclear(x,z,r,b)&&STARTER_TOWN_RUNTIME_PLAN.locations.every(l=>l.id==='dreamdrop-park'||Math.hypot(l.position.x-x,l.position.z-z)>r+25);
+ const routeClear=(x,z,r)=>conceptRoadClear(x,z,r*1.4,r*1.4,STARTER_TOWN_RUNTIME_PLAN.routes,.25);
+ const segmentClear=(ax,az,bx,bz,r,b)=>{
+  const len=Math.hypot(bx-ax,bz-az),steps=Math.max(1,Math.ceil(len/1.5));
+  for(let i=0;i<=steps;i++){const t=i/steps,x=ax+(bx-ax)*t,z=az+(bz-az)*t;if(!clearSite(x,z,r,b)||!routeClear(x,z,r))return false;}return true;
+ };
  for(const b of placements){
   if(!['residential-row','residential-block','commercial-row','commercial','mixed-use'].includes(b.type))continue;
   const {x,z}=b.position;
@@ -107,10 +115,10 @@ export function buildStarterTownConceptLandscape({placements=[],heightAt=()=>0}=
   for(const r of roads)for(let i=1;i<r.points.length;i++){
    const a=r.points[i-1],q=r.points[i],dx=q.x-a.x,dz=q.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));
    const px=a.x+dx*t,pz=a.z+dz*t,dist=Math.hypot(px-x,pz-z);
-   if(!nearest||dist<nearest.dist)nearest={px,pz,dist};
+   if(!nearest||dist<nearest.dist)nearest={px,pz,dist,width:r.width||ROAD_TIERS[r.tier]?.width||9};
   }
   if(!nearest||nearest.dist<1)continue;
-  const dx=nearest.px-x,dz=nearest.pz-z,sideX=Math.abs(dx)>Math.abs(dz)?Math.sign(dx):0,sideZ=sideX?0:Math.sign(dz);
+  const dx=nearest.px-x,dz=nearest.pz-z,sideX=Number.isFinite(b.yaw)?Math.round(Math.sin(b.yaw)):Math.abs(dx)>Math.abs(dz)?Math.sign(dx):0,sideZ=Number.isFinite(b.yaw)?Math.round(Math.cos(b.yaw)):sideX?0:Math.sign(dz);
   const extent=sideX?b.size.x/2:b.size.z/2,half=sideX?b.size.z/2:b.size.x/2;
   const frontX=x+sideX*(extent+2),frontZ=z+sideZ*(extent+2);
   if(!conceptRoadClear(frontX,frontZ,2,2,roads,1)||!bclear(frontX,frontZ,1,b))continue;
@@ -121,8 +129,50 @@ export function buildStarterTownConceptLandscape({placements=[],heightAt=()=>0}=
    shrub(sx,sz,residential?1.25:1);
    if(!residential){box('brick',sx,.23,sz,2.2,.46,2.2);put('sphere','flower',sx,.78,sz,.28,.3,.28);}
   }
-  const walkEndX=frontX+sideX*2,walkEndZ=frontZ+sideZ*2;
-  if(conceptRoadClear(walkEndX,walkEndZ,2.2,2.2,roads,.5))line(frontX,frontZ,walkEndX,walkEndZ,1.8,'path',.065);
+  // Connect the actual front of each model to the sidewalk, not a two-metre
+  // decorative stub. Reserve an unobstructed center route through the yard.
+  const doorX=x+sideX*(extent+.15),doorZ=z+sideZ*(extent+.15);
+  const curbDistance=nearest.width/2+2.1;
+  const curbX=nearest.px-dx/nearest.dist*curbDistance,curbZ=nearest.pz-dz/nearest.dist*curbDistance;
+  const pathWidth=residential?1.5:2.4;
+  if(segmentClear(doorX,doorZ,curbX,curbZ,pathWidth/2,b)){
+    line(doorX,doorZ,curbX,curbZ,pathWidth,'path',.095);walkways++;
+  }else if(segmentClear(frontX,frontZ,curbX,curbZ,pathWidth/2,b)){
+    line(doorX,doorZ,frontX,frontZ,pathWidth,'path',.095);
+    line(frontX,frontZ,curbX,curbZ,pathWidth,'path',.095);walkways++;
+  }
+  const gap=Math.hypot(curbX-doorX,curbZ-doorZ);
+  if(!residential && gap>13 && half>=5){
+    // Small paved customer parking bays on one side of the pedestrian entry.
+    const parkingX=doorX+sideX*6+sideZ*4.4,parkingZ=doorZ+sideZ*6+sideX*4.4;
+    if(clearSite(parkingX,parkingZ,4.2,b)&&routeClear(parkingX,parkingZ,4.2)&&surfaceReservations.every(p=>Math.hypot(p.x-parkingX,p.z-parkingZ)>9)){
+      const yaw=Math.atan2(sideX,sideZ);
+      box('#55595a',parkingX,.045,parkingZ,6.2,.09,7.4,yaw);
+      for(const off of [-2.6,0,2.6])box('white',parkingX+sideZ*off,.102,parkingZ+sideX*off,.12,.025,5.5,yaw);
+      const drivewayX=parkingX+(curbX-doorX),drivewayZ=parkingZ+(curbZ-doorZ);
+      const approachX=curbX+sideZ*4.4,approachZ=curbZ+sideX*4.4;
+      if(segmentClear(parkingX,parkingZ,approachX,approachZ,1.5,b)){
+       line(parkingX,parkingZ,approachX,approachZ,3,'#55595a',.064);
+       parkingSites.push({id:b.id+':customer-parking',x:parkingX-sideZ*1.3,z:parkingZ-sideX*1.3,yaw,town:'starter-town'});
+      }
+      surfaceReservations.push({x:parkingX,z:parkingZ});forecourts++;
+    }
+  }
+  if(residential && gap>5 && half>=4){
+    // Low decorative picket fences flank the walk. Leave an explicit entry gap.
+    for(const side of [-1,1]){
+      const fx=frontX+sideX*1.2+sideZ*side*(half+1.4),fz=frontZ+sideZ*1.2+sideX*side*(half+1.4);
+      if(!clearSite(fx,fz,1.3,b)||!routeClear(fx,fz,1.3))continue;
+      for(let i=0;i<5;i++){
+       const px=fx-sideX*i*.65,pz=fz-sideZ*i*.65;
+       if(!clearSite(px,pz,.4,b)||!routeClear(px,pz,.4))continue;
+       box('white',px,.53,pz,.10,1.06,.10);
+      }
+      const yaw=Math.atan2(sideX,sideZ);
+      for(const y of [.35,.72])box('white',fx-sideX*1.3,y,fz-sideZ*1.3,.08,.10,2.6,yaw);
+      fences++;
+    }
+  }
   landscaped++;
  }
  const matrix=new THREE.Matrix4(),dummy=new THREE.Object3D();
@@ -134,6 +184,6 @@ export function buildStarterTownConceptLandscape({placements=[],heightAt=()=>0}=
  }
  let active=false;
  const activateCollisions=()=>{if(active)return 0;active=true;for(const p of solids)registerWorldObject(null,p.x,p.z,p);return solids.length;};
- const report={zones:zones.map(z=>({id:z.id,x:z.x,z:z.z,kind:z.kind})),landscapedBuildings:landscaped,instances:[...batches.values()].reduce((n,b)=>n+b.items.length,0),drawCalls:batches.size};
- group.userData.snapshot=()=>report;return {group,report,activateCollisions};
+ const report={zones:zones.map(z=>({id:z.id,x:z.x,z:z.z,kind:z.kind})),landscapedBuildings:landscaped,walkways,forecourts,fences,parkingSites:parkingSites.length,instances:[...batches.values()].reduce((n,b)=>n+b.items.length,0),drawCalls:batches.size};
+ group.userData.snapshot=()=>report;return {group,report,parkingSites,activateCollisions};
 }

@@ -140,6 +140,8 @@ export function attachPreparedProductionWorld(scene = bridge.scene) {
   return bridge.prepared.group;
 }
 
+export function productionWorldParkingSites(){return bridge.attached?(bridge.prepared?.conceptLandscape?.parkingSites||[]):[];}
+
 export function productionWorldRelocationIds() {
   return bridge.attached ? ACTIVE_FUNCTIONAL_RELOCATIONS : [];
 }

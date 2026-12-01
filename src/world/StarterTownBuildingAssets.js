@@ -151,6 +151,7 @@ export async function buildStarterTownBuildingAssets({
   const templates = await loadTemplates(renderer);
   const report = { placed: 0, productionInstances: 0, fallbackInstances: 0, authoredNeighborhoodInstances:0, uniqueAssets: [] };
   const usedAssets = new Set();
+  const renderedPlacements=[];
 
   for (const placement of placements) {
     const pool = ASSET_POOLS[placement.type] || ASSET_POOLS.commercial;
@@ -190,6 +191,9 @@ export async function buildStarterTownBuildingAssets({
       node.receiveShadow = true;
     });
     group.add(object);
+    object.updateWorldMatrix(true,true);
+    const bounds=new THREE.Box3().setFromObject(object),actual=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+    renderedPlacements.push({...placement,position:{x:center.x,z:center.z},size:{x:actual.x,y:actual.y,z:actual.z},yaw:fit.yaw??object.rotation.y});
     report.placed += 1;
     if (template) {
       report.productionInstances += 1;
@@ -249,7 +253,7 @@ export async function buildStarterTownBuildingAssets({
     return placements.length;
   };
   group.userData.activateCollisions = activateCollisions;
-  return { group, report: snapshot, templates, activateCollisions };
+  return { group, report: snapshot, templates, renderedPlacements, activateCollisions };
 }
 
 export { ASSET_POOLS as STARTER_TOWN_BUILDING_ASSET_POOLS };
