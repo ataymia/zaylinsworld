@@ -142,6 +142,9 @@ for (const reason of ['timeout', 'cargo-damaged']) {
   lateState.boating.z = HARBOR_COURIER_STOPS[0].z;
   if (reason === 'timeout') late.timeLeft = 0;
   else late.cargoCondition = 10;
+  const status = getHarborCourierDeliveryStatus(late, lateState.boating);
+  assert.equal(status.ready, false);
+  assert.equal(status.reason, reason);
   const result = deliverHarborCourierStop(lateState, late, lateState.boating);
   assert.equal(result.type, 'finished');
   assert.equal(result.reason, reason);
