@@ -15,15 +15,16 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const dayNumber = state => Math.max(1, Math.floor(Number(state?.day) || 1));
 
 export function startHarborCourierShift(state) {
+  const record = ensureHarborJobsState(state).courier;
+  const day = dayNumber(state);
+  // The daily lockout is authoritative even when the player is no longer at the marina.
+  if (record.lastDay !== null && record.lastDay >= day) return { error: 'already-worked' };
   const boat = state?.boating;
   if (!boat?.riding) return { error: 'not-aboard' };
   if (!canDockBoat(boat)) return { error: 'start-at-marina' };
   if (!Number.isFinite(boat.fuel) || !Number.isFinite(boat.hull) || boat.fuel < 18 || boat.hull < 30) {
     return { error: 'service-required' };
   }
-  const record = ensureHarborJobsState(state).courier;
-  const day = dayNumber(state);
-  if (record.lastDay !== null && record.lastDay >= day) return { error: 'already-worked' };
   return {
     day,
     elapsed: 0,
