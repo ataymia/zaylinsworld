@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { buildAvatar } from './avatar.js';
 import { buildCar } from './vehicles.js';
+import { HARBOR_ROOMS } from './runtime/HarborTownServices.js';
 
 function mat(color, o = {}) {
   return new THREE.MeshStandardMaterial({
@@ -936,6 +937,87 @@ export function buildInteriors() {
     room.visible = false;
     interior.group = room;
   });
+
+  // The port has its own rooms; never relocate or replace Starter Town interiors.
+  for (const [index, definition] of HARBOR_ROOMS.entries()) {
+    const {id,name,npc,theme,actions} = definition;
+    const o = new THREE.Vector3(3200 + index * 100, 0, 0);
+    const palettes = {
+      shop:['#a39379','#b8d5d3'],market:['#7b939c','#d6e2de'],
+      office:['#56707e','#d7d4bd'],diner:['#b39d83','#e3c9a8'],
+      workshop:['#667b81','#a8bac0'],school:['#a1a99c','#d8ddc7'],
+      clinic:['#b9c8c4','#eef4e9'],home:['#b39676','#e0d9c2'],
+    };
+    const [floor,wall]=palettes[theme];
+    const r=buildRoom(o.x,o.z,20,16,floor,wall,'#354953');
+    root.add(r.group);
+    r.group.name='ZW_Interior_'+id;
+    r.group.visible=false;
+    const prop=(name,x,z,w,h,d,color,y=h/2,solid=true)=>{
+      const m=box(w,h,d,mat(color));m.name=name;m.position.set(o.x+x,y,o.z+z);
+      r.group.add(m);if(solid)r.colliders.push(new THREE.Box3().setFromObject(m));return m;
+    };
+    const sign=(label,x,z,y=2.65)=>{
+      const t=tag(label,'#b8f0e5');t.position.set(o.x+x,y,o.z+z);r.group.add(t);
+    };
+    sign(name,0,-7.6);
+    prop('FH_reception',-5,-5,4,1.05,1.1,'#315a66');
+    const avatar=staticNPC({skin:['chestnut','umber','espresso'][index%3],face:'oval',body:'average',
+      height:'average',hair:['locs','low-fade','taper-fade'][index%3],hairColor:'jet',
+      top:'jacket-tan',bottom:'jeans-black',shoes:'sneak-white',accessory:'none',jewelry:'none'},
+      o.x-5,o.z-6.1,0);
+    r.group.add(avatar.group);
+    // Distinct workspaces, with a clear 4m central aisle and front exit.
+    if(theme==='shop'||theme==='market'){
+      for(const z of [-3,0,3]){
+        const s=shelf(o.x+8,z+o.z,Math.PI/2,6);r.group.add(s);
+        r.colliders.push(new THREE.Box3().setFromObject(s));
+      }
+      prop(theme==='market'?'FH_ice_display':'FH_stock_display',5,-5,4,1.1,1.6,'#d2e7e6');
+      sign(theme==='market'?'FRESH CATCH':'LOCAL SUPPLIES',5,-6.5);
+    }else if(theme==='workshop'){
+      prop('FH_tool_bench',6,-5,5,1.1,1.6,'#60686c');
+      for(let i=0;i<4;i++)prop('FH_toolbox_'+i,4+i*1.1,-5,.7,.4,.8,'#c98239',1.3,false);
+      prop('FH_storage_crates',-8,0,2,1.2,3,'#947252');
+      sign('TOOLS / SERVICE',6,-6.6);
+    }else if(theme==='school'){
+      prop('FH_navigation_board',4,-7.4,6,1.8,.16,'#315d65',2.1,false);
+      for(const x of [-6,6])for(const z of [-1,2])prop('FH_training_desk',x,z,2.6,.9,1.3,'#9b7e55');
+      sign('NAVIGATION TRAINING',4,-7.1,2.8);
+    }else if(theme==='diner'){
+      for(const z of [-1,3]){
+        prop('FH_table',6,z,2,.75,1.5,'#8f684b');
+        for(const x of [4.4,7.6])prop('FH_diner_seat',x,z,.65,.7,.8,'#a65047');
+      }
+      prop('FH_chowder_counter',5,-5,5,1.1,1.5,'#9e6250');
+      sign('CHOWDER / CAFE',5,-6.6);
+    }else if(theme==='clinic'){
+      prop('FH_exam_bed',6,-2,2.2,.85,3.4,'#dae9ea');
+      prop('FH_exam_pillow',6,-3,.9,.2,.6,'#ffffff',.98,false);
+      prop('FH_medical_cabinet',8,-6,2,2,1,'#b1cfcd');
+      sign('EXAM ROOM',6,-6.6);
+    }else if(theme==='home'){
+      prop('FH_bed_frame',6,-3,3,.55,4,'#785d45');
+      prop('FH_bed_linen',6,-3,2.9,.25,3.9,'#e8eee8',.68,false);
+      prop('FH_wardrobe',8,2,1.8,2.5,2,'#826b53');
+      prop('FH_sofa',-7,1,2.6,.85,1.4,'#467782');
+      sign('RESIDENT WARDROBE',7,2,2.9);
+    }else{
+      prop('FH_file_cabinet',8,-5,1.4,2.1,1.4,'#657980');
+      prop('FH_meeting_table',6,1,3,.9,2,'#8c7253');
+      sign('PUBLIC SERVICES',5,-6.6);
+    }
+    const stations=actions.map((a,i)=>{
+      const x=-3+i*3,z=-2.6;
+      sign(a.label,x,z,2.3);
+      return {id:a.id,type:'harbor-service',service:a.id,roomId:id,
+        label:a.label,pos:new THREE.Vector3(o.x+x,0,o.z+z)};
+    });
+    byId[id]={id,name,offset:o,group:r.group,spawn:r.spawn,exit:r.exit,colliders:r.colliders,
+      avatars:[avatar],npcSlot:'npc_basic_01',stations,
+      npcs:[{name:npc,role:'harbor-host',dialogue:'harbor-host',roomId:id,
+        pos:new THREE.Vector3(o.x-5,0,o.z-3.8)}]};
+  }
 
   const setActive = (id = null) => {
     let found = false;
