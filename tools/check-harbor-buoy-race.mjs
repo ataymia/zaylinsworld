@@ -14,7 +14,7 @@ assert(boardHarborBoat(state).ok);
 const rentalMoney=state.money;
 const s=beginBuoyRace(state);assert(!s.error);
 assert.equal(tickBuoyRace(state,s,.05,HARBOR_BOAT_DOCK).type,'running');
-for(const dt of [0,-.05,NaN,Infinity,undefined]){
+for(const dt of [0,-.05,NaN,Infinity,undefined,null,true,false,'0.05',[],[.05],{},Symbol('frame')]){
  const before=s.seconds;
  assert.equal(tickBuoyRace(state,s,dt,BUOY_RACE_CHECKPOINTS[0]).type,'running');
  assert.equal(s.index,0);assert.equal(s.seconds,before);
