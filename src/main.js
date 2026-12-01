@@ -36,6 +36,7 @@ import {createHarborBuoyCourse} from './world/HarborBuoyCourse.js';
 import {createHarborWaterTraffic} from './world/HarborWaterTraffic.js';
 import {ensureHarborRaceRecord,beginBuoyRace,tickBuoyRace,abortBuoyRace,BUOY_RACE_CHECKPOINTS} from './runtime/HarborBuoyRace.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
+import {townParkingSites} from './config/townParkingPlan.js';
 import { preloadVehicles, swapVehicleVisual, TRAFFIC_FLEET, DRIVABLE_DEFAULT, DEALER_FLEET } from './vehicleKit.js';
 import { buildCity, colliders as cityColliders } from './world.js';
 import { buildInteriors, DEALER_CARS, JEWELRY_STOCK, GEAR_STOCK } from './interiors.js';
@@ -297,6 +298,7 @@ let policeUnits = [];          // foot cops: { av, health, busted }
 let policeCars = [];           // patrol cruisers (heavier mass, can be stolen)
 let policePools = null;        // named live pools for reusable officers and pursuit cruisers
 let parkedCruisers = [];       // HQ cruisers parked at the police post (stealable)
+let parkedCivilianCars = [];   // marked parking stalls, not free re-entry vehicles
 let abandonedCars = [];        // cars the player stole then stepped out of (re-enterable)
 let policePost = null;         // { deskPos, faceDir } from buildCity (Phase 3J)
 let policeAccum = 0;           // spawn pacing
@@ -363,6 +365,26 @@ function createLiveTownTraffic(count, largeWorldActive) {
        ...createTraffic(scene, serviceCount, STARTER_TOWN_SERVICE_TRAFFIC_ROUTES)]
     : createTraffic(scene, count);
   return [...starterTraffic, ...createTraffic(scene, HARBOR_TRAFFIC_COUNT, HARBOR_TRAFFIC_LOOPS)];
+}
+
+function createParkedTownCars(largeWorldActive){
+  const parked=[];
+  const colors=['#b9bdc2','#245e86','#934739','#3e474f','#d8cfb0','#507369'];
+  for(const site of townParkingSites({starter:largeWorldActive})){
+    const bounds=site.town==='fishing-harbor'?harborWorld.colliders:cityColliders;
+    if(bounds.some(b=>site.x+2.8>b.min.x&&site.x-2.8<b.max.x&&site.z+3.2>b.min.z&&site.z-3.2<b.max.z))continue;
+    const v=createDrivableCar(scene,site.x,site.z,colors[parked.length%colors.length]);
+    v.g.rotation.y=site.yaw;v.parked=true;v.fuel=80;v.hasDriver=false;
+    v.parkingId=site.id;parked.push(v);
+    // Keep the parking spot visible, even if someone drives the vehicle away.
+    const stripeMat=new THREE.MeshBasicMaterial({color:'#dedbd0'});
+    for(const side of [-1,1]){
+      const stripe=new THREE.Mesh(new THREE.BoxGeometry(.13,.02,5.8),stripeMat);
+      stripe.position.set(site.x+side*2.35,.09,site.z);scene.add(stripe);
+    }
+  }
+  debug.set('parkedCivilianCars',parked.length);
+  return parked;
 }
 
 const dialogueRuntime = new DialogueRuntime({
@@ -463,6 +485,7 @@ function enterWorld() {
     abandonedCars = [];                       // fresh city → no previously-stolen parked cars
     car = createDrivableCar(scene, 13, 3);
     harborWorld = buildFishingHarbor(scene);
+    parkedCivilianCars = createParkedTownCars(largeWorldActive);
     harborRentalBoat = createHarborRentalBoat(scene);
     harborRescueVisual=createHarborRescueVisual(scene);
     harborBuoyCourse = createHarborBuoyCourse(scene);
@@ -1307,7 +1330,7 @@ async function applyVehicleModels() {
   } catch (e) { console.warn('[vehicles] preload failed:', e); return; }
   // varied traffic
   let trafficGlb = 0;
-  traffic.forEach((c, i) => {
+  [...traffic,...parkedCivilianCars].forEach((c, i) => {
     if (swapVehicleVisual(c, c.vehicleKit || TRAFFIC_FLEET[i % TRAFFIC_FLEET.length])) trafficGlb++;
   });
   // Restore the player's saved active vehicle body. A new or legacy starter
@@ -2632,7 +2655,7 @@ function nearestStealable() {
   // EVERY car on the street is stealable — traffic, patrol units, the cruisers
   // parked at the police post, AND cars the player already stole and parked
   // (so a stolen ride can be re-entered after stepping out).
-  const pool = [...traffic, ...policeCars, ...parkedCruisers, ...abandonedCars];
+  const pool = [...traffic, ...parkedCivilianCars, ...policeCars, ...parkedCruisers, ...abandonedCars];
   for (const c of pool) {
     if (c.g.visible === false) continue;
     const d = c.g.position.distanceTo(pp);
@@ -2698,6 +2721,8 @@ function enterCar(vehicle = car, opts = {}) {
     const aidx = abandonedCars.indexOf(vehicle);
     const reEnter = aidx >= 0 || vehicle.stolen;
     if (aidx >= 0) abandonedCars.splice(aidx, 1);
+    const parkedIndex=parkedCivilianCars.indexOf(vehicle);
+    if(parkedIndex>=0)parkedCivilianCars.splice(parkedIndex,1);
     const idx = traffic.indexOf(vehicle);
     if (idx >= 0) traffic.splice(idx, 1);
     const pidx = policeCars.indexOf(vehicle);
@@ -3602,6 +3627,7 @@ function updateVehicleCollisions(dt) {
 
   const cars = [];
   for (const c of traffic) if (c.g.visible !== false) cars.push(c);
+  for (const c of [...parkedCivilianCars,...abandonedCars]) if(c.g.visible!==false)cars.push(c);
   for (const c of policeCars) cars.push(c);     // patrol cars collide & shove too
   if (car && !inCar) cars.push(car);           // parked drivable car is a solid obstacle
   if (inCar && drivingVehicle && !cars.includes(drivingVehicle)) cars.push(drivingVehicle);  // the car you drive collides too
@@ -6533,7 +6559,7 @@ function animate() {
     }
     // braking obstacles: other traffic + the player + the parked drivable car
     const trafficObstacles = [];
-    for (const c of traffic) if (c.g.visible !== false) trafficObstacles.push(c.g.position);
+    for (const c of [...traffic,...parkedCivilianCars,...abandonedCars]) if (c.g.visible !== false) trafficObstacles.push(c.g.position);
     if (player && !inCar) trafficObstacles.push(player.group.position);
     if (car && !inCar) trafficObstacles.push(car.g.position);
     if (inCar && drivingVehicle) trafficObstacles.push(drivingVehicle.g.position);

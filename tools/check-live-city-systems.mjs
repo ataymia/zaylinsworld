@@ -25,6 +25,8 @@ import {
 } from '../src/world/DistrictMassing.js';
 import { RoadNetwork } from '../src/world/RoadNetwork.js';
 import {buildNeighborhoodArchitecture} from '../src/world/NeighborhoodArchitecture.js';
+import {townParkingSites,parkingRoadClear} from '../src/config/townParkingPlan.js';
+import {HARBOR_ROUTES,FISHING_HIGHWAY} from '../src/config/fishingHarborPlan.js';
 import {
   STARTER_TOWN_ROADSIDE_PLAN,
   buildStarterTownRoadsideLayer,
@@ -32,6 +34,10 @@ import {
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const roadNetwork = new RoadNetwork(STARTER_TOWN_RUNTIME_PLAN.routes);
+const parking=townParkingSites();
+assert(parking.filter(s=>s.town==='starter-town').length>=12);
+assert(parking.filter(s=>s.town==='fishing-harbor').length>=8);
+for(const p of parking)assert(parkingRoadClear(p.x,p.z,p.town==='starter-town'?STARTER_TOWN_RUNTIME_PLAN.routes:[FISHING_HIGHWAY,...HARBOR_ROUTES]));
 const styles=['building_starter_house_a_v01','building_starter_townhouse_a_v01','building_starter_apartment_mid_a_v01','building_starter_warehouse_a_v01','building_starter_library_shell_a_v01','building_starter_rowshop_a_v01'];
 const signatures=new Set();
 for(const [i,name] of styles.entries()){

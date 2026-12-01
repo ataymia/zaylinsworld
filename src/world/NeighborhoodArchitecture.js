@@ -80,6 +80,8 @@ export function buildNeighborhoodArchitecture(name,variant=0){
    for(const g of normalized)g.dispose();
    for(const g of geometries)if(!normalized.includes(g))g.dispose();
  }
+ const bounds=new THREE.Box3().setFromObject(group);
+ for(const child of group.children)child.position.y-=bounds.min.y;
  group.userData.assetId='authored-neighborhood:'+name;
  group.userData.architectureStyle=name;
  return group;
