@@ -3193,6 +3193,7 @@ function deliverHarborCourierPackage(){
 function updateHarborCourierJob(dt,boatStep){
  if(!harborCourierSession)return;
  const boat=ensureBoatState(state);
+ harborBuoyCourse?.update(HARBOR_COURIER_STOPS[harborCourierSession.index]?.markerIndex??-1,performance.now()*.001);
  const result=tickHarborCourierShift(state,harborCourierSession,boat,dt,boatStep);
  if(result.type==='finished'){finishHarborCourierJob(result);return;}
  if(harborCourierSession)updateHarborCourierPanel(harborCourierSession,boat);
