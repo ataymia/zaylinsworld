@@ -133,6 +133,24 @@ assert.equal(timeoutResult.reason, 'timeout');
 assert.equal(timeoutResult.payout, 0);
 assert.equal(timeoutState.harborJobs.courier.lastDay, 8);
 
+for (const reason of ['timeout', 'cargo-damaged']) {
+  const lateState = defaultState();
+  readyBoat(lateState);
+  lateState.money = 0;
+  const late = startHarborCourierShift(lateState);
+  lateState.boating.x = HARBOR_COURIER_STOPS[0].x;
+  lateState.boating.z = HARBOR_COURIER_STOPS[0].z;
+  if (reason === 'timeout') late.timeLeft = 0;
+  else late.cargoCondition = 10;
+  const result = deliverHarborCourierStop(lateState, late, lateState.boating);
+  assert.equal(result.type, 'finished');
+  assert.equal(result.reason, reason);
+  assert.equal(result.score, 0);
+  assert.equal(result.payout, 0);
+  assert.equal(lateState.money, 0);
+  assert.equal(deliverHarborCourierStop(lateState, late, lateState.boating).type, 'inactive');
+}
+
 const successState = defaultState();
 successState.day = 9;
 successState.money = 0;
