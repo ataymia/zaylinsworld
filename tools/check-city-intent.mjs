@@ -195,7 +195,7 @@ assert.match(largeTown, /for \(const location of plan\.locations\)/);
 assert.match(controls, /this\.keys\.has\('shift'\)/);
 assert.match(main, /const canSprint = inp\.run && moving/);
 assert.equal((main.match(/enforceLiveStarterTownBoundary\(/g) || []).length >= 3, true);
-assert.match(main, /ensureTrafficCoverage\(traffic, cityObserver\)/);
+assert.match(main, /ensureTrafficCoverage\(traffic, cityObserver,/);
 assert.match(main, /applyNpcSkins\(\[sanitationNpc\], renderer\)/);
 assert.match(main, /DENISE • SANITATION/);
 assert.match(main, /upgradeSanitationDumpster/);

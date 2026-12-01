@@ -24,6 +24,7 @@ import {
   massingPlacementsForParcel,
 } from '../src/world/DistrictMassing.js';
 import { RoadNetwork } from '../src/world/RoadNetwork.js';
+import {buildNeighborhoodArchitecture} from '../src/world/NeighborhoodArchitecture.js';
 import {
   STARTER_TOWN_ROADSIDE_PLAN,
   buildStarterTownRoadsideLayer,
@@ -31,6 +32,17 @@ import {
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const roadNetwork = new RoadNetwork(STARTER_TOWN_RUNTIME_PLAN.routes);
+const styles=['building_starter_house_a_v01','building_starter_townhouse_a_v01','building_starter_apartment_mid_a_v01','building_starter_warehouse_a_v01','building_starter_library_shell_a_v01','building_starter_rowshop_a_v01'];
+const signatures=new Set();
+for(const [i,name] of styles.entries()){
+ const model=buildNeighborhoodArchitecture(name,i);
+ assert(model.children.length>=4,name+' needs distinct façade materials');
+ const bounds=new THREE.Box3().setFromObject(model);
+ assert(bounds.max.y>3&&bounds.min.y>=-.001);
+ const signature=model.children.map(c=>c.geometry.attributes.position.count).join(':');
+ assert(!signatures.has(signature),name+' must not clone another architectural type');
+ signatures.add(signature);
+}
 
 // Vehicles: use the full-town performance budgets and ensure the default tier
 // actually places traffic in view of the Dreamdrop arrival.

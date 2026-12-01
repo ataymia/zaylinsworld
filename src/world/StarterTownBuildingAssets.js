@@ -10,6 +10,10 @@ import * as THREE from 'three';
 import { assetRuntimeRegistry } from '../runtime/AssetRuntimeRegistry.js';
 import { loadRegisteredAsset } from '../assets.js';
 import { registerWorldObject } from '../worldCollision.js';
+import {buildNeighborhoodArchitecture} from './NeighborhoodArchitecture.js';
+import {RoadNetwork} from './RoadNetwork.js';
+import {STARTER_TOWN_RUNTIME_PLAN} from '../config/starterTownRuntimePlan.js';
+const frontageNetwork=new RoadNetwork(STARTER_TOWN_RUNTIME_PLAN.routes);
 
 const assetId = (name) => `library:buildings:zta-free-asset-factory:${name.replaceAll('_', '-')}`;
 
@@ -101,19 +105,17 @@ function fallbackBuilding(placement) {
 }
 
 async function loadTemplates(renderer) {
-  await assetRuntimeRegistry.load();
+  // Avoid the known geometry-cloned generated catalog for neighborhood shells.
   const names = [...new Set(Object.values(ASSET_POOLS).flat())];
   const templates = new Map();
-  await Promise.all(names.map(async (name) => {
-    const id = assetId(name);
-    const record = assetRuntimeRegistry.resolve(id);
-    if (!record || record.kind !== 'model') return;
-    const loaded = await loadRegisteredAsset(record.id, renderer);
-    const template = loaded?.scene ? normalizedTemplate(loaded.scene.clone(true)) : null;
-    if (!template) return;
-    template.userData.assetId = record.id;
-    templates.set(name, template);
-  }));
+  for(const name of names){
+    const model=buildNeighborhoodArchitecture(name,stableIndex(name,6));
+    const template=normalizedTemplate(model);
+    if(template){
+      template.userData.assetId=model.userData.assetId;
+      templates.set(name,template);
+    }
+  }
   return templates;
 }
 
@@ -126,9 +128,15 @@ function fitToPlacement(object, placement) {
   const footprintFit = rotate ? rotatedFit : straightFit;
   const heightFit = target.y / source.y;
   const scale = Math.max(0.01, Math.min(footprintFit * 0.92, heightFit * 1.12));
-  object.rotation.y = rotate ? Math.PI / 2 : 0;
-  object.scale.set(rotate ? target.z/source.x*0.92 : target.x/source.x*0.92, heightFit, rotate ? target.x/source.z*0.92 : target.z/source.z*0.92);
-  return { rotate, scale };
+  const nearest=frontageNetwork.nearest(placement.position);
+  const dx=(nearest?.point.x??placement.position.x)-placement.position.x;
+  const dz=(nearest?.point.z??placement.position.z)-placement.position.z;
+  const yaw=Math.abs(dx)>Math.abs(dz)?(dx>0?Math.PI/2:-Math.PI/2):(dz>=0?0:Math.PI);
+  const across=Math.abs(Math.sin(yaw))>.5;
+  object.rotation.y=yaw;
+  object.scale.set(across ? target.z/source.x*.92 : target.x/source.x*.92, heightFit,
+    across ? target.x/source.z*.92 : target.z/source.z*.92);
+  return { rotate:across, scale, yaw };
 }
 
 export async function buildStarterTownBuildingAssets({
@@ -139,7 +147,7 @@ export async function buildStarterTownBuildingAssets({
   const group = new THREE.Group();
   group.name = 'ZW_StarterTownProductionBuildings';
   const templates = await loadTemplates(renderer);
-  const report = { placed: 0, productionInstances: 0, fallbackInstances: 0, uniqueAssets: [] };
+  const report = { placed: 0, productionInstances: 0, fallbackInstances: 0, authoredNeighborhoodInstances:0, uniqueAssets: [] };
   const usedAssets = new Set();
 
   for (const placement of placements) {
@@ -168,6 +176,7 @@ export async function buildStarterTownBuildingAssets({
     report.placed += 1;
     if (template) {
       report.productionInstances += 1;
+      report.authoredNeighborhoodInstances += 1;
       usedAssets.add(template.userData.assetId);
     } else {
       report.fallbackInstances += 1;
