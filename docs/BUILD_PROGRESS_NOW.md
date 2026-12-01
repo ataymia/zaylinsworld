@@ -488,3 +488,8 @@ performance verification. Do not promote an art preview to "playable".
 
 - PR #90 courier terminal guards: Quality Gate and Runtime Foundation passed; merged at `7459a280d02f951e06c26a3cd6bf766d326e2e3b`.
 - Boatworks: repeated selection of the currently held wrong tool no longer resets the mistake latch. Regression added; CI and deployed/device QA pending.
+
+## December 1 buoy race frame integrity
+
+- PR #91 merged at `5290ca9b56c1b09df0d9a70417d6ccf1b5e6a99d` after Quality Gate and Validate Runtime Foundation succeeded.
+- Reject nonnumeric race frame durations before elapsed time or checkpoint advancement; regression covers coercible values and Symbol input. CI and deployed/device QA pending.
