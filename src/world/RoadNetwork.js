@@ -163,6 +163,25 @@ export class RoadNetwork {
       mesh.instanceMatrix.needsUpdate = true;
       group.add(mesh);
     }
+    // Round the asphalt joins of every bend so segment boxes do not leave
+    // triangular holes. This is deliberately the same road width as the route.
+    for(const [tier,segments] of byTier){
+      const bends=[];
+      for(const route of this.routes.values()){
+        if(route.tier!==tier)continue;
+        for(let i=1;i<route.points.length-1;i++){
+          const a=route.points[i-1],p=route.points[i],b=route.points[i+1];
+          const dx=p.x-a.x,dz=p.z-a.z,ex=b.x-p.x,ez=b.z-p.z;
+          if(Math.abs(dx*ez-dz*ex)<.001)continue;
+          bends.push({p,r:(route.width||this.tiers[tier]?.width||9)/2});
+        }
+      }
+      if(!bends.length)continue;
+      const join=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,.04,24),new THREE.MeshStandardMaterial({color:options.colors?.[tier]||palette[tier]||'#36383d',roughness:.94}),bends.length);
+      join.name='ZW_RoadBends_'+tier;join.receiveShadow=true;
+      bends.forEach(({p,r},i)=>{matrix.compose(new THREE.Vector3(p.x,(options.heightAt?.(p.x,p.z)||p.y||0)+(options.yOffset??.018)+.001,p.z),new THREE.Quaternion(),new THREE.Vector3(r,1,r));join.setMatrixAt(i,matrix);});
+      join.instanceMatrix.needsUpdate=true;group.add(join);
+    }
     // Dead ends have a paved turning head, not an abrupt rectangular cutoff.
     for(const route of this.routes.values()){
       if(!route.culDeSac)continue;

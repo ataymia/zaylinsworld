@@ -20,7 +20,7 @@ export function createLiveSky(){
  vec3 moon=normalize(vec3(-sunDir.x,max(.26,-sunDir.y),-sunDir.z));float md=max(dot(d,moon),0.);
  col+=vec3(.45,.55,.85)*smoothstep(.9992,.9997,md)*(1.-daylight);
  vec2 starUV=vec2(atan(d.z,d.x),asin(clamp(d.y,-1.,1.)))*180.;
- vec2 cell=floor(starUV);float stars=step(.993,hash(cell))*smoothstep(.20,.02,length(fract(starUV)-.5));
+ vec2 cell=floor(starUV);float stars=step(.993,hash(cell))*(1.-smoothstep(.02,.20,length(fract(starUV)-.5)));
  col+=stars*(1.-daylight)*smoothstep(.02,.2,h)*.85;
  if(d.y>.025){
  vec2 uv=d.xz/(d.y+.23)*3.2+vec2(clock*.005,clock*.002);

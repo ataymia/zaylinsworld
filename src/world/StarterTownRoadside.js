@@ -284,7 +284,7 @@ export function createStarterTownRoadsidePlan({
   placements.length = 0;
   // Sidewalks, curbs and guardrails must end at intersecting travel lanes.
   // Clip each long strip into continuous safe intervals, not floating slabs.
-  const stripTypes=new Set(['sidewalk','curb','guardrail','edge-line']);
+  const stripTypes=new Set(['sidewalk','curb','guardrail','edge-line','center-dash']);
   for(const p of filtered){
     if(!stripTypes.has(p.type)){placements.push(p);continue;}
     const half=(p.length||1)/2,step=1;
@@ -323,10 +323,10 @@ export function createStarterTownRoadsidePlan({
 
 function material(type) {
   const isLamp = type === 'streetlight-lamp';
-  const color = type.includes('line') || type.includes('dash') ? COLORS.lane
+  const color = type==='center-dash'?COLORS.center:type.includes('line') ? COLORS.lane
     : type.includes('crosswalk') ? COLORS.crosswalk
       : isLamp ? COLORS.lamp
-      : COLORS[type] || COLORS.sign;
+      : type==='streetlight-pole'?COLORS.pole:type==='sidewalk-cap'?COLORS.sidewalk:type==='curb-cap'?COLORS.curb:COLORS[type] || COLORS.sign;
   return new THREE.MeshStandardMaterial({
     color,
     roughness: isLamp ? 0.35 : 0.85,
@@ -338,6 +338,8 @@ function material(type) {
 
 function geometryFor(type) {
   if (type === 'sidewalk') return new THREE.BoxGeometry(1, 0.12, 1);
+  if(type==='sidewalk-cap')return new THREE.CylinderGeometry(.5,.5,.12,24);
+  if(type==='curb-cap')return new THREE.CylinderGeometry(.5,.5,.2,16);
   if (type === 'curb') return new THREE.BoxGeometry(1, 0.2, 1);
   if (type === 'center-dash' || type === 'edge-line' || type === 'crosswalk-stripe') return new THREE.BoxGeometry(1, 0.025, 1);
   if (type === 'guardrail') return new THREE.BoxGeometry(1, 0.42, 1);
@@ -357,6 +359,8 @@ function instanceTransform(placement, type, matrix) {
   if (type === 'sidewalk' || type === 'curb' || type === 'guardrail' || type === 'center-dash' || type === 'edge-line' || type === 'crosswalk-stripe') {
     scale.set(placement.width || 1, 1, placement.length || 1);
   }
+  if(type==='sidewalk-cap'||type==='curb-cap')scale.set(placement.width||1,1,placement.width||1);
+  if(['center-dash','edge-line','crosswalk-stripe'].includes(type))position.y+=.055;
   if (type === 'bench') position.y += .275;
   if (type === 'bin') position.y += .45;
   if (type === 'bike-rack') position.y += .375;
@@ -412,7 +416,34 @@ export function buildStarterTownRoadsideLayer({
     if (placement.type === 'streetlight') {
       expanded.push({ ...placement, type: 'streetlight-pole' });
       expanded.push({ ...placement, type: 'streetlight-lamp' });
-    } else expanded.push(placement);
+    } else {
+      expanded.push(placement);
+      // Rounded end caps are separate meshes with their real radius, never an
+      // elongated circle scaled by an entire street length.
+      if(['sidewalk','curb'].includes(placement.type)){
+        const w=placement.width||1,yaw=placement.rotationY||0;
+        const inset=Math.max(0,(placement.length-w)/2);
+        for(const side of [-1,1])expanded.push({...placement,id:placement.id+':cap:'+side,type:placement.type+'-cap',
+          x:placement.x+Math.sin(yaw)*inset*side,z:placement.z+Math.cos(yaw)*inset*side,width:w});
+      }
+    }
+  }
+  // Arc curbs at the turning heads; omit the opening where the approach joins.
+  const arcNetwork=new RoadNetwork(STARTER_TOWN_RUNTIME_PLAN.routes);
+  for(const route of arcNetwork.routes.values()){
+    if(!route.culDeSac)continue;
+    const p=route.points.at(-1),before=route.points.at(-2),width=route.width||9,r=width*.76;
+    const toward=Math.atan2(before.x-p.x,before.z-p.z);
+    for(let i=0;i<48;i++){
+      const angle=i*Math.PI*2/48;
+      const diff=Math.atan2(Math.sin(angle-toward),Math.cos(angle-toward));
+      if(Math.abs(diff)<.86)continue;
+      for(const [type,offset,w] of [['curb',.22,.30],['sidewalk',1.65,2.5]]){
+        const radius=r+offset,x=p.x+Math.sin(angle)*radius,z=p.z+Math.cos(angle)*radius;
+        if(!safeRoadsidePoint(x,z,arcNetwork,w/2+.15))continue;
+        expanded.push({id:'turnaround:'+route.id+':'+type+':'+i,type,x,z,y:(heightAt?.(x,z)||0)+(type==='curb'?.09:.035),width:w,length:2*Math.PI*radius/48*1.03,rotationY:angle+Math.PI/2});
+      }
+    }
   }
   const byType = new Map();
   for (const placement of expanded) {
