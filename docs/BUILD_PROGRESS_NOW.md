@@ -510,3 +510,7 @@ performance verification. Do not promote an art preview to "playable".
 
 - End courier work without wages if a rental expires during a shift, including direct delivery attempts. Owned boats remain eligible. Ignore malformed speed values in cargo wear calculation.
 - Regression covers midnight crossing via tick and direct delivery. Deployed QA remains outstanding.
+
+## December 1 Marina Buoy Run rental eligibility
+
+- Require current-day rental or ownership at race start and throughout the race; abort expired rentals without payout or record changes. Regression coverage includes renewal, midnight before final checkpoint and owned-boat replay. CI and deployed/device QA pending.

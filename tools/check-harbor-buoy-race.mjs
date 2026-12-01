@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {defaultState} from '../src/state.js';
-import {boardHarborBoat,HARBOR_BOAT_DOCK} from '../src/runtime/HarborBoatLife.js';
+import {boardHarborBoat,dockHarborBoat,HARBOR_BOAT_DOCK} from '../src/runtime/HarborBoatLife.js';
 import {MARINE_CERTIFICATE_ID} from '../src/runtime/MarineAcademyLife.js';
 import {BUOY_RACE_CHECKPOINTS,BUOY_RACE_TIME_LIMIT,validBuoyRaceCourse,
  beginBuoyRace,tickBuoyRace,abortBuoyRace,normalizeHarborRaceRecord}
@@ -44,12 +44,15 @@ for(const mark of BUOY_RACE_CHECKPOINTS){
 }
 assert.equal(state.money,earned);
 state.day++;
+assert.equal(beginBuoyRace(state).error,'service-required');
+assert(dockHarborBoat(state).ok);assert(boardHarborBoat(state).ok);
 const nextDay=beginBuoyRace(state);assert(!nextDay.error);
 for(const mark of BUOY_RACE_CHECKPOINTS){
  const outcome=tickBuoyRace(state,nextDay,.05,mark);
  if(outcome.type==='finished')assert(outcome.payout>0);
 }
 const rollbackMoney=state.money, paidDay=state.harborRace.lastPaidDay;
+state.boating.owned=true; // Owned boats remain eligible across day changes.
 state.day--;
 const rollback=beginBuoyRace(state);
 for(const mark of BUOY_RACE_CHECKPOINTS){
@@ -138,3 +141,17 @@ for(const patch of [{index:-1},{index:6},{index:0.5},{seconds:NaN},{seconds:Infi
  assert.equal(tickBuoyRace(state,broken,.05).type,'inactive');
  assert.equal(JSON.stringify(state.harborRace),before);assert.equal(state.money,cash);
 }
+
+// Expiration immediately before the final marker must not award a prize.
+const expiring=defaultState();assert(boardHarborBoat(expiring).ok);
+const expiredRace=beginBuoyRace(expiring);assert(!expiredRace.error);
+for(const mark of BUOY_RACE_CHECKPOINTS.slice(0,-1))tickBuoyRace(expiring,expiredRace,.05,mark);
+const beforeExpiry=JSON.stringify(expiring.harborRace), expiryCash=expiring.money;
+expiring.day++;
+assert.equal(tickBuoyRace(expiring,expiredRace,.05,BUOY_RACE_CHECKPOINTS.at(-1)).type,'aborted');
+assert.equal(tickBuoyRace(expiring,expiredRace,.05).type,'inactive');
+assert.equal(expiring.money,expiryCash);
+assert.equal(JSON.stringify(expiring.harborRace),beforeExpiry);
+assert.equal(beginBuoyRace(expiring).error,'service-required');
+assert(dockHarborBoat(expiring).ok);assert(boardHarborBoat(expiring).ok);
+assert(!beginBuoyRace(expiring).error);

@@ -27,13 +27,16 @@ export function validBuoyRaceCourse(){
  return BUOY_RACE_CHECKPOINTS.every(c=>c.x>=HARBOR_WATER_BOUNDS.minX&&c.x<=HARBOR_WATER_BOUNDS.maxX
   &&c.z>=HARBOR_WATER_BOUNDS.minZ&&c.z<=HARBOR_WATER_BOUNDS.maxZ&&!boatObstructed(c));
 }
+const raceDay=state=>Math.max(1,count(state.day));
+const eligibleBoat=(state,b)=>b.owned===true||b.rentalDay===raceDay(state);
 export function beginBuoyRace(state){
  const b=state.boating;
  if(!b?.riding)return {error:'not-aboard'};
  if(!canDockBoat(b))return {error:'start-at-marina'};
+ if(!eligibleBoat(state,b))return {error:'service-required'};
  if(!Number.isFinite(b.fuel)||!Number.isFinite(b.hull)||b.fuel<3||b.hull<15)return {error:'service-required'};
  ensureHarborRaceRecord(state);
- return {index:0,seconds:0,day:Math.max(1,count(state.day)),finished:false};
+ return {index:0,seconds:0,day:raceDay(state),finished:false};
 }
 export function abortBuoyRace(session){
  if(!session||session.finished)return {type:'inactive'};
@@ -57,6 +60,7 @@ function finalizeRace(state,session,completed){
 export function tickBuoyRace(state,session,dt,position=state.boating){
  if(!session||session.finished)return {type:'inactive'};
  if(!state.boating?.riding)return abortBuoyRace(session);
+ if(!eligibleBoat(state,state.boating))return abortBuoyRace(session);
  if(!Number.isInteger(session.index)||session.index<0||session.index>=BUOY_RACE_CHECKPOINTS.length||!Number.isFinite(session.seconds)||session.seconds<0){
   session.finished=true;return {type:'invalid'};
  }
