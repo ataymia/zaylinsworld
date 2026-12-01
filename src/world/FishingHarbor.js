@@ -51,6 +51,30 @@ function roadSurface(group,route){
  }
  return count;
 }
+// Sidewalks are derived from the same road contracts as traffic. Break them
+// before intersecting pavement instead of placing gray slabs across junctions.
+function harborSidewalks(group){
+ const sites=[],dummy=new THREE.Object3D(),roads=HARBOR_ROUTES;
+ const distance=(x,z,a,b)=>{
+  const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));
+  return Math.hypot(x-a.x-dx*t,z-a.z-dz*t);
+ };
+ for(const r of roads.filter(r=>['local','main'].includes(r.tier)))for(let i=1;i<r.points.length;i++){
+  const a=r.points[i-1],b=r.points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+  if(len<8)continue;
+  for(let t=4;t<len-4;t+=8)for(const side of [-1,1]){
+   const off=r.width/2+1.8,x=a.x+dx*t/len-dz/len*side*off,z=a.z+dz*t/len+dx/len*side*off;
+   if(roads.some(o=>o.id!==r.id&&o.points.slice(1).some((q,k)=>distance(x,z,o.points[k],q)<o.width/2+5)))continue;
+   if(HARBOR_PRODUCTION_SPECS.some(p=>p.name.startsWith('building_')&&Math.hypot(x-p.x,z-HARBOR_SHIFT_Z-p.z)<Math.hypot(p.w,p.d)/2+3))continue;
+   sites.push({x,z:z-HARBOR_SHIFT_Z,yaw:Math.atan2(dx,dz)});
+  }
+ }
+ const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2.8,.12,8.05),concrete,sites.length);
+ mesh.name='FH_ConnectedSidewalks';mesh.receiveShadow=true;
+ sites.forEach((p,i)=>{dummy.position.set(p.x,.07,p.z);dummy.rotation.y=p.yaw;dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+ mesh.instanceMatrix.needsUpdate=true;group.add(mesh);
+ return sites.length;
+}
 function pier(group,x,id,length=320){
  // Shore at -5380. Pier spans from land at -5330 into the ocean.
  const end=-5330-length;
@@ -175,26 +199,38 @@ function decorate(group,colliders){
  }
  trunk.count=placed;crown.count=placed;trunk.instanceMatrix.needsUpdate=true;crown.instanceMatrix.needsUpdate=true;
  group.add(trunk,crown);
- // Unnamed residential fishing cottages outside frontage lanes.
+ // Residential lots follow named road frontage with short access walks.
  const homeColors=['#b5c5b3','#a7b8bd','#d6bd99','#c6b1a4'];
  let houses=0;
- for(let row=0;row<8;row++)for(let col=0;col<33;col++){
-   if(houses>=80)break;
-   const x=-1025+col*64,z=-4270-row*142;
-   if(z<-5130||Math.abs(x)<75||Math.abs(x+310)<75||Math.abs(x-320)<75||Math.abs(x-820)<75)continue;
-   if(!roadClearAt(x,z,11,10,6))continue;
-   if(!actionClearAt(x,z,75)||!landmarkClearAt(x,z,11.5,10.5)||
-      occupiedAt(colliders,x,z,11.5,10.5,5)||
-      treeSites.some(t=>Math.abs(t.x-x)<17 && Math.abs(t.z-z)<16))continue;
-   const w=16,d=13,h=5.8;
-   block(group,'FH_cottage_'+houses,x,h/2,z,w,h,d,mat(homeColors[(row+col)%homeColors.length]));
-   block(group,'FH_cottage_roof_'+houses,x,h+0.4,z,w+1,0.75,d+1,mat('#57646c'));
-   // Each home gets a yard, front walk and porch, instead of floating alone in grass.
-   block(group,'FH_yard_'+houses,x,-.012,z,34,.035,31,grass);
-   block(group,'FH_front_walk_'+houses,x,.025,z+14,2.2,.05,8,concrete);
+ const sites=[];
+ const residentialRoutes=HARBOR_ROUTES.filter(r=>['saltgrass-bend','seaglass-crescent','oyster-court','driftwood-court','west-wharf-road','tackle-lane','sea-glass-way','east-quay-street'].includes(r.id));
+ // Place front doors on the road-facing side, with consistent lot setbacks.
+ for(const route of residentialRoutes)for(let j=1;j<route.points.length;j++){
+   const a=route.points[j-1],b=route.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+   if(len<24)continue;
+   const nx=-dz/len,nz=dx/len;
+   for(let t=24;t<len-18;t+=37)for(const side of [-1,1]){
+     const curb=route.width/2+21;
+     const x=a.x+dx*t/len+nx*side*curb,z=a.z+dz*t/len+nz*side*curb-HARBOR_SHIFT_Z;
+     if(z<-5130||z>-4140)continue;
+     sites.push({x,z,yaw:Math.atan2(-nx*side,-nz*side),frontX:-nx*side,frontZ:-nz*side});
+   }
+ }
+ for(const site of sites){
+   if(houses>=110)break;
+   const {x,z,yaw,frontX,frontZ}=site,w=16,d=13,h=5.8;
+   if(!roadClearAt(x,z,11,10,4)||!actionClearAt(x,z,50)||!landmarkClearAt(x,z,11.5,10.5)||
+      occupiedAt(colliders,x,z,15,14,5)||treeSites.some(t=>Math.hypot(t.x-x,t.z-z)<14))continue;
+   const body=block(group,'FH_cottage_'+houses,x,h/2,z,w,h,d,mat(homeColors[houses%homeColors.length]));
+   body.userData.frontageYaw=yaw;body.rotation.y=yaw;
+   const roof=block(group,'FH_cottage_roof_'+houses,x,h+.4,z,w+1,.75,d+1,mat('#57646c'));roof.rotation.y=yaw;
+   const yard=block(group,'FH_yard_'+houses,x,-.012,z,26,.035,26,grass);yard.rotation.y=yaw;
+   const walk=block(group,'FH_front_walk_'+houses,x+frontX*13,.025,z+frontZ*13,2.1,.05,12,concrete);
+   walk.rotation.y=yaw;
+   const hw=Math.abs(Math.cos(yaw))*w/2+Math.abs(Math.sin(yaw))*d/2;
+   const hd=Math.abs(Math.sin(yaw))*w/2+Math.abs(Math.cos(yaw))*d/2;
    houses++;
-   colliders.push(new THREE.Box3(new THREE.Vector3(x-w/2,0,z-d/2),
-     new THREE.Vector3(x+w/2,h+1,z+d/2)));
+   colliders.push(new THREE.Box3(new THREE.Vector3(x-hw,0,z-hd),new THREE.Vector3(x+hw,h+1,z+hd)));
  }
  // Include trunks as collision objects; crowns remain nonblocking.
  for(const t of treeSites)colliders.push(new THREE.Box3(
@@ -242,6 +278,7 @@ export function buildFishingHarbor(scene){
    businessColliders.set(action.id,colliders[colliders.length-1]);
  }
  const decoration=decorate(group,colliders);
+ const sidewalks=harborSidewalks(group);
  const people=[]; // real scheduled avatars now own Harbor population; no mannequin duplicates
  const signals=buildHarborSignals(group);
  let elapsed=0;
@@ -256,7 +293,7 @@ export function buildFishingHarbor(scene){
  group.userData.report={playable:true,id:'fishing-harbor',roadSegments:roadCount,
    productionAssetsPlanned:HARBOR_PRODUCTION_SPECS.length,productionAssetsLoaded:0,
    businesses:8,fishingSpots:FISHING_SPOTS.length,pedestrians:people.length,
-   trafficSignals:signals.nodes.length,...decoration};
+   trafficSignals:signals.nodes.length,sidewalkSegments:sidewalks,...decoration};
  // Clear regional visual identity: the ocean is broad and distinctly lower
  // than the land. Players approach into visible sea with a lighthouse landmark.
  // The shoreline remains north of the waterfront, not through a drivable lane.

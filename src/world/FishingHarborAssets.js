@@ -133,15 +133,14 @@ async function addRealNeighborhoods(group,renderer,report){
  // Replace each geometrically cleared primitive cottage at ITS existing
  // gameplay-safe position. No new unvalidated footprints or save identifiers.
  const cottages=group.children.filter(child=>/^FH_cottage_\d+$/.test(child.name));
- const homeName='building_harbor_waterfront_house_a_v01';
- const homePath=harborModelPath(homeName,'building_shell');
+ // A single model is not appropriate for every residential parcel.
  // Do not load the same cloned cottage GLB for every residential lot.
  report.neighborhoodHomes=0;
  { // Native cottage architecture is available even if the older GLB fails.
   for(let i=0;i<cottages.length;i++){
    const old=cottages[i];
    const native=buildNeighborhoodArchitecture('building_starter_house_'+['a','b','c'][i%3]+'_v01',i%6);
-   const model=fit(native,{id:'neighborhood-'+i,name:'building_harbor_cottage',w:16,d:13,h:WORLD_SCALE.cottageHeight,rot:i%4===0?Math.PI:0,
+   const model=fit(native,{id:'neighborhood-'+i,name:'building_harbor_cottage',w:16,d:13,h:WORLD_SCALE.cottageHeight,rot:old.userData.frontageYaw??0,
     x:old.position.x,z:old.position.z});
    if(!model)continue;
    group.add(model);

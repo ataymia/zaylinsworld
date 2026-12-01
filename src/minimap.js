@@ -10,7 +10,7 @@
 import { ROAD, LANDMARKS } from './config/mapConfig.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
 import { ROAD_TIERS, DISTRICTS as WORLD_TOWNS, CONNECTIONS as WORLD_CONNECTIONS } from './config/worldMapPlan.js';
-import { ALL_FISHING_ROUTES, HARBOR_BOUNDS, HARBOR_SHORE_Z, inFishingHarbor, onFishingHighway } from './config/fishingHarborPlan.js';
+import { ALL_FISHING_ROUTES, HARBOR_BOUNDS, HARBOR_SHORE_Z, HARBOR_LOCATIONS, FISHING_SPOTS, inFishingHarbor, onFishingHighway } from './config/fishingHarborPlan.js';
 import {STARTER_TOWN_RENDER_PARCELS} from './config/starterTownParcelPlan.js';
 
 let canvas = null, ctx = null, expanded = false;
@@ -308,6 +308,15 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
     ctx.fillRect(px(HARBOR_BOUNDS.minX),py(HARBOR_SHORE_Z),
       (HARBOR_BOUNDS.maxX-HARBOR_BOUNDS.minX)*scale,
       (HARBOR_SHORE_Z-HARBOR_BOUNDS.minZ)*scale*-1);
+    // Waterfront structures are drawn at their actual playable positions.
+    ctx.fillStyle='#a38c6d';
+    ctx.fillRect(px(-740),py(-2758),1500*scale,27*scale);
+    for(const p of FISHING_SPOTS){
+      ctx.fillStyle='#b59b76';ctx.fillRect(px(p.x-9.5),py(-2730),19*scale,(p.z-35+2730)*scale);
+    }
+    for(const p of HARBOR_LOCATIONS){
+      ctx.fillStyle='#738b8c';ctx.fillRect(px(p.x-17),py(p.z-13),34*scale,26*scale);
+    }
     for(const parcel of STARTER_TOWN_RENDER_PARCELS){
       const {x,z,w,d}=parcel.bounds;
       const green=['park','recreation','park-support','purposeful-empty'].includes(parcel.type);
