@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { loadModel } from '../assets.js';
 import {harborModelPath} from '../config/curatedHarborAssets.js';
-import {HARBOR_ROUTES,HARBOR_SHIFT_Z,HARBOR_ACTIONS} from '../config/fishingHarborPlan.js';
+import {HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_SHIFT_Z,HARBOR_ACTIONS} from '../config/fishingHarborPlan.js';
 
 // Coordinates are Harbor's AUTHORING-space coordinates. The parent town group
 // applies any world-location offset, so old site IDs never lose their positions.
@@ -115,7 +115,7 @@ export function harborStreetlightSites(limit=64) {
       z:a.z+dz*t+side*dx/len*offset};
     if(HARBOR_ACTIONS.some(site=>Math.hypot(site.x-world.x,site.z-world.z)<22))continue;
     let safe=true;
-    for(const other of HARBOR_ROUTES){
+    for(const other of [FISHING_HIGHWAY,...HARBOR_ROUTES]){
      for(let k=1;k<other.points.length;k++){
       if(pointToSegmentDistance(world,other.points[k-1],other.points[k])
          <other.width/2+4.2){safe=false;break;}
@@ -123,6 +123,7 @@ export function harborStreetlightSites(limit=64) {
      if(!safe)break;
     }
     if(!safe)continue;
+    if(HARBOR_PRODUCTION_SPECS.some(spec=>Math.hypot(spec.x-world.x,spec.z+HARBOR_SHIFT_Z-world.z)<Math.hypot(spec.w,spec.d)/2+4))continue;
     if(result.some(site=>Math.hypot(site.x-world.x,site.z+HARBOR_SHIFT_Z-world.z)<30))continue;
     result.push({x:world.x,z:world.z-HARBOR_SHIFT_Z,rot:Math.atan2(dx,dz)});
     if(result.length>=limit)return result;

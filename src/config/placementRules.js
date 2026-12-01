@@ -44,26 +44,21 @@ export function clearOfRoads(x, z, margin = 0.4) {
 // Nudge a point off the nearest road band if it accidentally lands in a lane.
 // Returns a new {x,z} guaranteed clear of roads (or the input if already clear).
 export function pushOffRoad(x, z, margin = ROAD_CLEAR + 0.3) {
-  if (clearOfRoads(x, z, 0.3)) return { x, z };
-  let bestX = x, bestZ = z, bestD = Infinity;
+  // A one-axis displacement fails at road crossings. Search both axes.
   const half = ROAD.width / 2;
-  for (const oz of ROAD.hz) {
-    if (Math.abs(x) > ROAD.extent + half) continue;
-    for (const s of [-1, 1]) {
-      const nz = oz + s * margin;
-      const d = Math.abs(nz - z);
-      if (d < bestD) { bestD = d; bestX = x; bestZ = nz; }
-    }
+  const offset = Math.max(half + 0.31, Number.isFinite(margin) ? margin : ROAD_CLEAR + 0.3);
+  const clearance = offset-half-.01;
+  if (clearOfRoads(x,z,clearance)) return {x,z};
+  const extent = ROAD.extent + half + clearance + .01;
+  const xs=[x,-extent,extent,...ROAD.vx.flatMap(v=>[v-offset,v+offset])];
+  const zs=[z,-extent,extent,...ROAD.hz.flatMap(v=>[v-offset,v+offset])];
+  let best=null,distance=Infinity;
+  for(const nx of xs)for(const nz of zs){
+    if(!clearOfRoads(nx,nz,clearance))continue;
+    const d=Math.hypot(nx-x,nz-z);
+    if(d<distance){best={x:nx,z:nz};distance=d;}
   }
-  for (const ox of ROAD.vx) {
-    if (Math.abs(z) > ROAD.extent + half) continue;
-    for (const s of [-1, 1]) {
-      const nx = ox + s * margin;
-      const d = Math.abs(nx - x);
-      if (d < bestD) { bestD = d; bestX = nx; bestZ = z; }
-    }
-  }
-  return { x: bestX, z: bestZ };
+  return best||{x:extent,z:extent};
 }
 
 // Is the point inside (or near) a building footprint? Builders use this to avoid
