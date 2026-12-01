@@ -20,6 +20,7 @@ export function normalizeHarborJobsState(source={}){
  const entry=root.market&&typeof root.market==='object'?root.market:{};
  const bait=root.baitShop&&typeof root.baitShop==='object'?root.baitShop:{};
  const maintenance=root.boatMaintenance&&typeof root.boatMaintenance==='object'?root.boatMaintenance:{};
+ const courier=root.courier&&typeof root.courier==='object'?root.courier:{};
  return {...root,market:{
   shifts:nonnegative(entry.shifts),totalEarnings:nonnegative(entry.totalEarnings),
   lastScore:Math.min(4,nonnegative(entry.lastScore)),
@@ -47,6 +48,16 @@ export function normalizeHarborJobsState(source={}){
   lastQuality:Math.min(100,nonnegative(maintenance.lastQuality)),
   lastDay:Number.isInteger(maintenance.lastDay)&&maintenance.lastDay>=1?maintenance.lastDay:null,
   totalRepairs:nonnegative(maintenance.totalRepairs),
+ },courier:{
+  shifts:nonnegative(courier.shifts),totalEarnings:nonnegative(courier.totalEarnings),
+  lastScore:Math.min(3,nonnegative(courier.lastScore)),
+  bestScore:Math.min(3,nonnegative(courier.bestScore)),
+  lastPayout:nonnegative(courier.lastPayout),
+  bestQuality:Math.min(100,nonnegative(courier.bestQuality)),
+  lastQuality:Math.min(100,nonnegative(courier.lastQuality)),
+  lastDay:Number.isInteger(courier.lastDay)&&courier.lastDay>=1?courier.lastDay:null,
+  totalDeliveries:nonnegative(courier.totalDeliveries),
+  totalCollisions:nonnegative(courier.totalCollisions),
  }};
 }
 export function ensureHarborJobsState(state){
