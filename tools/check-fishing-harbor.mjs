@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {verifyHarborRepairs} from './audit-model-identity.mjs';
+assert.equal(verifyHarborRepairs(),5,'maritime models must retain recognizable purpose-built geometry');
 import {DISTRICTS} from '../src/config/worldMapPlan.js';
 import {STARTER_TOWN_RUNTIME_PLAN} from '../src/config/starterTownRuntimePlan.js';
 import {FISHING_HIGHWAY,HARBOR_ROUTES,HARBOR_ACTIONS,FISHING_SPOTS,
