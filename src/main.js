@@ -9,6 +9,7 @@ import { buildDistrict } from './cityKit.js';
 import { placeStreetProps, loadTrashTemplates, makeTrashItem, trashTemplatesReady } from './props.js';
 import { placeWorldBuildings } from './worldBuildings.js';
 import { furnishInteriors } from './furnish.js';
+import {hydrateHarborInterior} from './world/HarborInteriorAssets.js';
 import { initMinimap, setMarkers } from './minimap.js';
 import { buildFishingHarbor } from './world/FishingHarbor.js';
 import { HARBOR_ROOMS, HARBOR_HOME_PRICE, buyHarborHome, restHarborHome } from './runtime/HarborTownServices.js';
@@ -2325,6 +2326,7 @@ function enterInterior(id) {
       ? interiors.activate(id)
       : (interiors.group.visible = true);
     if (!activated) throw new Error(`Interior room "${id}" was not attached`);
+    if(id.startsWith('fh-'))void hydrateHarborInterior(intr,renderer).catch(error=>console.warn('[harbor-art]',error));
 
     returnPos.copy(entranceMap[id]?.doorPos || player.group.position);
     area = id;
