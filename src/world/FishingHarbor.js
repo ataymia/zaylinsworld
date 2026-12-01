@@ -106,6 +106,24 @@ function roadClearAt(x,z,halfWidth=2,halfDepth=2,margin=4) {
  }
  return true;
 }
+// All decoration footprints use authoring-space coordinates until the town
+// group is translated. Keep landmarks, vegetation and cargo off each other.
+function occupiedAt(colliders,x,z,halfWidth,halfDepth,margin=1){
+ return colliders.some(box=>x+halfWidth+margin>box.min.x &&
+   x-halfWidth-margin<box.max.x && z+halfDepth+margin>box.min.z &&
+   z-halfDepth-margin<box.max.z);
+}
+function actionClearAt(x,z,radius){
+ return HARBOR_ACTIONS.every(a=>Math.hypot(a.x-x,a.z-HARBOR_SHIFT_Z-z)>=radius);
+}
+function landmarkClearAt(x,z,halfWidth,halfDepth,margin=4){
+ return HARBOR_PRODUCTION_SPECS.every(a=>{
+   // Watercraft and walkable deck modules do not reserve dry-land plots.
+   if(!a.name.startsWith('building_'))return true;
+   const radius=Math.hypot(a.w/2,a.d/2);
+   return Math.hypot(a.x-x,a.z-z)>=radius+Math.hypot(halfWidth,halfDepth)+margin;
+ });
+}
 function decorate(group,colliders){
  // Three waterfront promenades; piers are continuous walkable geometry.
  for(const [i,x,length] of [[0,-330,335],[1,120,320],[2,490,330]])pier(group,x,String(i),length);
@@ -120,16 +138,22 @@ function decorate(group,colliders){
    const col=i%7,row=Math.floor(i/7);
    const x=-1000+col*27,z=-5200+row*24;
    if(Math.abs(x+310)<75 || Math.abs(x+570)<75)continue;
+   if(!roadClearAt(x,z,2.5,2.5,3.5)||!actionClearAt(x,z,32)||
+      !landmarkClearAt(x,z,2.5,2.5)||occupiedAt(colliders,x,z,2.5,2.5))continue;
    block(group,'FH_crate_'+i,x,1.0,z,5,2,5,i%2?wood:mat('#927a53'));
+   colliders.push(new THREE.Box3(new THREE.Vector3(x-2.5,0,z-2.5),
+     new THREE.Vector3(x+2.5,2,z+2.5)));
  }
  // Trees and light poles are bounded and instanced, not individual draw calls.
  const count=160, trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34,0.52,5,6),wood,count);
  const crown=new THREE.InstancedMesh(new THREE.ConeGeometry(3.3,8,7),grass,count);
- const dummy=new THREE.Object3D();let placed=0;
+ const dummy=new THREE.Object3D();let placed=0;const treeSites=[];
  for(let row=0;row<10 && placed<count;row++)for(let col=0;col<22 && placed<count;col++){
    const x=-1120+col*105,z=-4245-row*110;
    if(z<-5300||Math.abs(x)<40||Math.abs(x+310)<50||Math.abs(x-320)<50||Math.abs(x-820)<50)continue;
-   if(!roadClearAt(x,z,3.5,3.5,5))continue;
+   if(!roadClearAt(x,z,3.5,3.5,5)||!actionClearAt(x,z,40)||
+      !landmarkClearAt(x,z,3.5,3.5)||occupiedAt(colliders,x,z,3.5,3.5,3))continue;
+   treeSites.push({x,z});
    dummy.position.set(x,2.5,z);dummy.updateMatrix();trunk.setMatrixAt(placed,dummy.matrix);
    dummy.position.y=8.2;dummy.updateMatrix();crown.setMatrixAt(placed,dummy.matrix);
    placed++;
@@ -144,7 +168,9 @@ function decorate(group,colliders){
    const x=-1000+col*146,z=-4270-row*142;
    if(z<-5130||Math.abs(x)<75||Math.abs(x+310)<75||Math.abs(x-320)<75||Math.abs(x-820)<75)continue;
    if(!roadClearAt(x,z,11,10,6))continue;
-   if(HARBOR_ACTIONS.some(a=>Math.hypot(a.x-x,a.z-z)<75))continue;
+   if(!actionClearAt(x,z,75)||!landmarkClearAt(x,z,11.5,10.5)||
+      occupiedAt(colliders,x,z,11.5,10.5,5)||
+      treeSites.some(t=>Math.abs(t.x-x)<17 && Math.abs(t.z-z)<16))continue;
    const w=22,d=20,h=5.2+row%3*1.3;
    block(group,'FH_cottage_'+houses,x,h/2,z,w,h,d,mat(homeColors[(row+col)%homeColors.length]));
    block(group,'FH_cottage_roof_'+houses,x,h+0.4,z,w+1,0.75,d+1,mat('#57646c'));
@@ -152,6 +178,9 @@ function decorate(group,colliders){
    colliders.push(new THREE.Box3(new THREE.Vector3(x-w/2,0,z-d/2),
      new THREE.Vector3(x+w/2,h+1,z+d/2)));
  }
+ // Include trunks as collision objects; crowns remain nonblocking.
+ for(const t of treeSites)colliders.push(new THREE.Box3(
+   new THREE.Vector3(t.x-.52,0,t.z-.52),new THREE.Vector3(t.x+.52,5,t.z+.52)));
  return {houses,trees:placed};
 }
 function harborPeople(group){
@@ -189,8 +218,11 @@ export function buildFishingHarbor(scene){
  block(group,'FH_harbor_water_edge',0,-0.24,-5410,2850,0.06,150,waterMat);
  const roadCount=[FISHING_HIGHWAY,...HARBOR_ROUTES].reduce((n,road)=>n+roadSurface(group,{...road,
    points:road.points.map(pt=>({...pt,z:pt.z-HARBOR_SHIFT_Z}))}),0);
- const colliders=[];
- for(const action of HARBOR_ACTIONS.filter(a=>a.kind!=='fish'))shop(group,{...action,z:action.z-HARBOR_SHIFT_Z},colliders);
+ const colliders=[];const businessColliders=new Map();
+ for(const action of HARBOR_ACTIONS.filter(a=>a.kind!=='fish')){
+   shop(group,{...action,z:action.z-HARBOR_SHIFT_Z},colliders);
+   businessColliders.set(action.id,colliders[colliders.length-1]);
+ }
  const decoration=decorate(group,colliders);
  const people=harborPeople(group);
  const signals=buildHarborSignals(group);
@@ -235,10 +267,22 @@ export function buildFishingHarbor(scene){
  let hydration=null;
  const hydrate=({renderer}={})=>{
    if(hydration)return hydration;
-   hydration=populateHarborAssets({group,renderer,onModel:(spec)=>{
+   hydration=populateHarborAssets({group,renderer,onModel:(spec,object)=>{
      // Keep interaction signage, but hide crude building boxes whenever a
      // verified production exterior replaces that exact action's placeholder.
      const fallback=group.getObjectByName('FH_'+spec.id);
+     // Fit() uses uniform scaling; the final render footprint can differ from
+     // the old shop box. Update the existing collider in place (runtime holds
+     // the same array) and register other solid landmark buildings as well.
+     if(spec.name.startsWith('building_')&&!spec.name.includes('houseboat')){
+       object.updateWorldMatrix(true,true);
+       const bounds=new THREE.Box3().setFromObject(object);
+       if(!bounds.isEmpty()){
+         const existing=businessColliders.get(spec.id);
+         if(existing)existing.copy(bounds);
+         else colliders.push(bounds);
+       }
+     }
      if(fallback)fallback.children.forEach(child=>{
        if(child.name?.startsWith('FH_building_')||child.name?.startsWith('FH_roof_')||
           child.name?.startsWith('FH_door_')||child.name?.startsWith('FH_window_'))child.visible=false;
