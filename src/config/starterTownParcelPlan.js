@@ -6,6 +6,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { STARTER_TOWN_DISTRICTS, STARTER_TOWN_ROUTES } from './starterTownRuntimePlan.js';
+import {resolveConceptZones} from './starterTownConceptPlan.js';
+import {ROAD_TIERS} from './worldMapPlan.js';
 
 const freeze = (value) => Object.freeze(value);
 const rect = (x, z, w, d) => freeze({ x, z, w, d });
@@ -169,7 +171,41 @@ function makeInfill() {
   }
   return freeze(result);
 }
-export const STARTER_TOWN_INFILL_PARCELS = makeInfill();
+// Frontage infill is deliberately sampled along actual streets. New lots form
+// continuous neighborhood and retail rows, rather than a scatter across fields.
+export function makeFrontageInfill(existing=makeInfill()){
+ const result=[],reserved=resolveConceptZones().map(z=>({bounds:rect(z.x,z.z,z.w+10,z.d+10)}));
+ const targets={'dreamdrop-district':24,'market-mile':20,'northworks-auto-row':18,'scholars-quarter':16,'civic-heights':16,'eastgate-corridor':14,'parkside-commons':18,'willowbend-residential':32,'westside-blocks':26};
+ const routePriority=r=>r.tier==='local'?0:r.tier==='main'?1:r.tier==='parkway'?2:3;
+ const routes=STARTER_TOWN_ROUTES.filter(r=>['main','local','parkway','service'].includes(r.tier)&&!r.gatewayId).slice().sort((a,b)=>routePriority(a)-routePriority(b));
+ for(const district of STARTER_TOWN_DISTRICTS){
+   let n=0;const xs=district.polygon.map(p=>p.x),zs=district.polygon.map(p=>p.z);
+   const residential=['willowbend-residential','parkside-commons','scholars-quarter','westside-blocks'].includes(district.id);
+   const type=residential?'residential-row':INFILL_TYPES[district.id]?.[0]||'commercial';
+   const along=residential?28:type==='industrial'?48:35,depth=residential?29:type==='industrial'?42:33;
+   for(const r of routes)for(let j=1;j<r.points.length;j++){
+     if(n>=targets[district.id])break;
+     const a=r.points[j-1],b=r.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+     if(len<30)continue;
+     const horizontal=Math.abs(dx)>=Math.abs(dz),w=horizontal?along:depth,d=horizontal?depth:along;
+     const lateral=(r.width||ROAD_TIERS[r.tier]?.width||12)/2+Math.hypot(w,d)/2+8;
+     for(let t=along/2+12;t<len-along/2&&n<targets[district.id];t+=along+6)for(const side of [-1,1]){
+       const x=Math.round(a.x+dx*t/len-dz/len*lateral*side),z=Math.round(a.z+dz*t/len+dx/len*lateral*side);
+       const box=rect(x,z,w,d);
+       if(x-w/2<Math.min(...xs)+5||x+w/2>Math.max(...xs)-5||z-d/2<Math.min(...zs)+5||z+d/2>Math.max(...zs)-5)continue;
+       if([...existingPlots,...existing,...reserved].some(p=>overlaps(box,p.bounds,6)))continue;
+       if(result.some(p=>overlaps(box,p.bounds,4))||!hasStreetClearance(box))continue;
+       result.push(parcel('frontage-'+district.id+'-'+n,district.id,type,x,z,w,d,{
+         lots:1,infill:true,frontageRoute:r.id,frontage:true,floors:residential?[1,2]:type==='industrial'?[1,2]:[2,4]
+       }));n++;
+     }
+   }
+ }
+ return freeze(result);
+}
+const GRID_INFILL=makeInfill();
+export const STARTER_TOWN_FRONTAGE_PARCELS=makeFrontageInfill(GRID_INFILL);
+export const STARTER_TOWN_INFILL_PARCELS=freeze([...GRID_INFILL,...STARTER_TOWN_FRONTAGE_PARCELS]);
 
 // Keep the 54 authored construction parcels immutable for saves, registry,
 // phase audits and planned future-use IDs. New decorative infill stays in a

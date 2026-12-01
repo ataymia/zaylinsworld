@@ -200,6 +200,27 @@ export async function buildStarterTownBuildingAssets({
     }
   }
 
+  // Repeated native buildings share mesh/material buffers; instance repeated
+  // templates for the expanded frontage without multiplying draw calls.
+  group.updateWorldMatrix(true,true);
+  const batches=new Map();
+  for(const building of group.children){
+    building.traverse(node=>{
+      if(!node.isMesh||Array.isArray(node.material))return;
+      const key=node.geometry.uuid+':'+node.material.uuid;
+      if(!batches.has(key))batches.set(key,{geometry:node.geometry,material:node.material,nodes:[]});
+      batches.get(key).nodes.push(node);
+    });
+  }
+  let instancedParts=0;
+  for(const b of batches.values()){
+    if(b.nodes.length<3)continue;
+    const mesh=new THREE.InstancedMesh(b.geometry,b.material,b.nodes.length);
+    mesh.name='ZW_ArchitectureBatch_'+instancedParts;mesh.castShadow=true;mesh.receiveShadow=true;
+    b.nodes.forEach((node,i)=>{mesh.setMatrixAt(i,node.matrixWorld);node.visible=false;});
+    mesh.instanceMatrix.needsUpdate=true;group.add(mesh);instancedParts+=b.nodes.length;
+  }
+  report.instancedParts=instancedParts;
   report.uniqueAssets = [...usedAssets].sort();
   const snapshot = Object.freeze({
     ...report,

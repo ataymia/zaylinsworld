@@ -92,16 +92,41 @@ function fallbackRock() {
   return mesh;
 }
 
-async function realTemplate(kind, renderer) {
-  const loaded = kind === 'tree'
-    ? await loadAsset('props', 'trees', 'arboles-low-poy', renderer)
-    : await loadAsset('props', 'rocks', 'rock-low-poly', renderer);
-  const template = loaded?.scene?.clone(true);
-  if (!template || !normalizeTemplate(template, kind === 'tree' ? 6.5 : 1.35)) {
-    return kind === 'tree' ? fallbackTree() : fallbackRock();
-  }
-  template.userData.assetId = kind === 'tree' ? 'arboles-low-poy' : 'rock-low-poly';
-  return template;
+// These shipped GLBs are multi-object asset packs. Select the named individual
+// mesh/group and retain its authored world orientation before centering it.
+// Instancing the full pack produced scattered rocks and multiple offset trunks.
+function individualAsset(scene,name,targetHeight){
+ scene.updateWorldMatrix(true,true);
+ const source=scene.getObjectByName(name);
+ if(!source)return null;
+ const child=source.clone(true);
+ source.matrixWorld.decompose(child.position,child.quaternion,child.scale);
+ const group=new THREE.Group();group.add(child);
+ const bounds=new THREE.Box3().setFromObject(group),size=bounds.getSize(new THREE.Vector3());
+ if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>.001))return null;
+ const ratio=Math.max(size.x,size.z)/size.y;
+ if(targetHeight>3&&(ratio<.25||ratio>1.8))return null;
+ if(targetHeight<3&&(ratio<.55||ratio>3.5))return null;
+ if(!normalizeTemplate(group,targetHeight))return null;
+ group.userData.assetId=name;return group;
+}
+function leafyTree(variant){
+ const g=new THREE.Group();g.userData.assetId='authored-leafy-'+variant;
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.34,3.1,9),new THREE.MeshStandardMaterial({color:'#68513b',roughness:1}));
+ trunk.position.y=1.55;g.add(trunk);
+ const shades=['#426d3e','#547c42','#68924f'];
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),new THREE.MeshStandardMaterial({color:shades[variant%3],roughness:1}));
+ crown.scale.set(2.2,2.0,1.9);crown.position.y=4.3;g.add(crown);
+ const side=crown.clone();side.scale.set(1.4,1.5,1.4);side.position.set(1.05,3.8,.2);g.add(side);
+ return g;
+}
+async function realTemplates(kind, renderer) {
+ const loaded=kind==='tree'?await loadAsset('props','trees','arboles-low-poy',renderer):await loadAsset('props','rocks','rock-low-poly',renderer);
+ const names=kind==='tree'?['Arbol4','Arbol3','Arbol']:['Rock1','Rock2','Rock3','Rock4','Rock5','Rock6','Rock7','Rock8'];
+ const templates=loaded?.scene?names.map(n=>individualAsset(loaded.scene,n,kind==='tree'?6.5:1.35)).filter(Boolean):[];
+ if(kind==='tree')templates.push(leafyTree(0),leafyTree(1),leafyTree(2));
+ if(!templates.length)templates.push(kind==='tree'?fallbackTree():fallbackRock());
+ return templates;
 }
 
 function clearOfRoadNetwork(x, z, roadNetwork, margin = 3.5) {
@@ -441,22 +466,21 @@ export async function buildStarterTownGroundCover({
   const rawPlacements = createStarterTownVegetationPlan(parcels);
   const clear=(p,r)=>exclusions.every(b=>Math.abs(p.x-b.x)>b.w/2+r||Math.abs(p.z-b.z)>b.d/2+r);
   const placements={trees:rawPlacements.trees.filter(p=>clear(p,2.5*(p.scale||1))),rocks:rawPlacements.rocks.filter(p=>clear(p,1.4*(p.scale||1)))};
-  const [treeTemplate, rockTemplate] = await Promise.all([
-    realTemplate('tree', renderer),
-    realTemplate('rock', renderer),
+  const [treeTemplates, rockTemplates] = await Promise.all([
+    realTemplates('tree', renderer),
+    realTemplates('rock', renderer),
   ]);
   let realAssetInstances = 0;
   let fallbackInstances = 0;
   let vegetationDrawCalls = 0;
-  for (const [kind, entries, template] of [
-    ['tree', placements.trees, treeTemplate],
-    ['rock', placements.rocks, rockTemplate],
-  ]) {
-    const instanced = buildInstancedTemplate(template, entries, heightAt, kind);
-    group.add(instanced.group);
-    vegetationDrawCalls += instanced.drawCalls;
-    if (template.userData.placeholder) fallbackInstances += entries.length;
-    else realAssetInstances += entries.length;
+  for(const [kind,entries,templates] of [['tree',placements.trees,treeTemplates],['rock',placements.rocks,rockTemplates]]){
+    for(let i=0;i<templates.length;i++){
+      const template=templates[i],subset=entries.filter(p=>Math.floor(stableUnit(p.id+':variety')*templates.length)%templates.length===i);
+      if(!subset.length)continue;
+      const instanced=buildInstancedTemplate(template,subset,heightAt,kind);
+      group.add(instanced.group);vegetationDrawCalls+=instanced.drawCalls;
+      if(template.userData.placeholder)fallbackInstances+=subset.length;else realAssetInstances+=subset.length;
+    }
   }
 
   let collisionsActive = false;
@@ -490,8 +514,8 @@ export async function buildStarterTownGroundCover({
     fallbackInstances,
     vegetationDrawCalls,
     assets: Object.freeze({
-      tree: treeTemplate.userData.assetId || 'procedural-tree',
-      rock: rockTemplate.userData.assetId || 'procedural-rock',
+      tree: treeTemplates.map(t=>t.userData.assetId||'procedural-tree').join(', '),
+      rock: rockTemplates.map(t=>t.userData.assetId||'procedural-rock').join(', '),
     }),
   });
   group.userData.report = report;
