@@ -514,3 +514,7 @@ performance verification. Do not promote an art preview to "playable".
 ## December 1 Marina Buoy Run rental eligibility
 
 - Require current-day rental or ownership at race start and throughout the race; abort expired rentals without payout or record changes. Regression coverage includes renewal, midnight before final checkpoint and owned-boat replay. CI and deployed/device QA pending.
+
+## December 1 courier abandonment consistency (CI pending)
+
+- Direct delivery after leaving the boat now ends the shift with no payout, matching the simulation tick. Regression covers daily record and repeated delivery. Device QA remains outstanding.
