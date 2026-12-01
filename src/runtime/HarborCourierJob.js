@@ -22,6 +22,8 @@ export function startHarborCourierShift(state) {
   const boat = state?.boating;
   if (!boat?.riding) return { error: 'not-aboard' };
   if (!canDockBoat(boat)) return { error: 'start-at-marina' };
+  // A saved occupied rental can survive midnight; require renewal before paid work.
+  if (!boat.owned && boat.rentalDay !== day) return { error: 'service-required' };
   if (!Number.isFinite(boat.fuel) || !Number.isFinite(boat.hull) || boat.fuel < 18 || boat.hull < 30) {
     return { error: 'service-required' };
   }
