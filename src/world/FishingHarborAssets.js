@@ -38,16 +38,10 @@ export const HARBOR_PRODUCTION_SPECS=Object.freeze([
  asset('fisher-cottage-1','building_harbor_houseboat_home_a_v01','building_shell',-430,-5490,25,12,12),
  asset('fisher-cottage-2','building_harbor_houseboat_home_a_v01','building_shell',750,-5530,25,12,12),
  // Authored watercraft must be recognizable at the marina.
- asset('rental-skiff','vehicle_harbor_skiff_a_v01','modular_prop',-385,-5745,14,7,6,Math.PI/2),
- asset('rental-boat','vehicle_harbor_rental_boat_a_v01','modular_prop',183,-5715,19,10,8,-.45),
- asset('patrol-boat','vehicle_harbor_patrol_boat_a_v01','modular_prop',530,-5770,20,11,8,-.2),
+ asset('rental-skiff','vehicle_harbor_skiff_a_v01','modular_prop',-356,-5580,7,15,4,0),
+ asset('rental-boat','vehicle_harbor_rental_boat_a_v01','modular_prop',146,-5530,8,17,5,0),
+ asset('patrol-boat','vehicle_harbor_patrol_boat_a_v01','modular_prop',516,-5555,9,19,5,0),
  // Pier architecture and water safety equipment on dedicated walkable decking.
- asset('pier-ramp-west','arch_harbor_pier_ramp_a_v01','building_shell',-330,-5365,17,18,4),
- asset('pier-ramp-center','arch_harbor_pier_ramp_a_v01','building_shell',120,-5365,17,18,4),
- asset('pier-ramp-east','arch_harbor_pier_ramp_a_v01','building_shell',490,-5365,17,18,4),
- asset('pier-module-west','arch_harbor_pier_straight_a_v01','building_shell',-330,-5550,16,28,3),
- asset('pier-module-center','arch_harbor_pier_straight_a_v01','building_shell',120,-5530,16,28,3),
- asset('pier-module-east','arch_harbor_pier_straight_a_v01','building_shell',490,-5520,16,28,3),
  asset('seawall-west','arch_harbor_seawall_a_v01','building_shell',-760,-5350,55,11,6),
  asset('seawall-east','arch_harbor_seawall_a_v01','building_shell',750,-5350,55,11,6),
  asset('boat-slip-west','arch_harbor_boat_slip_a_v01','building_shell',-420,-5570,25,16,5),
@@ -81,7 +75,8 @@ const fit=(scene,spec)=>{
  const wrapper=new THREE.Group();wrapper.name='FH_production_'+spec.id;
  const sx=spec.w/dims.x,sz=spec.d/dims.z,sy=spec.h/dims.y;
  const scale=Math.max(.0001,Math.min(sx,sz,sy));
- align.scale.setScalar(scale);
+ if(spec.name?.startsWith('building_')&&!spec.name.includes('lighthouse'))align.scale.set(sx,sy,sz);
+ else align.scale.setScalar(scale);
  wrapper.add(align);
  wrapper.position.set(spec.x,spec.y??0,spec.z);
  wrapper.rotation.y=spec.rot;

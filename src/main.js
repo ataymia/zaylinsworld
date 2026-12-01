@@ -354,7 +354,7 @@ let acceptanceFrameAt = performance.now();
 let acceptanceGameplayStarted = false;
 let interiorAcceptanceRunning = false;
 
-const HARBOR_TRAFFIC_COUNT = 9;
+const HARBOR_TRAFFIC_COUNT = 24;
 function createLiveTownTraffic(count, largeWorldActive) {
   const serviceCount = largeWorldActive ? starterTownServiceTrafficCount(count) : 0;
   const ambientCount = Math.max(0, count - serviceCount);
@@ -2136,7 +2136,7 @@ function registerInteractables(entrances) {
 
   // steal the nearest slow/stopped NPC traffic car — or a patrol car (high-risk).
   manager.register({
-    id: 'steal-car', area: 'city', key: 'f', radius: 3.0,
+    id: 'steal-car', area: 'city', key: 'f', radius: 5.5,
     getPosition: () => (nearestStealable()?.g.position) || OFFSCREEN,
     enabled: () => !inCar && !!nearestStealable(),
     getPrompt: () => {
@@ -2628,7 +2628,7 @@ const OFFSCREEN = new THREE.Vector3(1e6, 1e6, 1e6);
 function nearestStealable() {
   if (!player || area !== 'city') return null;
   const pp = player.group.position;
-  let best = null, bestD = 3.4;
+  let best = null, bestD = 5.5;
   // EVERY car on the street is stealable — traffic, patrol units, the cruisers
   // parked at the police post, AND cars the player already stole and parked
   // (so a stolen ride can be re-entered after stepping out).
@@ -3535,15 +3535,17 @@ function updateCar(dt) {
   if (v === car) state.fuel = v.fuel;
   if (prevFuel > 20 && v.fuel <= 20) notify('⛽ Low fuel — find a Gas-N-Go to refuel.');
   if (prevFuel > 0 && v.fuel <= 0) notify('⛽ Out of fuel! Coast to a gas station to refuel.');
-  if (v.g.position.distanceTo(before) > 0.02 && v.g.position.distanceTo(before) < Math.abs(v.speed * dt) * 0.6 && Math.abs(v.speed) > 7) {
+  v._wallCrashCD = Math.max(0, (v._wallCrashCD || 0) - dt);
+  if (!v._wallCrashCD && v.g.position.distanceTo(before) > 0.02 && v.g.position.distanceTo(before) < Math.abs(v.speed * dt) * 0.6 && Math.abs(v.speed) > 9) {
+    v._wallCrashCD = 1.5;
     const sev = Math.abs(v.speed);
-    v.damage = Math.min(100, (v.damage || 0) + sev * dt * 5);
+    v.damage = Math.min(100, (v.damage || 0) + Math.min(7, (sev - 8) * 0.35));
     if (v === car) state.carDamage = Math.floor(v.damage);
     v.speed *= 0.35;
     applyCarDamageVisual(v);
     notify('💥 Crash! Car damage ' + Math.floor(v.damage) + '%');
     // a hard wreck draws police attention
-    if (sev > 16) {
+    if (sev > 24) {
       state.heat = Math.min(100, (state.heat || 0) + 6);
       state.wanted = Math.min(5, (state.wanted || 0) + 1);
       notify('🚨 Reckless driving reported! Wanted +1');
@@ -3623,10 +3625,12 @@ function updateVehicleCollisions(dt) {
       const bShare = ma / (ma + mb);
       a.g.position.x -= nx * overlap * aShare; a.g.position.z -= nz * overlap * aShare;
       b.g.position.x += nx * overlap * bShare; b.g.position.z += nz * overlap * bShare;
-      const rel = Math.abs(a.speed || 0) + Math.abs(b.speed || 0);
+      const avx = Math.sin(a.g.rotation.y) * (a.speed || 0), avz = Math.cos(a.g.rotation.y) * (a.speed || 0);
+      const bvx = Math.sin(b.g.rotation.y) * (b.speed || 0), bvz = Math.cos(b.g.rotation.y) * (b.speed || 0);
+      const rel = Math.max(0, (avx-bvx)*nx + (avz-bvz)*nz);
       if (rel > 4 && !a._crashCD && !b._crashCD) {
-        a.damage = Math.min(100, (a.damage || 0) + rel * 0.6);
-        b.damage = Math.min(100, (b.damage || 0) + rel * 0.6);
+        a.damage = Math.min(100, (a.damage || 0) + Math.min(9, rel * 0.28));
+        b.damage = Math.min(100, (b.damage || 0) + Math.min(9, rel * 0.28));
         applyCarDamageVisual(a); applyCarDamageVisual(b);
         console.log(`[collision] car↔car  rel=${rel.toFixed(1)}  dmgA=${Math.floor(a.damage)}%  dmgB=${Math.floor(b.damage)}%`);
         if (a === car || b === car) state.carDamage = Math.floor(car.damage || 0);
@@ -3637,7 +3641,7 @@ function updateVehicleCollisions(dt) {
       }
       if ('speed' in a) a.speed *= -0.25;
       if ('speed' in b) b.speed *= -0.25;
-      a._crashCD = 0.6; b._crashCD = 0.6;
+      a._crashCD = 1.25; b._crashCD = 1.25;
     }
   }
 
@@ -4666,7 +4670,7 @@ function aimDirFromCursor() {
 
 // ── collisions ─────────────────────────────────────────────────────────────────
 function activeColliders() {
-  if (area === 'city') return cityColliders;
+  if (area === 'city') return player && inFishingHarbor(player.group.position) ? (harborWorld?.colliders || []) : cityColliders;
   return interiors.byId[area]?.colliders || [];
 }
 function resolveCollision(pos, radius, list) {
@@ -6209,6 +6213,14 @@ function handleInteraction(clicked = false) {
     if(controls.consumePress('e')||clicked)handleHarborAction(harborAction);
     return;
   }
+  // F must target a nearby vehicle even when a door or NPC has prompt priority.
+  if (area === 'city' && controls.consumePress('f')) {
+    const v = nearestStealable();
+    if (car && car.g.position.distanceTo(player.group.position) <= 3.2) enterCar(car);
+    else if (v) manager.items.get('steal-car')?.onInteract();
+    else notify('Move closer to a vehicle to enter it.');
+    return;
+  }
   const near = manager.findNearest(player.group.position, area);
   if (near) {
     showPrompt(near.getPrompt(), near.key);
@@ -6516,7 +6528,7 @@ function animate() {
     trafficCoverageAccum += dt;
     if (!inCar && cityObserver && trafficCoverageAccum >= 4) {
       trafficCoverageAccum = 0;
-      const coverage = ensureTrafficCoverage(traffic, cityObserver);
+      const coverage = ensureTrafficCoverage(traffic, cityObserver, {coverageRadius: 95, approachDistance: 50, maxRouteDistance: 190});
       debug.set('trafficCoverage', coverage.action);
     }
     // braking obstacles: other traffic + the player + the parked drivable car
@@ -6524,6 +6536,7 @@ function animate() {
     for (const c of traffic) if (c.g.visible !== false) trafficObstacles.push(c.g.position);
     if (player && !inCar) trafficObstacles.push(player.group.position);
     if (car && !inCar) trafficObstacles.push(car.g.position);
+    if (inCar && drivingVehicle) trafficObstacles.push(drivingVehicle.g.position);
     if (trafficControl) trafficControl.update(dt);
     // Harbor cars obey Harbor signals; Starter traffic keeps its established
     // city controller and law system. Never route one town's AI through another.

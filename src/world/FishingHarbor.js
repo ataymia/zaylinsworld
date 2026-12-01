@@ -59,6 +59,16 @@ function pier(group,x,id,length=320){
    bollard.castShadow=false;
  }
  const mark=makeTextSprite('FISHING PIER');mark.position.set(x,6.2,-5340);group.add(mark);
+ const spot=FISHING_SPOTS[Number(id)];
+ const castZ=spot.z-HARBOR_SHIFT_Z;
+ const castSign=makeTextSprite(spot.name+' · E TO FISH');castSign.position.set(x,4.0,castZ);group.add(castSign);
+ block(group,'FH_cast_zone_'+id,x,.245,castZ,8,.035,10,mat('#d2a865'));
+ for(const side of [-1,1])for(let p=-5338;p>end+6;p-=12){
+   if(Math.abs(p-castZ)<12)continue;
+   block(group,'FH_rail_post_'+id+'_'+side+'_'+p,x+side*9,0.9,p,.18,1.4,.18,wood);
+   block(group,'FH_rail_'+id+'_'+side+'_'+p,x+side*9,1.5,p,.16,.18,11.8,wood);
+ }
+ for(let p=0;p<3;p++)block(group,'FH_pier_bench_'+id+'_'+p,x-6,.75,castZ+22+p*28,2.6,.3,.65,wood);
 }
 function fishBoat(group,x,z,yaw=0,id='moored'){
  const boat=new THREE.Group();boat.name='FH_decorative_'+id;boat.position.set(x,-0.01,z);
@@ -129,7 +139,7 @@ function decorate(group,colliders){
  for(const [i,x,length] of [[0,-330,335],[1,120,320],[2,490,330]])pier(group,x,String(i),length);
  block(group,'FH_wooden_boardwalk',10,0.11,-5345,1500,0.23,27,deck);
  block(group,'FH_beach',0,-0.025,-5402,2400,0.12,45,sand);
- fishBoat(group,-375,-5745,Math.PI/4,'rental-skiff');fishBoat(group,178,-5720,-0.3,'rental-boat');fishBoat(group,550,-5780,-0.5,'patrol-boat');
+ fishBoat(group,-356,-5580,0,'rental-skiff');fishBoat(group,146,-5530,0,'rental-boat');fishBoat(group,516,-5555,0,'patrol-boat');
  // Waterfront bollards, cargo crates, picnic tables, safety lights.
  for(let i=0;i<28;i++){
    const x=-1020+i*74;block(group,'FH_seawall_post_'+i,x,0.8,-5354,1.3,1.6,1.3,concrete);
@@ -163,9 +173,9 @@ function decorate(group,colliders){
  // Unnamed residential fishing cottages outside frontage lanes.
  const homeColors=['#b5c5b3','#a7b8bd','#d6bd99','#c6b1a4'];
  let houses=0;
- for(let row=0;row<8;row++)for(let col=0;col<14;col++){
+ for(let row=0;row<8;row++)for(let col=0;col<33;col++){
    if(houses>=80)break;
-   const x=-1000+col*146,z=-4270-row*142;
+   const x=-1025+col*64,z=-4270-row*142;
    if(z<-5130||Math.abs(x)<75||Math.abs(x+310)<75||Math.abs(x-320)<75||Math.abs(x-820)<75)continue;
    if(!roadClearAt(x,z,11,10,6))continue;
    if(!actionClearAt(x,z,75)||!landmarkClearAt(x,z,11.5,10.5)||
@@ -174,6 +184,9 @@ function decorate(group,colliders){
    const w=22,d=20,h=5.2+row%3*1.3;
    block(group,'FH_cottage_'+houses,x,h/2,z,w,h,d,mat(homeColors[(row+col)%homeColors.length]));
    block(group,'FH_cottage_roof_'+houses,x,h+0.4,z,w+1,0.75,d+1,mat('#57646c'));
+   // Each home gets a yard, front walk and porch, instead of floating alone in grass.
+   block(group,'FH_yard_'+houses,x,-.012,z,34,.035,31,grass);
+   block(group,'FH_front_walk_'+houses,x,.025,z+14,2.2,.05,8,concrete);
    houses++;
    colliders.push(new THREE.Box3(new THREE.Vector3(x-w/2,0,z-d/2),
      new THREE.Vector3(x+w/2,h+1,z+d/2)));
@@ -224,7 +237,7 @@ export function buildFishingHarbor(scene){
    businessColliders.set(action.id,colliders[colliders.length-1]);
  }
  const decoration=decorate(group,colliders);
- const people=harborPeople(group);
+ const people=[]; // real scheduled avatars now own Harbor population; no mannequin duplicates
  const signals=buildHarborSignals(group);
  let elapsed=0;
  const update=(dt)=>{
@@ -298,10 +311,10 @@ export function buildFishingHarbor(scene){
    return hydration;
  };
  const actionByProximity=(position,radius=7)=> {
-   let selected=null,distance=radius;
+   let selected=null,distance=Infinity;
    for(const action of HARBOR_ACTIONS){
      const d=Math.hypot(action.x-position.x,action.z-position.z);
-     const reach=action.kind==='fish'?radius:Math.max(radius,27);
+     const reach=action.kind==='fish'?Math.max(radius,15):Math.max(radius,27);
      if(d<reach && (!selected || d<distance)){distance=d;selected=action;}
    }
    return selected;

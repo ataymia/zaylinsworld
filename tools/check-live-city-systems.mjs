@@ -34,10 +34,10 @@ const roadNetwork = new RoadNetwork(STARTER_TOWN_RUNTIME_PLAN.routes);
 
 // Vehicles: use the full-town performance budgets and ensure the default tier
 // actually places traffic in view of the Dreamdrop arrival.
-assert.deepEqual(LARGE_TOWN_TRAFFIC_BUDGET, { sparse: 28, normal: 44, busy: 68 });
-assert.equal(largeTownTrafficCount(0.45), 28);
-assert.equal(largeTownTrafficCount(0.72), 44);
-assert.equal(largeTownTrafficCount(1), 68);
+assert.deepEqual(LARGE_TOWN_TRAFFIC_BUDGET, { sparse: 60, normal: 100, busy: 144 });
+assert.equal(largeTownTrafficCount(0.45), 60);
+assert.equal(largeTownTrafficCount(0.72), 100);
+assert.equal(largeTownTrafficCount(1), 144);
 assert.ok(LARGE_TOWN_TRAFFIC_ROUTES.length >= 16, 'traffic must circulate throughout every district and the outskirts');
 const liveTraffic = trafficSpawnPlan(largeTownTrafficCount(0.72), LARGE_TOWN_TRAFFIC_ROUTES);
 assert.equal(liveTraffic.length, 44);

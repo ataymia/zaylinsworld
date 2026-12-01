@@ -299,7 +299,7 @@ export function createTraffic(scene, count = 6, routeDefinitions = TRAFFIC_ROUTE
     g.rotation.y = Math.atan2(b.x - g.position.x, b.z - g.position.z);
     scene.add(g);
     const driver = makeDriver(); g.add(driver);
-    const baseSpeed = Number(routeDef.baseSpeed) || (7 + Math.random() * 4);
+    const baseSpeed = Math.min(8, (Number(routeDef.baseSpeed) || (6 + Math.random() * 2)) * 0.78);
     cars.push({
       g, route, wp: nextWp,
       // Start in motion so traffic visibly reads as traffic on the first frame;
@@ -382,9 +382,9 @@ export function updateTraffic(cars, dt, obstacles = [], control = null, observer
       if (o === cpos) continue;
       const dx = o.x - cpos.x, dz = o.z - cpos.z;
       const ahead = dx * heading.x + dz * heading.z;          // forward distance
-      if (ahead <= 0.5 || ahead > 7.0) continue;
+      if (ahead <= 0.5 || ahead > 11.0) continue;
       const lateral = Math.abs(dx * heading.z - dz * heading.x); // perpendicular dist
-      if (lateral < 2.2) { brake = true; break; }
+      if (lateral < 2.8) { brake = true; break; }
     }
 
     // obey traffic lights / stop signs
@@ -398,7 +398,7 @@ export function updateTraffic(cars, dt, obstacles = [], control = null, observer
     c.speed += (tgtSpeed - c.speed) * Math.min(1, stepDt * 3.5);
 
     // ── stuck recovery ──────────────────────────────────────────────────────
-    if (c.speed < 0.4 && !controlStop) {
+    if (c.speed < 0.4 && !controlStop && !brake && (!observer || cpos.distanceTo(observer) > 70)) {
       c._stuckT += stepDt;
       if (c._stuckT > 5.5) {
         const slot = findFreeSlot(c.route, cars, c);
@@ -417,7 +417,7 @@ export function updateTraffic(cars, dt, obstacles = [], control = null, observer
       c._stuckT = 0;
     }
 
-    const step = c.speed * stepDt;
+    const step = Math.min(dist, Math.max(0, c.speed * stepDt));
     cpos.x += heading.x * step;
     cpos.z += heading.z * step;
     const yaw = Math.atan2(heading.x, heading.z);

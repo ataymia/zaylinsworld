@@ -56,8 +56,8 @@ function floorRange(parcel, profile) {
 function placementCount(parcel) {
   if (Number(parcel.lots) > 0) return parcel.lots;
   const area = Math.max(1, Number(parcel.bounds?.w) * Number(parcel.bounds?.d));
-  if (parcel.type === 'residential-row') return Math.max(5, Math.min(8, Math.round(area / 3000)));
-  if (parcel.type === 'commercial-row') return Math.max(5, Math.min(8, Math.round(area / 2200)));
+  if (parcel.type === 'residential-row') return Math.max(5, Math.min(16, Math.round(area / 1250)));
+  if (parcel.type === 'commercial-row') return Math.max(5, Math.min(12, Math.round(area / 1400)));
   if (parcel.type === 'mixed-use') return Math.max(4, Math.min(7, Math.round(area / 2800)));
   if (parcel.type === 'residential-block') return Math.max(4, Math.min(7, Math.round(area / 3800)));
   if (parcel.type === 'industrial') return Math.max(3, Math.min(5, Math.round(area / 9000)));
@@ -136,7 +136,8 @@ function resolveRoadSafePlacement(bounds, preferred, initialSize, placements, ro
       if (overlapsPlacement(position, size, placements)) continue;
       const roadClearance = buildingRoadClearance(position, size, roadNetwork);
       const deviation = Math.hypot(position.x - preferred.x, position.z - preferred.z);
-      const score = roadClearance - deviation * 0.002;
+      // Prefer the designed row/frontage slot, not the most isolated back corner.
+      const score = -deviation - Math.abs(roadClearance - 9) * 0.45;
       const candidate = { position, size: { ...size }, roadClearance, score };
       if (!bestFallback || score > bestFallback.score) bestFallback = candidate;
       if (roadClearance >= ROAD_SETBACK && (!bestSafe || score > bestSafe.score)) {
@@ -180,8 +181,8 @@ function createPlacements(parcel, profile, roadNetwork = DEFAULT_ROAD_NETWORK) {
     const floorHeight = parcel.type === 'industrial' || parcel.type === 'vehicle' ? 4.2 : 3.15;
     const height = floors * floorHeight;
     const preferred = {
-      x: bounds.x + (horizontal ? (slot - 0.5) * usableW : (rand() - 0.5) * usableW * 0.35),
-      z: bounds.z + (horizontal ? (rand() - 0.5) * usableD * 0.35 : (slot - 0.5) * usableD),
+      x: bounds.x + (horizontal ? (slot - 0.5) * usableW : 0),
+      z: bounds.z + (horizontal ? 0 : (slot - 0.5) * usableD),
     };
     const resolved = resolveRoadSafePlacement(
       bounds,

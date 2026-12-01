@@ -127,7 +127,7 @@ function fitToPlacement(object, placement) {
   const heightFit = target.y / source.y;
   const scale = Math.max(0.01, Math.min(footprintFit * 0.92, heightFit * 1.12));
   object.rotation.y = rotate ? Math.PI / 2 : 0;
-  object.scale.setScalar(scale);
+  object.scale.set(rotate ? target.z/source.x*0.92 : target.x/source.x*0.92, heightFit, rotate ? target.x/source.z*0.92 : target.z/source.z*0.92);
   return { rotate, scale };
 }
 
@@ -185,13 +185,17 @@ export async function buildStarterTownBuildingAssets({
   const activateCollisions = () => {
     if (collisionsActive) return 0;
     collisionsActive = true;
+    group.updateWorldMatrix(true,true);
     for (const placement of placements) {
-      registerWorldObject(null, placement.position.x, placement.position.z, {
+      const object=group.getObjectByName(`ZW_ProductionBuilding_${placement.id}`);
+      if(!object)continue;
+      const bounds=new THREE.Box3().setFromObject(object), size=bounds.getSize(new THREE.Vector3()), center=bounds.getCenter(new THREE.Vector3());
+      registerWorldObject(null, center.x, center.z, {
         id: `building:${placement.id}`,
         kind: 'building',
         halfExtents: {
-          x: placement.size.x / 2,
-          z: placement.size.z / 2,
+          x: size.x / 2,
+          z: size.z / 2,
         },
       });
     }
