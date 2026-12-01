@@ -133,6 +133,20 @@ state.boating.speed = 3;
 assert.equal(deliverHarborCourierStop(state, session, state.boating).type, 'slow-down');
 state.boating.speed = 0;
 
+// Direct delivery must enforce the same abandonment rule as the frame loop.
+const abandonedState = defaultState();
+readyBoat(abandonedState);
+abandonedState.money = 0;
+const abandoned = startHarborCourierShift(abandonedState);
+Object.assign(abandonedState.boating, { riding: false, x: HARBOR_COURIER_STOPS[0].x, z: HARBOR_COURIER_STOPS[0].z });
+const abandonedResult = deliverHarborCourierStop(abandonedState, abandoned, abandonedState.boating);
+assert.equal(abandonedResult.type, 'finished');
+assert.equal(abandonedResult.reason, 'left-boat');
+assert.equal(abandonedResult.payout, 0);
+assert.equal(abandonedState.money, 0);
+assert.equal(abandonedState.harborJobs.courier.lastDay, abandoned.day);
+assert.equal(deliverHarborCourierStop(abandonedState, abandoned, abandonedState.boating).type, 'inactive');
+
 const damagedState = defaultState();
 readyBoat(damagedState);
 const damageSession = startHarborCourierShift(damagedState);
