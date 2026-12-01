@@ -6020,6 +6020,10 @@ function handleInteraction(clicked = false) {
       }
     }
     if(controls.consumePress('f')){
+      if(harborCourierSession&&!canDockBoat(ensureBoatState(state))){
+        notify('⚓ Return to the marina before docking, or press X to cancel the courier run at sea.');
+        return;
+      }
       if(harborCourierSession)cancelHarborCourierJob('📦 Courier run cancelled at the marina; no wages paid.');
       disembarkHarborBoat();
     }
