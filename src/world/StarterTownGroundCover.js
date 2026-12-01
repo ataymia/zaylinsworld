@@ -342,8 +342,18 @@ export function createStarterTownVegetationPlan(
       scale: 0.8 + stableUnit(`outer-rock-scale:${index}`) * 0.75,
     });
   }
+  // Reserve district quotas before truncating to the global instance budget.
+  // Dense new frontage can otherwise consume the budget before industrial and
+  // civic quota trees (appended later) have a chance to survive the slice.
+  const prioritized=[],selected=new Set();
+  for(const district of STARTER_TOWN_RUNTIME_PLAN.districts){
+    const bounds=polygonBounds(district.polygon);
+    const candidates=trees.filter(p=>p.x>=bounds.minX&&p.x<=bounds.maxX&&p.z>=bounds.minZ&&p.z<=bounds.maxZ);
+    for(const p of candidates.slice(0,48))if(!selected.has(p.id)){selected.add(p.id);prioritized.push(p);}
+  }
+  for(const p of trees)if(!selected.has(p.id)){selected.add(p.id);prioritized.push(p);}
   return Object.freeze({
-    trees: Object.freeze(trees.slice(0, STARTER_TOWN_TREE_TARGET)),
+    trees: Object.freeze(prioritized.slice(0, STARTER_TOWN_TREE_TARGET)),
     rocks: Object.freeze(rocks.filter(rock => clearOfRoadNetwork(rock.x,rock.z,roadNetwork,Math.max(12,(rock.scale||1)*3))).slice(0,STARTER_TOWN_ROCK_TARGET)),
   });
 }
