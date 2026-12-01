@@ -496,3 +496,8 @@ performance verification. Do not promote an art preview to "playable".
 
 ## December 1 boat control integrity (CI/device QA pending)
 - Reject nonnumeric throttle and steering axes as neutral; preserve valid analog controls and coasting. Regression covers malformed values including Symbols. PR validation and deployed QA outstanding.
+
+
+## December 1 legacy boat field recovery (CI/device QA pending)
+
+- Recover missing/null/blank or malformed boat numeric fields using existing defaults, retaining numeric strings and valid zero fuel. Regression covers dock position, hull, fuel, heading and momentum. No save schema change.
