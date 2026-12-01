@@ -483,3 +483,8 @@ performance verification. Do not promote an art preview to "playable".
 
 - Reject delivery and suppress ready-to-unload status when cargo is ruined or the deadline has expired; regression covers both paths and zero payout.
 - Deployed browser and device acceptance remain outstanding.
+
+## December 1, 2026: Boatworks input correction
+
+- PR #90 courier terminal guards: Quality Gate and Runtime Foundation passed; merged at `7459a280d02f951e06c26a3cd6bf766d326e2e3b`.
+- Boatworks: repeated selection of the currently held wrong tool no longer resets the mistake latch. Regression added; CI and deployed/device QA pending.
