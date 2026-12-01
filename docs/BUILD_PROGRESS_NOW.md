@@ -36,6 +36,10 @@ update it after each narrowly scoped code/QA slice.
 of working 3D implementation. A scene that uses crude identical boxes does not
 satisfy the approved visual direction.*
 
+## December 1 authored Harbor interior pass
+
+- Existing Harbor and uploaded furniture GLBs now hydrate inside the original room fixture bounds on first entry, with fallback retained on missing/invalid art. The physical layout and collision geometry are unchanged. Tests verify actual asset paths, grounding and bounds. Deployed visual QA remains outstanding.
+
 ## Confirmed existing technical foundations (do not replace)
 
 - [x] Modular avatar and Character Studio; saved appearance; accessory fitting foundation
