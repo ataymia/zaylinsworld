@@ -22,6 +22,8 @@ import {startHarborBaitShopShift,stepHarborBaitShopShift,actHarborBaitShopShift}
 import {showHarborBaitShopPanel,showHarborBaitShopResultPanel,hideHarborBaitShopPanel,getHarborBaitShopPanelInput,updateHarborBaitShopPanel} from './ui/HarborBaitShopPanel.js';
 import {startHarborBoatMaintenanceShift,stepHarborBoatMaintenanceShift,selectHarborBoatMaintenanceTool} from './runtime/HarborBoatMaintenance.js';
 import {showHarborBoatMaintenancePanel,showHarborBoatMaintenanceResultPanel,hideHarborBoatMaintenancePanel,getHarborBoatMaintenancePanelInput,updateHarborBoatMaintenancePanel} from './ui/HarborBoatMaintenancePanel.js';
+import {startHarborCourierShift,tickHarborCourierShift,deliverHarborCourierStop,cancelHarborCourierShift,HARBOR_COURIER_STOPS} from './runtime/HarborCourierJob.js';
+import {showHarborCourierPanel,updateHarborCourierPanel,showHarborCourierResultPanel,hideHarborCourierPanel} from './ui/HarborCourierPanel.js';
 import {ensureMarineAcademyState,startMarineLesson,answerMarineLesson} from './runtime/MarineAcademyLife.js';
 import {createMarineNavigationSession,beginMarineNavigationRun,stepMarineNavigationSimulator,tickMarineNavigationCooldown,recordMarineNavigationResult} from './runtime/MarineNavigationSimulator.js';
 import {showMarineAcademyPanel,showMarineAcademyHubPanel,hideMarineAcademyPanel} from './ui/MarineAcademyPanel.js';
@@ -330,6 +332,8 @@ let harborBaitShopSession = null;
 let harborBaitShopResultOpen = false;
 let harborBoatMaintenanceSession = null;
 let harborBoatMaintenanceResultOpen = false;
+let harborCourierSession = null;
+let harborCourierResultOpen = false;
 let marineLessonSession = null;
 let marineNavigationSession = null;
 let marineAcademyHubOpen = false;
@@ -2942,7 +2946,8 @@ function updateHarborBoat(dt){
  harborRentalBoat?.update(boat,performance.now()*.001);
  player.group.position.set(boat.x,0,boat.z);
  if(result.collision&&input.f)notify('⛵ Slow down near piers and moored boats.');
-  updateBuoyRaceSession(dt);
+ updateBuoyRaceSession(dt);
+ updateHarborCourierJob(dt,result);
  const targetYaw=controls.mode===CAM.FIRST?boat.yaw:boat.yaw+Math.PI;
  let delta=targetYaw-controls.yaw;
  while(delta>Math.PI)delta-=Math.PI*2;
@@ -2953,6 +2958,7 @@ function updateHarborBoat(dt){
 }
 // Interactive on-water checkpoint mission. Only a real boat can start or finish.
 function startHarborBuoyRace(){
+ if(harborCourierSession){notify('📦 Finish or cancel the courier run before starting the Buoy Run.');return;}
  if(buoyRaceSession){notify('🏁 Buoy Run is already underway.');return;}
  const result=beginBuoyRace(state);
  if(result.error){
@@ -3122,6 +3128,74 @@ function updateHarborBoatMaintenance(dt){
  });
  if(outcome.type==='finished'){finishHarborBoatMaintenanceJob(outcome);return;}
  if(harborBoatMaintenanceSession)updateHarborBoatMaintenancePanel(harborBoatMaintenanceSession);
+}
+function beginHarborCourierJob(){
+ if(!inBoat){notify('📦 Board your rented or owned boat before starting a courier run.');return;}
+ if(harborCourierSession||harborCourierResultOpen||buoyRaceSession||harborMarketSession||harborBaitShopSession||harborBaitShopResultOpen||harborBoatMaintenanceSession||harborBoatMaintenanceResultOpen||fishingSession||marineLessonSession||marineNavigationSession||marineAcademyHubOpen)return;
+ const result=startHarborCourierShift(state);
+ if(result.error){
+  notify(result.error==='not-aboard'?'📦 Board your boat before starting the route.'
+   :result.error==='start-at-marina'?'📦 Return to the marina slip and stop before accepting a courier route.'
+   :result.error==='service-required'?'🛠️ Service your boat before taking temperature-sensitive cargo.'
+   :'📦 Courier shift already completed today. Return tomorrow.');
+  return;
+ }
+ harborCourierSession=result;
+ harborBuoyCourse?.update(HARBOR_COURIER_STOPS[0].markerIndex,performance.now()*.001);
+ showHarborCourierPanel(harborCourierSession,{
+  deliver:deliverHarborCourierPackage,cancel:cancelHarborCourierJob,
+ });
+ notify('📦 Harbor Courier started. Pilot to each highlighted relay, slow below 1.8 m/s and press E to deliver.');
+ saveNow();
+}
+function cancelHarborCourierJob(message='📦 Courier run cancelled. No wages paid.'){
+ if(!harborCourierSession)return;
+ cancelHarborCourierShift(harborCourierSession);
+ harborCourierSession=null;
+ hideHarborCourierPanel();
+ harborBuoyCourse?.update(-1,performance.now()*.001);
+ notify(message);
+}
+function closeHarborCourierResult(){
+ harborCourierResultOpen=false;
+ hideHarborCourierPanel();
+}
+function finishHarborCourierJob(result){
+ harborCourierSession=null;
+ harborCourierResultOpen=true;
+ harborBuoyCourse?.update(-1,performance.now()*.001);
+ showHarborCourierResultPanel(result,{close:closeHarborCourierResult});
+ notify(result.success
+  ?'📦 Courier route complete: '+result.score+'/3 deliveries. Cargo quality '+result.quality+'/100. Paid '+result.payout+' DreamBucks.'
+  :'📦 Courier run failed: '+result.reason+'. '+result.score+'/3 deliveries; no wages paid.');
+ saveNow();
+}
+function deliverHarborCourierPackage(){
+ if(!harborCourierSession)return;
+ const result=deliverHarborCourierStop(state,harborCourierSession,ensureBoatState(state));
+ if(result.type==='too-far'){
+  notify('📦 Move closer to the highlighted delivery buoy before unloading.');
+  return;
+ }
+ if(result.type==='slow-down'){
+  notify('⚓ Reduce boat speed below 1.8 m/s before unloading safely.');
+  return;
+ }
+ if(result.type==='delivered'){
+  const next=HARBOR_COURIER_STOPS[harborCourierSession.index];
+  harborBuoyCourse?.update(next?.markerIndex??-1,performance.now()*.001);
+  notify('✅ Package delivered. Next stop: '+(next?.label||'route complete')+'.');
+  updateHarborCourierPanel(harborCourierSession,ensureBoatState(state));
+  return;
+ }
+ if(result.type==='finished')finishHarborCourierJob(result);
+}
+function updateHarborCourierJob(dt,boatStep){
+ if(!harborCourierSession)return;
+ const boat=ensureBoatState(state);
+ const result=tickHarborCourierShift(state,harborCourierSession,boat,dt,boatStep);
+ if(result.type==='finished'){finishHarborCourierJob(result);return;}
+ if(harborCourierSession)updateHarborCourierPanel(harborCourierSession,boat);
 }
 function beginMarineAcademyLesson(){
  if(marineLessonSession||harborMarketSession||harborBaitShopSession||harborBaitShopResultOpen||fishingSession||harborBoatMaintenanceSession||harborBoatMaintenanceResultOpen)return;
@@ -5911,28 +5985,44 @@ function locationLabel() {
 // ── interaction dispatch each frame ────────────────────────────────────────────
 function handleInteraction(clicked = false) {
   if(inBoat){
-    const raceText=buoyRaceSession?
-      '🏁 Buoy Run '+(buoyRaceSession.index+1)+'/'+BUOY_RACE_CHECKPOINTS.length+
-      ' · '+Math.floor(buoyRaceSession.seconds)+'s / 240s · Quit (X)'
-      :canDockBoat(ensureBoatState(state))?'Buoy Run (B) · Dock (F) · Rescue (R)'
-       :'Return to marina for race · Rescue (R)';
-    showPrompt(raceText,'f');
-    if(controls.consumePress('b'))startHarborBuoyRace();
-    if(controls.consumePress('x')&&buoyRaceSession)stopHarborBuoyRace();
+    const boat=ensureBoatState(state);
+    const docked=canDockBoat(boat);
+    const courierStop=harborCourierSession?HARBOR_COURIER_STOPS[harborCourierSession.index]:null;
+    const raceText=harborCourierSession
+      ?'📦 Courier '+(harborCourierSession.score+1)+'/3 · '+(courierStop?.label||'Final delivery')+' · E deliver · X cancel · R rescue'
+      :buoyRaceSession
+       ?'🏁 Buoy Run '+(buoyRaceSession.index+1)+'/'+BUOY_RACE_CHECKPOINTS.length+
+        ' · '+Math.floor(buoyRaceSession.seconds)+'s / 240s · Quit (X)'
+       :docked?'Courier Run (C) · Buoy Run (B) · Dock (F) · Rescue (R)'
+        :'Return to marina for Courier Run / Buoy Run · Rescue (R)';
+    const promptActions=!harborCourierSession&&!buoyRaceSession&&docked
+      ?[{label:'Courier Run',onClick:beginHarborCourierJob}]:null;
+    showPrompt(raceText,'f',promptActions);
+    if(!harborCourierSession&&!buoyRaceSession&&controls.consumePress('c'))beginHarborCourierJob();
+    if(harborCourierSession&&controls.consumePress('e'))deliverHarborCourierPackage();
+    if(controls.consumePress('x')){
+      if(harborCourierSession)cancelHarborCourierJob();
+      else if(buoyRaceSession)stopHarborBuoyRace();
+    }
+    if(!harborCourierSession&&controls.consumePress('b'))startHarborBuoyRace();
     if(controls.consumePress('r')){
+      if(harborCourierSession)cancelHarborCourierJob('📦 Courier run cancelled by Harbor Rescue; no wages paid.');
       if(buoyRaceSession)stopHarborBuoyRace('🏁 Race withdrawn for Harbor Rescue.');
       const rescue=requestHarborBoatRescue(state);
       if(rescue.ok){
-        const boat=ensureBoatState(state);
-        harborRentalBoat?.update(boat);
-        player.group.position.set(boat.x,0,boat.z);
+        const restoredBoat=ensureBoatState(state);
+        harborRentalBoat?.update(restoredBoat);
+        player.group.position.set(restoredBoat.x,0,restoredBoat.z);
         controls.snapTo(player.group.position,1.7);
         notify(rescue.fee?'🛟 Harbor Rescue returned you to the marina for 25 DreamBucks.'
           :'🛟 Harbor Rescue brought you home safely. No DreamBucks required.');
         saveNow();
       }
     }
-    if(controls.consumePress('f'))disembarkHarborBoat();
+    if(controls.consumePress('f')){
+      if(harborCourierSession)cancelHarborCourierJob('📦 Courier run cancelled at the marina; no wages paid.');
+      disembarkHarborBoat();
+    }
     return;
   }
   const currentPos=inCar?(drivingVehicle||car)?.g.position:player?.group.position;
@@ -6363,7 +6453,7 @@ function animate() {
       chooseMarineAcademyAnswer(i);break;
     }
   }
-  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!harborBaitShopSession || harborBaitShopResultOpen || !!harborBoatMaintenanceSession || harborBoatMaintenanceResultOpen || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
+  const busy = interiorAcceptanceRunning || isUIOpen() || isSettingsOpen() || eating || hairGame || lineupGame || !!fishingSession || !!harborMarketSession || !!harborBaitShopSession || harborBaitShopResultOpen || !!harborBoatMaintenanceSession || harborBoatMaintenanceResultOpen || harborCourierResultOpen || !!marineLessonSession || !!marineNavigationSession || marineAcademyHubOpen || !!minimap?.isExpanded();
   // collectible gems: always bob/twinkle; only collectible while on foot in the city
   if (cityGems.length) {
     const pp = (!busy && !inCar && area === 'city' && player) ? player.group.position : null;
