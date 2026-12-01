@@ -124,6 +124,33 @@ const duplicates = [...hashGroups.entries()]
   .map(([hash, rows]) => ({ hash, bytes: rows[0].bytes, paths: rows.map((r) => r.path).sort() }))
   .sort((a, b) => b.bytes - a.bytes);
 
+// GLBs may differ only in asset names or metadata while sharing the same
+// binary geometry. Record those groups separately from whole-file duplicates.
+const geometryGroups = new Map();
+const malformedGlbs = [];
+for (const row of diskRows.filter(r => r.ext === '.glb')) {
+  try {
+    const data = await readFile(row.abs);
+    if (data.length < 20 || data.readUInt32LE(0) !== 0x46546c67 ||
+        data.readUInt32LE(4) !== 2 || data.readUInt32LE(8) !== data.length) throw Error('invalid GLB header');
+    const jsonLen = data.readUInt32LE(12);
+    if (data.readUInt32LE(16) !== 0x4e4f534a || 20+jsonLen>data.length) throw Error('invalid JSON chunk');
+    const model = JSON.parse(data.subarray(20,20+jsonLen).toString('utf8'));
+    const pos = 20+jsonLen;
+    if(pos===data.length) continue;
+    if(pos+8>data.length || data.readUInt32LE(pos+4)!==0x004e4942 ||
+       pos+8+data.readUInt32LE(pos)!==data.length) throw Error('invalid BIN chunk');
+    const geom = {nodes:model.nodes?.map(({name,extras,...rest})=>rest),
+      meshes:model.meshes?.map(({name,extras,...rest})=>rest),accessors:model.accessors,
+      bufferViews:model.bufferViews};
+    const digest=createHash('sha256').update(JSON.stringify(geom)).update(data.subarray(pos+8)).digest('hex');
+    if(!geometryGroups.has(digest))geometryGroups.set(digest,[]);
+    geometryGroups.get(digest).push(row.path);
+  } catch (error) { malformedGlbs.push({path:row.path,error:String(error.message)}); }
+}
+const repeatedGeometry=[...geometryGroups.entries()].filter(([,paths])=>paths.length>1)
+  .map(([hash,paths])=>({hash,paths:paths.sort()})).sort((a,b)=>b.paths.length-a.paths.length);
+
 const categoryTotals = {};
 for (const row of indexed) {
   const key = `${row.category}/${row.pack}`;
@@ -143,8 +170,12 @@ const result = {
     exactDuplicateGroups: duplicates.length,
     exactDuplicateBytes: duplicates.reduce((sum, group) => sum + group.bytes * (group.paths.length - 1), 0),
     directSourceReferences: directReferences.length,
+    identicalGeometryGroups: repeatedGeometry.length,
+    malformedGlbs: malformedGlbs.length,
   },
   categoryTotals,
+  repeatedGeometry,
+  malformedGlbs,
   missing,
   unindexed: unindexed.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })),
   duplicates,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {harborModelPath} from '../src/config/curatedHarborAssets.js';
 import {DISTRICTS} from '../src/config/worldMapPlan.js';
 import {STARTER_TOWN_RUNTIME_PLAN} from '../src/config/starterTownRuntimePlan.js';
 import {FISHING_HIGHWAY,HARBOR_ROUTES,HARBOR_ACTIONS,FISHING_SPOTS,
@@ -48,10 +49,11 @@ assert.match(production,/harborStreetlightSites\(\)/,
 assert.match(production,/roadWidth|width\/2\+4\.2/,
  'streetlight positions must be tested against cross-street clearance');
 for(const [,name,category] of sourceAssets)
- assert(existsSync(new URL('../public/assets/models/generated/fishing-harbor/'+category+'/'+name+'.glb',import.meta.url)),
+ assert(existsSync(new URL('../public/'+harborModelPath(name,category).replace(/^\.\//,''),import.meta.url)),
   'production Harbor model missing: '+category+'/'+name);
 // Verify the actual curated landmark, not just the obsolete generated path.
-assert.match(production,/path:id==='lighthouse'\?'\.\/assets\/models\/curated\/fishing-harbor\/breakwater-lighthouse\.glb'/);
+assert.equal(harborModelPath('building_breakwater_lighthouse_exterior_v01','building_shell'),'./assets/models/curated/fishing-harbor/breakwater-lighthouse.glb');
+assert.match(production,/path:harborModelPath\(name,kind\)/);
 const lighthouse=readFileSync(new URL('../public/assets/models/curated/fishing-harbor/breakwater-lighthouse.glb',import.meta.url));
 assert.equal(lighthouse.readUInt32LE(0),0x46546c67);
 assert.equal(lighthouse.readUInt32LE(4),2);
