@@ -377,14 +377,19 @@ function createParkedTownCars(largeWorldActive){
   for(const site of [...townParkingSites({starter:largeWorldActive}),...(largeWorldActive?productionWorldParkingSites():[])]){
     const bounds=site.town==='fishing-harbor'?harborWorld.colliders:cityColliders;
     if(bounds.some(b=>site.x+2.8>b.min.x&&site.x-2.8<b.max.x&&site.z+3.2>b.min.z&&site.z-3.2<b.max.z))continue;
+    if(parked.some(v=>Math.hypot(v.g.position.x-site.x,v.g.position.z-site.z)<6))continue;
     const v=createDrivableCar(scene,site.x,site.z,colors[parked.length%colors.length]);
     v.g.rotation.y=site.yaw;v.parked=true;v.fuel=80;v.hasDriver=false;
     v.parkingId=site.id;parked.push(v);
     // Keep the parking spot visible, even if someone drives the vehicle away.
-    const stripeMat=new THREE.MeshBasicMaterial({color:'#dedbd0'});
-    for(const side of [-1,1]){
-      const stripe=new THREE.Mesh(new THREE.BoxGeometry(.13,.02,5.8),stripeMat);
-      stripe.position.set(site.x+side*2.35,.09,site.z);scene.add(stripe);
+    // Customer forecourts already have their own painted bays.
+    if(!site.id.endsWith(':customer-parking')){
+      const stripeMat=new THREE.MeshBasicMaterial({color:'#dedbd0'});
+      for(const side of [-1,1]){
+        const stripe=new THREE.Mesh(new THREE.BoxGeometry(.13,.02,5.8),stripeMat);
+        stripe.rotation.y=site.yaw;
+        stripe.position.set(site.x+Math.cos(site.yaw)*side*2.35,.09,site.z-Math.sin(site.yaw)*side*2.35);scene.add(stripe);
+      }
     }
   }
   debug.set('parkedCivilianCars',parked.length);
