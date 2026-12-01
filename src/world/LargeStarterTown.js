@@ -12,6 +12,7 @@ import { loadRegisteredAsset, loadModel } from '../assets.js';
 import { LANDMARKS, POLICE_POST } from '../config/mapConfig.js';
 import { RoadNetwork } from './RoadNetwork.js';
 import { buildDistrictMassing } from './DistrictMassing.js';
+import {buildStarterTownConceptLandscape} from './StarterTownConceptLandscape.js';
 import { buildStreetscapeLayer } from './StreetscapeLayer.js';
 import {
   starterTownHeightAt,
@@ -87,8 +88,9 @@ function applyTerrainColors(geometry) {
     const x = position.getX(index);
     const z = -position.getY(index);
     const district = worldRegistry.districtAt({ x, z }, 'starter-town');
-    color.set(DISTRICT_COLORS[district?.id] || '#66785b');
-    const variation = Math.sin(x * 0.019 + z * 0.013) * 0.025;
+    color.set('#62864c');
+    const variation = Math.sin(x * 0.019 + z * 0.013) * 0.035 + Math.cos(z*.008-x*.012)*.026;
+    if(district?.id==='northworks-auto-row')color.set('#687e50');
     color.offsetHSL(0, 0, variation);
     colors[index * 3] = color.r;
     colors[index * 3 + 1] = color.g;
@@ -304,7 +306,7 @@ export async function buildLargeStarterTown({
   const terrainDepth = plan.terrainBounds.maxZ - plan.terrainBounds.minZ;
   const terrainGeometry = applyTerrainColors(
     applyHeightFunctionToPlane(
-      new THREE.PlaneGeometry(terrainWidth, terrainDepth, 48, 48),
+      new THREE.PlaneGeometry(terrainWidth, terrainDepth, 120, 120),
       heightAt,
     ),
   );
@@ -386,6 +388,8 @@ export async function buildLargeStarterTown({
     group.add(buildingAssets.group);
   }
 
+  const conceptLandscape=buildStarterTownConceptLandscape({placements:massing?.placements||[],heightAt});
+  group.add(conceptLandscape.group);
   const locationLayer = new THREE.Group();
   locationLayer.name = 'ZW_StarterLocationParcels';
   const placeholders = new Map();
@@ -485,6 +489,7 @@ export async function buildLargeStarterTown({
     massing: massing?.group.userData.snapshot?.() || null,
     buildingAssets: buildingAssets?.group.userData.snapshot?.() || null,
     groundCover: groundCover?.group.userData.snapshot?.() || null,
+    conceptLandscape:conceptLandscape.report,
     generatedRoadside: generatedRoadside?.group.userData.snapshot?.() || null,
     streetscape: streetscape?.group.userData.snapshot?.() || null,
     visualAudit: auditVisualPerformance(group, { preset: 'medium' }),
@@ -503,6 +508,7 @@ export async function buildLargeStarterTown({
     massing,
     buildingAssets,
     groundCover,
+    conceptLandscape,
     generatedRoadside,
     streetscape,
     placementReport,

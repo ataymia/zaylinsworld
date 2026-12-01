@@ -19,7 +19,8 @@ import {
   trackLoadingPromise,
 } from '../loader.js';
 
-const flatHeight = () => 0;
+import {starterConceptHeight} from '../config/starterTownConceptPlan.js';
+const flatHeight = starterConceptHeight; // flat gameplay core, sculpted green perimeter
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 const ACTIVE_FUNCTIONAL_RELOCATIONS = Object.freeze([
   'zaylins-home',
@@ -152,6 +153,7 @@ export function activatePreparedProductionWorldCollisions() {
   const streetlights = bridge.prepared.generatedRoadside?.activateCollisions?.() || 0;
   const terrain = bridge.prepared.groundCover?.activateCollisions?.() || 0;
   const buildings = bridge.prepared.buildingAssets?.activateCollisions?.() || 0;
+  bridge.prepared.conceptLandscape?.activateCollisions?.();
   bridge.collisionsActivatedAt = performance.now();
   return Object.freeze({ streetlights, terrain, buildings });
 }
