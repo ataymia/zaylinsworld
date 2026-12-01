@@ -137,6 +137,7 @@ import {
   workPayMultiplier,
 } from './runtime/StarterTownLife.js';
 import { handlingFor, addVehicleDamage, applyDamageVisual, tickDamageSmoke } from './vehicleDamage.js';
+import {starterTownGemSites,GEM_REWARD,GEM_RESPAWN_SECONDS} from './config/starterTownCollectibles.js';
 import {
   breakableCount,
   collideVehicleImpact,
@@ -1453,7 +1454,9 @@ function placeCityGems() {
   const group = new THREE.Group();
   group.name = 'city-gems';
   const texLoader = new THREE.TextureLoader();
-  GEMS.forEach((spot, i) => {
+  if(cityGemsGroup)scene.remove(cityGemsGroup);
+  const sites=state.world?.largeWorldEnabled?starterTownGemSites():GEMS.map(p=>({...p,value:GEM_REWARD}));
+  sites.forEach((spot, i) => {
     const name = GEM_TEXTURES[i % GEM_TEXTURES.length];
     const tex = texLoader.load(assetUrl('textures/gems/' + name + '.png'));
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -1464,7 +1467,7 @@ function placeCityGems() {
     spr.scale.set(s, s, s);
     spr.position.set(spot.x, GEM_HOVER_Y, spot.z);
     group.add(spr);
-    cityGems.push({ sprite: spr, x: spot.x, z: spot.z, value: spot.value ?? 75, phase: i * 0.7, collected: false });
+    cityGems.push({ sprite: spr, x: spot.x, z: spot.z, value: spot.value ?? GEM_REWARD, phase: i * 0.7, collected: false,respawnAt:0 });
   });
   scene.add(group);
   cityGemsGroup = group;
@@ -1473,16 +1476,17 @@ function placeCityGems() {
 // Bob + twinkle every frame; collect any gem the player walks onto.
 function updateCityGems(dt, t, playerPos) {
   for (const it of cityGems) {
-    if (it.collected) continue;
+    if (it.collected) {
+      if(t<it.respawnAt|| (playerPos&&Math.hypot(playerPos.x-it.x,playerPos.z-it.z)<25))continue;
+      it.collected=false;it.sprite.visible=true;
+    }
     it.sprite.position.y = GEM_HOVER_Y + Math.sin(t * 1.6 + it.phase) * 0.12;
     it.sprite.material.rotation += dt * 0.6;
     if (playerPos) {
       const dx = playerPos.x - it.x, dz = playerPos.z - it.z;
       if (dx * dx + dz * dz <= GEM_PICK_R * GEM_PICK_R) {
         it.collected = true;
-        if (cityGemsGroup) cityGemsGroup.remove(it.sprite);
-        it.sprite.material.map?.dispose();
-        it.sprite.material.dispose();
+        it.sprite.visible=false;it.respawnAt=t+GEM_RESPAWN_SECONDS;
         collectGem(it.value);
       }
     }
@@ -3436,15 +3440,13 @@ function summonOwnedCar() {
   car.speed = 0;
   car.parked = true;
   car.g.visible = true;
-  // Older saves can have an empty tank. Roadside recovery gives enough fuel to
-  // drive rather than trapping the player in a sprawling city.
-  if (!Number.isFinite(car.fuel) || car.fuel < 20) {
-    car.fuel = 20;
-    state.fuel = 20;
-    updateOwnedVehicleCondition(state, state.vehicleState.activeVehicleId, { fuel: 20 });
-  }
+  // Summon is the player's free recovery contract, including totaled vehicles.
+  car.fuel=100;car.damage=0;car._totaledWarned=false;car._crashCD=0;car._wallCrashCD=0;car._propCrashCD=0;
+  state.fuel=100;state.carDamage=0;
+  updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:100,damage:0,serviceDay:state.day});
+  applyCarDamageVisual(car);applyDamageVisual(car);
   resolveCollision(car.g.position, 1.5, inFishingHarbor(car.g.position) ? harborWorld?.colliders : cityColliders);
-  notify('🚗 Your car is beside you! Press F to get in.');
+  notify('🚗 Your car is restored and refueled. Press F to get in.');
   saveNow();
   return true;
 }
@@ -4794,7 +4796,7 @@ function updatePlayer(dt, t) {
   const pfit = pstats.fitness || 0;
   const canSprint = inp.run && moving && (pstats.energy || 0) > 2;
   const monsterForm = !!state.playerMonster;     // monster form moves faster & fiercer
-  const speed = (canSprint ? (9.2 + (pfit / 100) * 2.4) : 5.2) * (monsterForm ? 1.3 : 1);
+  const speed = (canSprint ? (12.4 + (pfit / 100) * 2.6) : 6.6) * (monsterForm ? 1.3 : 1);
   // Sprint stamina drain is gentle now so you can actually outrun cops; fitness
   // lowers it further (gym training pays off). ~3/s at 0 fitness, ~2.2/s at 100.
   if (canSprint) pstats.energy = Math.max(0, pstats.energy - (3.0 * (1 - pfit / 250)) * dt);
@@ -6729,7 +6731,7 @@ function animate() {
       if(inBoat)heading=state.boating.yaw;
       else if (inCar) heading = (drivingVehicle || car).g.rotation.y;
       else {
-        const fwd = new THREE.Vector3().subVectors(player.group.position, camera.position);
+        const fwd = camera.getWorldDirection(new THREE.Vector3());
         heading = Math.atan2(fwd.x, fwd.z);
       }
       const ppos = (inBoat ? harborRentalBoat.group.position

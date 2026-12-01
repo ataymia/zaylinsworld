@@ -12,6 +12,7 @@ import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
 import { ROAD_TIERS, DISTRICTS as WORLD_TOWNS, CONNECTIONS as WORLD_CONNECTIONS } from './config/worldMapPlan.js';
 import { ALL_FISHING_ROUTES, HARBOR_BOUNDS, HARBOR_SHORE_Z, HARBOR_LOCATIONS, FISHING_SPOTS, inFishingHarbor, onFishingHighway } from './config/fishingHarborPlan.js';
 import {STARTER_TOWN_RENDER_PARCELS} from './config/starterTownParcelPlan.js';
+import {headingUpRotation,nextNavigationInstruction} from './runtime/NavigationDisplay.js';
 
 let canvas = null, ctx = null, expanded = false;
 let markers = [];            // [{ x, z, color, icon }] extra points (gas/diner)
@@ -287,6 +288,7 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
     ctx.restore();
     return;
   }
+  if(!expanded){ctx.translate(css/2,css*.62);ctx.rotate(headingUpRotation(headingRad));ctx.translate(-css/2,-css/2);}
   if (largeWorldMode) {
     for (const district of districtLayout) {
       const points = district.polygon || [];
@@ -420,7 +422,8 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
     if (m.icon) {
       ctx.font = (expanded ? 11 : 9) + 'px system-ui';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(m.icon, x, y);
+      if(!expanded){ctx.save();ctx.translate(x,y);ctx.rotate(-headingUpRotation(headingRad));ctx.fillText(m.icon,0,0);ctx.restore();}
+      else ctx.fillText(m.icon, x, y);
     }
   }
 
@@ -455,7 +458,16 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
   roundRect(ctx, 1, 1, css - 2, css - 2, 12); ctx.stroke();
   ctx.fillStyle = '#9fb2d6'; ctx.font = '10px system-ui, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  ctx.fillText(expanded ? 'CITY MAP · wheel: zoom · drag: pan · click: route · N: close' : 'N: map', 8, 7);
+  ctx.fillText(expanded ? 'CITY MAP · wheel: zoom · drag: pan · click: route · N: close' : 'N: map · heading up', 8, 7);
+  if(!expanded&&guidance?.points){
+    const instruction=nextNavigationInstruction(guidance.points,playerPos);
+    if(instruction){
+      ctx.fillStyle='rgba(12,34,48,.94)';roundRect(ctx,7,css-33,css-14,26,6);ctx.fill();
+      ctx.fillStyle='#a7f5ff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      const arrow=instruction.kind==='Left'?'↰':instruction.kind==='Right'?'↱':instruction.kind==='U-turn'?'↶':'↑';
+      ctx.fillText(arrow+' '+instruction.kind+' · '+instruction.distance+' m',css/2,css-20);
+    }
+  }
   if (expanded) {
     ctx.fillStyle = 'rgba(36,88,110,.93)';
     roundRect(ctx, css - 124, 6, 116, 27, 7); ctx.fill();
