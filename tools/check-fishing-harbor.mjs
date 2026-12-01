@@ -200,7 +200,7 @@ assert.match(main,/case 'patrol':\s*if\(\(state\.wanted\|\|0\)>0\)/,
  'Harbor Patrol must check wanted status before granting a permit');
 assert.match(main,/session\.error==='permit-required'/,
  'deep-water permit denial must give the player instructions');
-console.log('[fishing-harbor] connected shortened highway, 11 harbor roads, 3 fishing piers and 8 services verified');
+console.log('[fishing-harbor] connected shortened highway, '+HARBOR_ROUTES.length+' harbor roads, 3 fishing piers and 8 services verified');
 console.log('[fishing-harbor] '+sourceAssets.length+' existing harbor GLB paths, '+checkedRoadFootprints+' roadway-footprint clearance checks and runtime wiring passed');
 console.log('[fishing-harbor] cast, bite timing, reel, catch, market sale, bait, progression and save continuity verified');
 

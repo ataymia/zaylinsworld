@@ -1,3 +1,4 @@
+import {STARTER_TOWN_RUNTIME_PLAN} from '../src/config/starterTownRuntimePlan.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { starterTownNavigation as navigation } from '../src/runtime/StarterTownNavigation.js';
@@ -10,7 +11,8 @@ const interiorSource = fs.readFileSync(new URL('../src/interiors.js', import.met
 const factoryWorkflow = fs.readFileSync(new URL('../.github/workflows/generate-free-asset-factory.yml', import.meta.url), 'utf8');
 
 const snapshot = navigation.snapshot();
-assert.equal(snapshot.roads.routes, 49, 'shared navigation must use all 49 authored roads');
+assert.equal(snapshot.roads.routes, STARTER_TOWN_RUNTIME_PLAN.routes.length, 'shared navigation must use every authored road');
+assert(STARTER_TOWN_RUNTIME_PLAN.routes.filter(r=>r.culDeSac).length>=4,'real residential dead ends are part of the road graph');
 assert.equal(snapshot.graph.components, 1, 'Starter Town road graph must be connected');
 assert.equal(snapshot.locations, 13, 'all functional Starter Town locations must be routable');
 assert.equal(snapshot.targets, 14, 'sanitation must be a named quest target in addition to functional locations');
