@@ -77,7 +77,8 @@ assert.match(main, /acceptanceTelemetry\.recordSave\(saved,/, 'real save outcome
 assert.match(main, /acceptanceTelemetry\.recordInteriorEntry\(id,/, 'real entry transitions must be recorded');
 assert.match(main, /acceptanceTelemetry\.recordInteriorExit\(interiorId,/, 'real exit transitions must be recorded');
 assert.match(main, /async function runInteriorAcceptance/, 'the deployed all-interior lifecycle runner must exist');
-assert.match(main, /ids\.length === 12/, 'the lifecycle runner may not silently pass a partial interior catalog');
+assert.match(main, /const expectedInteriorCount = 12 \+ HARBOR_ROOMS\.length/, 'all Starter and Harbor rooms must count toward acceptance');
+assert.match(main, /ids\.length === expectedInteriorCount/, 'the lifecycle runner may not silently pass a partial interior catalog');
 assert.match(main, /acceptance:\s*Object\.freeze\(\{/, 'window.ZW must expose bounded acceptance controls');
 assert.match(debug, /acceptanceTelemetry\.recordError\(text, 'runtime'\)/, 'visible runtime errors must also enter evidence');
 assert.match(debug, /Copy acceptance/, 'the debug panel must let a playtester copy evidence without console work');
