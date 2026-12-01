@@ -38,9 +38,12 @@ export function buildCreator(state, handlers) {
   creatorStudio = mountCharacterStudio(state, handlers);
   $('creator-enter').onclick = handlers.onEnter;
   const cont = $('creator-continue');
-  if (handlers.hasSave) { cont.style.display = ''; cont.onclick = handlers.onContinue; }
-  else cont.style.display = 'none';
-  $('creator-reset').onclick = handlers.onReset;
+  if (handlers.hasSave && !handlers.wardrobe) { cont.style.display = ''; cont.onclick = handlers.onContinue; }
+  else { cont.style.display = 'none'; cont.onclick = null; }
+  const reset = $('creator-reset');
+  reset.style.display = handlers.wardrobe ? 'none' : '';
+  reset.onclick = handlers.wardrobe ? null : handlers.onReset;
+  if(handlers.wardrobe) $('creator-enter').textContent = 'Save outfit & return';
 }
 export function showCreator(show) {
   $('creator').classList.toggle('hidden', !show);
