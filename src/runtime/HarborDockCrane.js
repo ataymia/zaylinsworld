@@ -41,8 +41,10 @@ export function stepDockCrane(state,s,dt,input={}){
  const load=CRANE_LOADS[s.index],mass=s.carrying?load.mass:1;
  const oldVX=s.vx,oldVY=s.vy;
  const response=Math.min(1,t*4/mass);
- s.vx+=(axis(input.x)*26/mass-s.vx)*response;
- s.vy+=(axis(input.y)*26/mass-s.vy)*response;
+ // Neutral input actively brakes the gantry, including heavy loads.
+ const brake=Math.min(1,t*8);
+ s.vx+=(axis(input.x)*26/mass-s.vx)*(axis(input.x)===0?brake:response);
+ s.vy+=(axis(input.y)*26/mass-s.vy)*(axis(input.y)===0?brake:response);
  s.hoistSpeed+=(axis(input.hoist)*40-s.hoistSpeed)*Math.min(1,t*8);
  s.height=clamp(s.height+s.hoistSpeed*t,0,100);
  const nx=clamp(s.x+s.vx*t,5,95),ny=clamp(s.y+s.vy*t,6,94);
@@ -58,7 +60,9 @@ export function stepDockCrane(state,s,dt,input={}){
  const blocked=s.carrying&&s.height<o.clearance&&px>=o.minX-2&&px<=o.maxX+2&&py>=o.minY-2&&py<=o.maxY+2;
  if(blocked){if(!s.contact){s.collisions++;s.quality=clamp(s.quality-15,0,100);}s.vx=0;s.vy=0;}
  else{s.x=nx;s.y=ny;}
+ // Once released, the empty hook must not inherit the previous load's swing.
  s.contact=blocked;
+ if(!s.carrying){s.swingX=s.swingY=s.swingVX=s.swingVY=0;}
  if(s.carrying){const sway=Math.hypot(s.swingX,s.swingY);if(sway>8)s.quality=clamp(s.quality-(sway-8)*.5*t,0,100);}
  if(s.quality<40)return finish(state,s,'cargo-damaged');
  return {type:'running'};
