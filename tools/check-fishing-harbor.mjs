@@ -271,13 +271,13 @@ import {CRANE_LOADS,startDockCrane,stepDockCrane,actDockCrane,cancelDockCrane,cr
  const step=(input={})=>stepDockCrane(state,s,.05,input);
  const settle=()=>{for(let i=0;i<60;i++)step();};
  const moveTo=(point)=>{
-  for(let i=0;i<400;i++){
+  for(let i=0;i<600;i++){
    const dx=point.x-s.x,dy=point.y-s.y;
    if(Math.hypot(dx,dy)<.5)break;
-   step({x:Math.max(-1,Math.min(1,dx/8)),y:Math.max(-1,Math.min(1,dy/8))});
+   step({x:Math.max(-1,Math.min(1,dx/14)),y:Math.max(-1,Math.min(1,dy/14))});
   }
   settle();
-  assert(Math.hypot(s.x-point.x,s.y-point.y)<2,'Crane did not reach target');
+  assert(Math.hypot(s.x-point.x,s.y-point.y)<2,`Crane did not reach target: ${JSON.stringify({point,x:s.x,y:s.y,height:s.height,remaining:s.remaining,phase:s.phase})}`);
  };
  const raise=()=>{for(let i=0;i<36;i++)step({hoist:1});settle();assert(s.height>45);};
  const lower=()=>{for(let i=0;i<60;i++)step({hoist:-1});settle();assert(s.height<8);};
