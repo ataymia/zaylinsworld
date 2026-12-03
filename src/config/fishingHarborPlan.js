@@ -96,9 +96,64 @@ export function inFishingHarbor(point){return !!point && point.x>=-1200 && point
 export function onFishingHighway(point) {return !!point && Math.abs(point.x)<=65 && point.z<=-980 && point.z>=-1500;}
 // Continuous gateway across the former 20-metre boundary gap.
 export function isHarborTravelCorridor(point){return !!point && Math.abs(point.x)<=35 && point.z>=-1560 && point.z<=-980;}
+// Shared deck geometry, expressed in world coordinates. Rendering, pedestrian
+// access and watercraft collision all consume the same authored slips.
+export const HARBOR_FINGER_DOCKS=Object.freeze([
+ {
+  "id": "west-netmakers",
+  "pierX": -330,
+  "x": -369,
+  "z": -2865,
+  "w": 66,
+  "d": 12
+ },
+ {
+  "id": "west-trawlers",
+  "pierX": -330,
+  "x": -291,
+  "z": -2935,
+  "w": 66,
+  "d": 12
+ },
+ {
+  "id": "central-market",
+  "pierX": 120,
+  "x": 81,
+  "z": -2865,
+  "w": 66,
+  "d": 12
+ },
+ {
+  "id": "central-landing",
+  "pierX": 120,
+  "x": 81,
+  "z": -2940,
+  "w": 66,
+  "d": 12
+ },
+ {
+  "id": "east-patrol",
+  "pierX": 490,
+  "x": 451,
+  "z": -2865,
+  "w": 66,
+  "d": 12
+ },
+ {
+  "id": "east-charters",
+  "pierX": 490,
+  "x": 529,
+  "z": -2920,
+  "w": 66,
+  "d": 12
+ }
+].map(Object.freeze));
+export function onHarborFingerDock(point,padding=0){
+ return !!point&&HARBOR_FINGER_DOCKS.some(d=>Math.abs(point.x-d.x)<=d.w/2+padding&&Math.abs(point.z-d.z)<=d.d/2+padding);
+}
 export function onHarborPier(point) {
- return !!point && point.z<=-2750 && point.z>=-3110
-   && [-330,120,490].some(x=>Math.abs(point.x-x)<=11);
+ return !!point && (onHarborFingerDock(point) || (point.z<=-2730 && point.z>=-3110
+   && [-330,120,490].some(x=>Math.abs(point.x-x)<=9.5)));
 }
 // Non-pier ocean is visible but not walkable/drivable: stay on solid land/deck.
 export function harborSafePoint(point) {

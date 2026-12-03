@@ -22,12 +22,12 @@ export function buildReferenceFrontage(group,colliders){
   template.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(template),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
   if(Math.min(size.x,size.y,size.z)<=0)throw Error('Empty Harbor architecture: '+key);
-  const normalization=new THREE.Matrix4().makeScale(first.w/size.x,first.h/size.y,first.d/size.z).multiply(new THREE.Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z));
+  const origin=new THREE.Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z);
   template.traverse(part=>{
    if(!part.isMesh)return;
    const mesh=new THREE.InstancedMesh(part.geometry,part.material,sites.length);
    mesh.name='FH_frontage_'+key;mesh.receiveShadow=true;mesh.castShadow=false;
-   sites.forEach((lot,i)=>{dummy.position.set(lot.x,0,lot.z);dummy.rotation.set(0,lot.yaw,0);dummy.updateMatrix();mesh.setMatrixAt(i,new THREE.Matrix4().copy(dummy.matrix).multiply(normalization).multiply(part.matrixWorld));});
+   sites.forEach((lot,i)=>{dummy.position.set(lot.x,0,lot.z);dummy.rotation.set(0,lot.yaw,0);dummy.updateMatrix();const normalization=new THREE.Matrix4().makeScale(lot.w/size.x,lot.h/size.y,lot.d/size.z).multiply(origin);mesh.setMatrixAt(i,new THREE.Matrix4().copy(dummy.matrix).multiply(normalization).multiply(part.matrixWorld));});
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();district.add(mesh);
   });
  }

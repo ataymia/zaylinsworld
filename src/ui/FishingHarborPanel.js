@@ -113,10 +113,19 @@ function draw(session){
  c.save();c.translate(fishX,128);
  const facing=Math.cos(session.swimTime*1.3)>0?1:-1;c.scale(facing,1);
  const size=28+session.species.difficulty*2;
- c.fillStyle='#f6b96e';c.beginPath();c.ellipse(0,0,size,16,0,0,Math.PI*2);c.fill();
- c.fillStyle='#e48757';c.beginPath();c.moveTo(-size+2,0);c.lineTo(-size-21,-15);
- c.lineTo(-size-21,15);c.closePath();c.fill();
- c.beginPath();c.moveTo(-7,-13);c.lineTo(-16,-27);c.lineTo(12,-15);c.closePath();c.fill();
+ const species=session.species,shape=species.shape,body=species.color||'#f6b96e',fin=species.fin||'#e48757';
+ if(shape==='eel'){
+   c.strokeStyle=body;c.lineWidth=15;c.lineCap='round';c.beginPath();c.moveTo(size-5,0);
+   for(let i=0;i<=12;i++){const x=size-5-i*7;c.lineTo(x,Math.sin(i*.65+session.swimTime*4)*8*(i/12));}c.stroke();c.lineCap='butt';
+   c.fillStyle=body;c.beginPath();c.ellipse(size-6,0,12,9,0,0,Math.PI*2);c.fill();
+ }else{
+   const height=shape==='flat'?10:shape==='marlin'?11:shape==='grouper'?23:shape==='phantom'?19:16;
+   c.fillStyle=body;c.beginPath();c.ellipse(0,0,size,height,0,0,Math.PI*2);c.fill();
+   c.fillStyle=fin;c.beginPath();c.moveTo(-size+2,0);c.lineTo(-size-21,-height);c.lineTo(-size-21,height);c.closePath();c.fill();
+   c.beginPath();c.moveTo(-7,-height+3);c.lineTo(-16,-height-(shape==='marlin'?26:13));c.lineTo(12,-height+1);c.closePath();c.fill();
+   if(shape==='marlin'){c.fillStyle=body;c.beginPath();c.moveTo(size-5,-5);c.lineTo(size+30,-2);c.lineTo(size-5,4);c.closePath();c.fill();}
+   if(shape==='grouper'||shape==='phantom'){c.fillStyle=fin;for(let i=0;i<4;i++){c.beginPath();c.ellipse(-18+i*10,5-(i%2)*8,3,3,0,0,Math.PI*2);c.fill();}}
+ }
  c.fillStyle='#fff';c.beginPath();c.arc(size-11,-4,4.5,0,Math.PI*2);c.fill();
  c.fillStyle='#18353f';c.beginPath();c.arc(size-10,-4,2.2,0,Math.PI*2);c.fill();
  c.restore();
@@ -145,10 +154,10 @@ export function showFishingPanel(session,fishing,{hook,cancel}={}){
  const left=Math.max(0,session.reelRemaining||0);
  els.text.textContent=phase==='reeling'
    ?'A/D or drag the water to aim · Hold SPACE or HOLD TO REEL · Release to cool tension · '+
-     Math.ceil(left)+'s remaining · '+session.species.name
+     Math.ceil(left)+'s remaining · '+session.species.name+(session.species.rarity?' · '+session.species.rarity.toUpperCase():'')
    :phase==='bite'
      ?'SPACE or SET HOOK to hook! '+Math.max(0,session.hookWindow-session.hooked).toFixed(1)+'s left'
-     :'Use SPACE to set the hook when the fish bites. Bait remaining: '+(fishing?.bait??0);
+     :'Use SPACE to set the hook when the fish bites. Bait remaining: '+(fishing?.bait??0)+' · Fish discovered: '+(fishing?.discoveredSpecies?.length??0);
  hookButton.style.display=phase==='bite'?'inline-block':'none';
  reelButton.style.display=phase==='reeling'?'inline-block':'none';
  meter('progress',session.progress||0,'#7deab0');

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {buildReferenceFrontage} from './HarborReferenceFrontage.js';
 import { populateHarborAssets,HARBOR_PRODUCTION_SPECS } from './FishingHarborAssets.js';
 import { buildHarborSignals } from './FishingHarborSignals.js';
-import {HARBOR_BOUNDS,HARBOR_SHORE_Z,HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_ACTIONS,FISHING_SPOTS,HARBOR_SHIFT_Z} from '../config/fishingHarborPlan.js';
+import {HARBOR_BOUNDS,HARBOR_SHORE_Z,HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_ACTIONS,FISHING_SPOTS,HARBOR_SHIFT_Z,HARBOR_FINGER_DOCKS} from '../config/fishingHarborPlan.js';
 
 const mat=(color,roughness=0.85,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const earth=mat('#648467'),asphalt=mat('#303c4c'),lane=mat('#e4d5a0');
@@ -94,7 +94,7 @@ function pier(group,x,id,length=320){
  const castSign=makeTextSprite(spot.name+' · E TO FISH');castSign.position.set(x,4.0,castZ);group.add(castSign);
  block(group,'FH_cast_zone_'+id,x,.245,castZ,8,.035,10,mat('#d2a865'));
  for(const side of [-1,1])for(let p=-5338;p>end+6;p-=12){
-   if(Math.abs(p-castZ)<12)continue;
+   if(Math.abs(p-castZ)<12||HARBOR_FINGER_DOCKS.some(d=>d.pierX===x&&Math.sign(d.x-x)===side&&Math.abs(p+HARBOR_SHIFT_Z-d.z)<13))continue;
    block(group,'FH_rail_post_'+id+'_'+side+'_'+p,x+side*9,0.9,p,.18,1.4,.18,wood);
    block(group,'FH_rail_'+id+'_'+side+'_'+p,x+side*9,1.5,p,.16,.18,11.8,wood);
  }
@@ -166,7 +166,18 @@ function landmarkClearAt(x,z,halfWidth,halfDepth,margin=4){
 }
 function decorate(group,colliders){
  // Three waterfront promenades; piers are continuous walkable geometry.
- for(const [i,x,length] of [[0,-330,335],[1,120,320],[2,490,330]])pier(group,x,String(i),length);
+ for(const [i,x,length] of [[0,-330,380],[1,120,380],[2,490,380]])pier(group,x,String(i),length);
+ // Side berths are actual walkable deck, not painted water or decorative cubes.
+ for(const d of HARBOR_FINGER_DOCKS){
+   const z=d.z-HARBOR_SHIFT_Z;
+   block(group,'FH_finger_deck_'+d.id,d.x,.12,z,d.w,.23,d.d,deck);
+   for(let dx=-d.w/2+4;dx<d.w/2;dx+=12)for(const side of [-1,1]){
+     block(group,'FH_finger_pile_'+d.id+'_'+dx+'_'+side,d.x+dx,-1,z+side*(d.d/2-1.1),1.4,2.2,1.4,wood);
+   }
+   for(const side of [-1,1])for(let dx=-d.w/2+8;dx<d.w/2-3;dx+=13){
+     block(group,'FH_finger_bollard_'+d.id+'_'+side+'_'+dx,d.x+dx,.64,z+side*(d.d/2-1),.8,1,.8,wood);
+   }
+ }
  block(group,'FH_wooden_boardwalk',10,0.11,-5345,1500,0.23,27,deck);
  block(group,'FH_beach',0,-0.025,-5402,2400,0.12,45,sand);
  fishBoat(group,-356,-5580,0,'rental-skiff');fishBoat(group,146,-5530,0,'rental-boat');fishBoat(group,516,-5555,0,'patrol-boat');
@@ -217,7 +228,7 @@ function decorate(group,colliders){
  // Include trunks as collision objects; crowns remain nonblocking.
  for(const t of treeSites)colliders.push(new THREE.Box3(
    new THREE.Vector3(t.x-.52,0,t.z-.52),new THREE.Vector3(t.x+.52,5,t.z+.52)));
- return {houses:frontage.homes,frontageLots:frontage.lots,frontageDistricts:frontage.districts,trees:placed,workingWharfCrates:gear,coastalRocks:rockCount};
+ return {houses:frontage.homes,frontageLots:frontage.lots,frontageDistricts:frontage.districts,trees:placed,workingWharfCrates:gear,coastalRocks:rockCount,marinaFingerDocks:HARBOR_FINGER_DOCKS.length};
 }
 function harborPeople(group){
  // Pedestrians stay on the 27-meter-wide waterfront boardwalk. No collisions,

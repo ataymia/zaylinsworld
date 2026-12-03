@@ -287,3 +287,33 @@ assert.match(main,/onClick:beginRescueMission/);assert.match(main,/onClick:doRes
 console.log('[harbor-rescue-story] actual tow simulation, safety gate, failure, payout, replay lockout and four-stage story passed');
 
 }
+
+ // Reference rare catches must be reachable, skill-based, and compatible with legacy saves.
+import { FISH_SPECIES,REFERENCE_RARE_FISH } from '../src/runtime/FishingHarborLife.js';
+import { HARBOR_FINGER_DOCKS,onHarborFingerDock } from '../src/config/fishingHarborPlan.js';
+assert.equal(REFERENCE_RARE_FISH.length,5);
+for(const id of REFERENCE_RARE_FISH){
+ assert(!FISHING_SPOT_CATCH_WEIGHTS['western-pier'][id]);
+ assert(!FISHING_SPOT_CATCH_WEIGHTS['central-pier'][id]);
+ const weights=FISHING_SPOT_CATCH_WEIGHTS['eastern-pier'],pool=Object.values(weights).reduce((a,b)=>a+b,0);
+ let prior=0;for(const spec of FISH_SPECIES){if(spec.id===id)break;prior+=weights[spec.id]||0;}
+ const player=defaultState();player.fishing.permit=true;
+ const run=startFishing(player,{spotId:'eastern-pier',random:()=>(prior+weights[id]/2)/pool});
+ assert.equal(run.species.id,id,'reference catch must be attainable');
+ for(let n=0;n<60&&run.phase==='waiting';n++)tickFishing(run,.12);
+ assert.equal(pressFishing(run).type,'hooked');
+ for(let n=0;n<900&&run.phase==='reeling';n++)tickFishing(run,.05,{rodX:run.fishX,reel:run.tension<70});
+ assert.equal(run.phase,'landed','careful play must be able to land '+id);
+ assert.equal(landFishingCatch(run,player).type,'caught');
+ assert(ensureFishingState(player).discoveredSpecies.includes(id));
+ sellFishingCatch(player);
+ assert(ensureFishingState(JSON.parse(JSON.stringify(player))).discoveredSpecies.includes(id),'collection must survive selling and reloading');
+}
+for(const d of HARBOR_FINGER_DOCKS){
+ assert(onHarborFingerDock(d)&&onHarborPier(d));
+ assert.deepEqual(harborSafePoint(d),{x:d.x,z:d.z});
+ assert(boatObstructed(d),'boat cannot drive through walkable dock');
+ assert(!onHarborFingerDock({x:d.x,z:d.z+20}));
+}
+assert(!boatObstructed(HARBOR_BOAT_DOCK),'rental must stay accessible');
+console.log('[harbor-reference] 5 new reference catches, persistent discovery, and 6 shared pedestrian/boat dock footprints verified');

@@ -5,6 +5,11 @@ export const FISH_SPECIES=Object.freeze([
   {id:'harbor-bass',name:'Harbor Bass',value:24,xp:15,weight:27,difficulty:4},
   {id:'speckled-trout',name:'Speckled Trout',value:38,xp:23,weight:17,difficulty:4},
   {id:'silver-snapper',name:'Silver Snapper',value:65,xp:39,weight:11,difficulty:5},
+  {"id":"golden-flounder","name":"Golden Flounder","value":100,"xp":58,"weight":0,"difficulty":5,"shape":"flat","color":"#e6c35b","fin":"#b58b31","swim":0.85,"burst":0.16,"rarity":"rare"},
+  {"id":"silver-marlin","name":"Silver Marlin","value":180,"xp":100,"weight":0,"difficulty":7,"shape":"marlin","color":"#b7dbe5","fin":"#527f9c","swim":1.35,"burst":0.3,"rarity":"rare"},
+  {"id":"luminous-eel","name":"Luminous Eel","value":210,"xp":115,"weight":0,"difficulty":7,"shape":"eel","color":"#72edaa","fin":"#2eae84","swim":1.1,"burst":0.34,"rarity":"rare"},
+  {"id":"cobalt-grouper","name":"Cobalt Grouper","value":155,"xp":90,"weight":0,"difficulty":6,"shape":"grouper","color":"#668de0","fin":"#344c94","swim":0.9,"burst":0.22,"rarity":"rare"},
+  {"id":"tide-phantom","name":"Tide Phantom","value":300,"xp":160,"weight":0,"difficulty":8,"shape":"phantom","color":"#a493ed","fin":"#50367f","swim":1.4,"burst":0.34,"rarity":"legendary"},
   {id:'golden-gillyfish',name:'Golden Gillyfish',value:135,xp:85,weight:5,difficulty:6},
 ]);
 // Shore-specific catch tables make the water distinct without disrupting old saves.
@@ -12,9 +17,15 @@ export const FISH_SPECIES=Object.freeze([
 export const FISHING_SPOT_CATCH_WEIGHTS=Object.freeze({
  'western-pier':Object.freeze({'bluegill':68,'harbor-bass':25,'speckled-trout':7}),
  'central-pier':Object.freeze({'bluegill':30,'harbor-bass':38,'speckled-trout':24,'silver-snapper':8}),
- 'eastern-pier':Object.freeze({'bluegill':10,'harbor-bass':17,'speckled-trout':30,'silver-snapper':38,'golden-gillyfish':5}),
+ 'eastern-pier':Object.freeze({'bluegill':10,'harbor-bass':17,'speckled-trout':30,'silver-snapper':25,'golden-flounder':4,'silver-marlin':3,'luminous-eel':2,'cobalt-grouper':3,'tide-phantom':1,'golden-gillyfish':5}),
 });
 const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+export const REFERENCE_RARE_FISH=Object.freeze(FISH_SPECIES.filter(s=>s.rarity).map(s=>s.id));
+function knownSpecies(old){
+ const ids=new Set(Array.isArray(old.discoveredSpecies)?old.discoveredSpecies:[]);
+ if(Array.isArray(old.catches))for(const c of old.catches)if(c?.id)ids.add(c.id);
+ return FISH_SPECIES.filter(s=>ids.has(s.id)).map(s=>s.id);
+}
 export function ensureFishingState(state) {
  const old=state.fishing && typeof state.fishing==='object'?state.fishing:{};
  // Keep extension fields from old saves, then validate all canonical fields.
@@ -26,6 +37,7 @@ export function ensureFishingState(state) {
    totalCaught:Math.max(0,Math.floor(Number(old.totalCaught)||0)),
    catches:(Array.isArray(old.catches)?old.catches:[]).slice(0,120)
      .filter(f=>f && FISH_SPECIES.some(s=>s.id===f.id)),
+   discoveredSpecies:knownSpecies(old),
    permit:old.permit===true,
    masterRewards:Math.max(0,Math.floor(Number(old.masterRewards)||0)),
  };
@@ -69,10 +81,10 @@ export function tickFishing(session,dt,input={}){
  session.reelRemaining=Math.max(0,session.reelRemaining-step);
  session.swimTime+=step;
  const difficulty=session.species.difficulty;
- const wave=session.swimTime*(.68+difficulty*.105);
+ const wave=session.swimTime*(.68+difficulty*.105)*(session.species.swim||1);
  // Two overlapping swimming patterns avoid static one-direction target movement.
  session.fishX=bounded(Math.sin(wave+session.swimSeed)*.6+
-   Math.sin(wave*2.13+session.swimSeed*.7)*.28,-.91,.91);
+   Math.sin(wave*2.13+session.swimSeed*.7)*(session.species.burst||.28),-.91,.91);
  session.rodX=bounded(Number.isFinite(Number(input.rodX))?Number(input.rodX):session.rodX,-1,1);
  const offset=Math.abs(session.rodX-session.fishX);
  const aligned=offset<.48;
@@ -131,6 +143,7 @@ export function landFishingCatch(session,state,{random=Math.random}={}){
    (fishing.rod==='composite-rod'?1.2:1)*multiplier);
  const fish={id:species.id,name:species.name,value,sizeKg,spotId:session.spotId,quality};
  fishing.catches.push(fish);fishing.totalCaught+=1;fishing.xp+=species.xp;
+ if(!fishing.discoveredSpecies.includes(species.id))fishing.discoveredSpecies.push(species.id);
  session.phase='claimed';
  return {type:'caught',fish,level:fishingLevel(fishing)};
 }

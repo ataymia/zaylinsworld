@@ -1,4 +1,5 @@
 // One save-safe Harbor watercraft. No automobile road rules are used at sea.
+import {onHarborFingerDock} from '../config/fishingHarborPlan.js';
 export const HARBOR_BOAT_DOCK=Object.freeze({x:690,z:-2840});
 export const HARBOR_BOAT_EXIT=Object.freeze({x:610,z:-2657});
 export const HARBOR_WATER_BOUNDS=Object.freeze({minX:-1120,maxX:1120,minZ:-3470,maxZ:-2814});
@@ -16,6 +17,7 @@ export const boatWaterPosition=p=>({
  z:clamp(num(p?.z,HARBOR_BOAT_DOCK.z),HARBOR_WATER_BOUNDS.minZ,HARBOR_WATER_BOUNDS.maxZ),
 });
 export function boatObstructed({x,z}){
+ if(onHarborFingerDock({x,z},10))return true;
  if([-330,120,490].some(p=>Math.abs(x-p)<21&&z>=-3150&&z<=-2810))return true;
  return moored.some(p=>Math.hypot(x-p.x,z-p.z)<p.r);
 }
