@@ -317,3 +317,15 @@ for(const d of HARBOR_FINGER_DOCKS){
 }
 assert(!boatObstructed(HARBOR_BOAT_DOCK),'rental must stay accessible');
 console.log('[harbor-reference] 5 new reference catches, persistent discovery, and 6 shared pedestrian/boat dock footprints verified');
+
+import { HARBOR_LIGHTHOUSE_HEADLAND,headlandContains } from '../src/config/fishingHarborPlan.js';
+assert(HARBOR_LIGHTHOUSE_HEADLAND.length>=7);
+const lighthousePoint={x:-1087,z:-2821};
+assert(headlandContains(lighthousePoint));
+assert.deepEqual(harborSafePoint(lighthousePoint),lighthousePoint,'lighthouse trail must be reachable from the coast');
+assert(boatObstructed(lighthousePoint),'boats cannot pass through the headland');
+assert(!headlandContains({x:-1020,z:-2940},10),'west water traffic must clear the headland');
+assert.match(sceneCode,/FH_Lighthouse_Headland/);
+assert.match(sceneCode,/FH_HarborMap_ActualNetwork/);
+assert.match(sceneCode,/FH_net_drying_/);
+assert.match(sceneCode,/FH_diner_terrace_/);

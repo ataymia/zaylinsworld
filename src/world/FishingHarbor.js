@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {buildReferenceFrontage} from './HarborReferenceFrontage.js';
 import { populateHarborAssets,HARBOR_PRODUCTION_SPECS } from './FishingHarborAssets.js';
 import { buildHarborSignals } from './FishingHarborSignals.js';
-import {HARBOR_BOUNDS,HARBOR_SHORE_Z,HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_ACTIONS,FISHING_SPOTS,HARBOR_SHIFT_Z,HARBOR_FINGER_DOCKS} from '../config/fishingHarborPlan.js';
+import {HARBOR_BOUNDS,HARBOR_SHORE_Z,HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_ACTIONS,FISHING_SPOTS,HARBOR_SHIFT_Z,HARBOR_FINGER_DOCKS,HARBOR_LIGHTHOUSE_HEADLAND} from '../config/fishingHarborPlan.js';
 
 const mat=(color,roughness=0.85,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const earth=mat('#648467'),asphalt=mat('#303c4c'),lane=mat('#e4d5a0');
@@ -164,6 +164,87 @@ function landmarkClearAt(x,z,halfWidth,halfDepth,margin=4){
    return Math.hypot(a.x-x,a.z-z)>=radius+Math.hypot(halfWidth,halfDepth)+margin;
  });
 }
+// Coastal landmark, outdoor work yard and visitor map from the reference image.
+// These are separate purpose-specific spaces, not random road furniture.
+function buildLighthouseHeadland(group){
+ const shape=new THREE.Shape(),points=HARBOR_LIGHTHOUSE_HEADLAND;
+ for(let i=0;i<points.length;i++){const [x,z]=points[i],y=-(z-HARBOR_SHIFT_Z);if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);}
+ shape.closePath();
+ const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:2.2,bevelEnabled:false}),[mat('#7b9564'),mat('#777c78')]);
+ mesh.name='FH_Lighthouse_Headland';mesh.rotation.x=-Math.PI/2;mesh.position.y=-2.15;mesh.receiveShadow=true;group.add(mesh);
+ // The trail follows the western edge of the industrial block, avoiding the
+ // existing boat lift and the working road before reaching the lighthouse.
+ const trail=[[-1020,-5220],[-1100,-5240],[-1120,-5310],[-1128,-5385],[-1100,-5420],[-1087,-5421]];
+ const stone=mat('#b4aa8f');
+ for(let i=1;i<trail.length;i++){
+   const a=trail[i-1],b=trail[i],dx=b[0]-a[0],dz=b[1]-a[1];
+   const p=block(group,'FH_lighthouse_trail_'+i,(a[0]+b[0])/2,.085,(a[1]+b[1])/2,5,.06,Math.hypot(dx,dz)+.4,stone);
+   p.rotation.y=Math.atan2(dx,dz);p.castShadow=false;
+ }
+ const sign=makeTextSprite('BREAKWATER LIGHTHOUSE');sign.position.set(-1100,5,-5240);group.add(sign);
+ // Rock clusters hug the water-facing polygon boundary and cannot obstruct
+ // the footpath. The boat collision buffer is wider than every cluster.
+ const rim=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),mat('#6c7472'),48);
+ rim.name='FH_lighthouse_rock_rim';const dummy=new THREE.Object3D();let count=0;
+ for(let i=1;i<points.length-1;i++){
+   const a=points[i],b=points[i+1],n=Math.max(1,Math.floor(Math.hypot(b[0]-a[0],b[1]-a[1])/8));
+   for(let j=0;j<n&&count<48;j++){const t=(j+.5)/n;dummy.position.set(a[0]+(b[0]-a[0])*t,-.5,a[1]+(b[1]-a[1])*t-HARBOR_SHIFT_Z);dummy.rotation.set(.2,j*.68,0);dummy.scale.set(3.4+j%3*.35,1.6+j%2*.5,3);dummy.updateMatrix();rim.setMatrixAt(count++,dummy.matrix);}
+ }
+ rim.count=count;rim.instanceMatrix.needsUpdate=true;rim.computeBoundingSphere();rim.receiveShadow=true;group.add(rim);
+}
+function buildHarborReferenceSites(group,colliders){
+ const free=(x,z,w,d)=>roadClearAt(x,z,w/2,d/2,3)&&landmarkClearAt(x,z,w/2,d/2,3)&&actionClearAt(x,z,30)&&!occupiedAt(colliders,x,z,w/2,d/2,2);
+ const collide=(x,z,w,h,d)=>colliders.push(new THREE.Box3(new THREE.Vector3(x-w/2,0,z-d/2),new THREE.Vector3(x+w/2,h,z+d/2)));
+ let frames=0,tables=0;
+ // Net drying racks sit with the working dock crew. Each has a real frame,
+ // ropes and woven mesh, rather than an unexplained rectangle in a street.
+ const rope=mat('#b5a077');
+ for(const [x,z] of [[-952,-5320],[-975,-5320],[-952,-5331],[-975,-5331]]){
+  if(!free(x,z,11,3))continue;
+  const id='FH_net_drying_'+frames;
+  for(const side of [-1,1])block(group,id+'_post_'+side,x+side*5,2.4,z,.3,4.8,.3,wood);
+  block(group,id+'_beam',x,4.55,z,10.5,.25,.25,wood);
+  for(let j=0;j<13;j++){
+   block(group,id+'_vertical_'+j,x-4.8+j*.8,2.52,z,.06,3.8,.06,rope);
+  }
+  for(let j=0;j<7;j++)block(group,id+'_horizontal_'+j,x,.65+j*.55,z,9.6,.055,.055,rope);
+  collide(x,z,10.5,4.8,1.1);frames++;
+ }
+ if(frames){const s=makeTextSprite('NET DRYING & TRAPS');s.position.set(-963,6,-5325);group.add(s);}
+ // The existing diner keeps its actual food service. Its side terrace is
+ // separated from the door and road, with outdoor furniture only in the lot.
+ const umbrellaColors=[mat('#bf4f48'),mat('#f2dfb7')];
+ for(const [x,z] of [[490,-5079],[505,-5079],[490,-5064],[505,-5064]]){
+  if(!free(x,z,8,8))continue;
+  const id='FH_diner_terrace_'+tables;
+  const table=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,.2,12),wood);table.position.set(x,1.2,z);table.name=id+'_table';group.add(table);
+  block(group,id+'_stem',x,.6,z,.25,1.2,.25,concrete);
+  for(const side of [-1,1]){block(group,id+'_seat_'+side,x+side*2,.6,z,1.1,.18,1,wood);block(group,id+'_seatleg_'+side,x+side*2,.28,z,.22,.55,.22,concrete);}
+  block(group,id+'_umbrella_pole',x,2.2,z,.14,3.2,.14,concrete);
+  const canopy=new THREE.Mesh(new THREE.ConeGeometry(2.7,.75,12),umbrellaColors[tables%2]);canopy.position.set(x,3.95,z);canopy.name=id+'_umbrella';group.add(canopy);
+  collide(x,z,5,1.5,5);tables++;
+ }
+ // Physical waterfront information board: map is drawn from the actual road
+ // and action coordinates, not a fictional map texture.
+ const canvas=document.createElement('canvas');canvas.width=640;canvas.height=440;const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#e4dfc7';ctx.fillRect(0,0,640,440);
+ ctx.fillStyle='#153f57';ctx.fillRect(0,0,640,56);ctx.fillStyle='#fff7de';ctx.font='bold 28px system-ui';ctx.fillText('FISHING HARBOR  •  YOU ARE HERE',18,36);
+ const mx=x=>30+(x+1200)/2400*580,mz=z=>72+(-1500-z)/1650*278;
+ ctx.fillStyle='#8cb7b7';ctx.fillRect(20,mz(-2780),600,350-mz(-2780));
+ ctx.strokeStyle='#7b7e77';ctx.lineWidth=3;
+ for(const r of HARBOR_ROUTES){ctx.beginPath();r.points.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));ctx.stroke();}
+ ctx.strokeStyle='#76543b';ctx.lineWidth=4;for(const x of [-330,120,490]){ctx.beginPath();ctx.moveTo(mx(x),mz(-2730));ctx.lineTo(mx(x),mz(-3110));ctx.stroke();}
+ for(const d of HARBOR_FINGER_DOCKS){ctx.beginPath();ctx.moveTo(mx(d.x-d.w/2),mz(d.z));ctx.lineTo(mx(d.x+d.w/2),mz(d.z));ctx.stroke();}
+ ctx.font='bold 12px system-ui';for(const a of HARBOR_ACTIONS){ctx.fillStyle=a.kind==='fish'?'#166477':'#8f4c37';ctx.beginPath();ctx.arc(mx(a.x),mz(a.z),4,0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle='#bd493b';ctx.beginPath();ctx.arc(mx(75),mz(-2756),6,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#153f57';ctx.font='bold 15px system-ui';ctx.fillText('● Services  •  Fishing piers  •  Marina docks',24,378);ctx.font='13px system-ui';ctx.fillText('West Pier: beginner fishing  |  East Pier: permit required',24,406);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(12,8.25),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));board.name='FH_HarborMap_ActualNetwork';board.position.set(75,5.1,-5355.6);group.add(board);
+ block(group,'FH_harbor_map_back',75,5.1,-5355.85,12.4,8.6,.3,wood);
+ for(const side of [-1,1])block(group,'FH_harbor_map_post_'+side,75+side*5.5,2.4,-5355.85,.45,4.8,.45,wood);
+ collide(75,-5355.85,12.4,9.5,1.2);
+ return {netDryingRacks:frames,dinerTerraceTables:tables,harborMapBoards:1};
+}
 function decorate(group,colliders){
  // Three waterfront promenades; piers are continuous walkable geometry.
  for(const [i,x,length] of [[0,-330,380],[1,120,380],[2,490,380]])pier(group,x,String(i),length);
@@ -187,6 +268,7 @@ function decorate(group,colliders){
    const x=-1020+i*74;block(group,'FH_seawall_post_'+i,x,0.8,-5354,1.3,1.6,1.3,concrete);
  }
  const frontage=buildReferenceFrontage(group,colliders);
+ buildLighthouseHeadland(group);
  const gearSites=[[-843,-5300],[-853,-5300],[-863,-5300],[-843,-5311],[-853,-5311],[-863,-5311],
   [-893,-5300],[-903,-5300],[-913,-5300],[-893,-5311],[-903,-5311],[-913,-5311],
   [-585,-5182],[-575,-5182],[-565,-5182],[-585,-5193],[-575,-5193],[-565,-5193]];
@@ -204,11 +286,12 @@ function decorate(group,colliders){
  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),rockMat,220);
  rocks.name='FH_reference_rocky_coast';const rockDummy=new THREE.Object3D();let rockCount=0;
  for(let x=-1170;x<=1170;x+=12){
-  if([-330,120,490].some(p=>Math.abs(x-p)<35))continue;
+  if(x<-985||[-330,120,490].some(p=>Math.abs(x-p)<35))continue;
   const i=rockCount,s=4.5+(i%4)*.9;
   rockDummy.position.set(x,-.9,-5395+Math.sin(x*.018)*3);rockDummy.rotation.set(.2*(i%3),i*.71,.1);rockDummy.scale.set(s,1.6+(i%3)*.55,3.4);rockDummy.updateMatrix();rocks.setMatrixAt(rockCount++,rockDummy.matrix);
  }
  rocks.count=rockCount;rocks.instanceMatrix.needsUpdate=true;rocks.computeBoundingSphere();rocks.receiveShadow=true;group.add(rocks);
+ const referenceSites=buildHarborReferenceSites(group,colliders);
  // Trees and light poles are bounded and instanced, not individual draw calls.
  const count=160, trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34,0.52,5,6),wood,count);
  const crown=new THREE.InstancedMesh(new THREE.ConeGeometry(3.3,8,7),grass,count);
@@ -228,7 +311,7 @@ function decorate(group,colliders){
  // Include trunks as collision objects; crowns remain nonblocking.
  for(const t of treeSites)colliders.push(new THREE.Box3(
    new THREE.Vector3(t.x-.52,0,t.z-.52),new THREE.Vector3(t.x+.52,5,t.z+.52)));
- return {houses:frontage.homes,frontageLots:frontage.lots,frontageDistricts:frontage.districts,trees:placed,workingWharfCrates:gear,coastalRocks:rockCount,marinaFingerDocks:HARBOR_FINGER_DOCKS.length};
+ return {houses:frontage.homes,frontageLots:frontage.lots,frontageDistricts:frontage.districts,trees:placed,workingWharfCrates:gear,coastalRocks:rockCount,marinaFingerDocks:HARBOR_FINGER_DOCKS.length,...referenceSites};
 }
 function harborPeople(group){
  // Pedestrians stay on the 27-meter-wide waterfront boardwalk. No collisions,

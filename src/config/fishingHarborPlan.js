@@ -151,6 +151,20 @@ export const HARBOR_FINGER_DOCKS=Object.freeze([
 export function onHarborFingerDock(point,padding=0){
  return !!point&&HARBOR_FINGER_DOCKS.some(d=>Math.abs(point.x-d.x)<=d.w/2+padding&&Math.abs(point.z-d.z)<=d.d/2+padding);
 }
+// The reference lighthouse sits on a rocky headland rather than in open water.
+// One polygon governs visible terrain, walking and boat collisions.
+export const HARBOR_LIGHTHOUSE_HEADLAND=Object.freeze([[-1170,-2760],[-990,-2760],[-1000,-2800],[-1012,-2848],[-1042,-2874],[-1100,-2880],[-1147,-2858],[-1170,-2820]].map(Object.freeze));
+export function headlandContains(point,padding=0){
+ if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.z))return false;
+ let inside=false;
+ for(let i=0,j=HARBOR_LIGHTHOUSE_HEADLAND.length-1;i<HARBOR_LIGHTHOUSE_HEADLAND.length;j=i++){
+  const [ax,az]=HARBOR_LIGHTHOUSE_HEADLAND[j],[bx,bz]=HARBOR_LIGHTHOUSE_HEADLAND[i];
+  const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((point.x-ax)*dx+(point.z-az)*dz)/(dx*dx+dz*dz||1)));
+  if(Math.hypot(point.x-ax-dx*t,point.z-az-dz*t)<=padding+1e-8)return true;
+  if((az>point.z)!==(bz>point.z)&&point.x<(bx-ax)*(point.z-az)/(bz-az)+ax)inside=!inside;
+ }
+ return inside;
+}
 export function onHarborPier(point) {
  return !!point && (onHarborFingerDock(point) || (point.z<=-2730 && point.z>=-3110
    && [-330,120,490].some(x=>Math.abs(point.x-x)<=9.5)));
@@ -161,5 +175,5 @@ export function harborSafePoint(point) {
  if(isHarborTravelCorridor(point))return {x:point.x,z:point.z};
  if(!inFishingHarbor(point))return {x:0,z:-1550};
  return {x:Math.max(-1170,Math.min(1170,point.x)),
-   z:point.z<HARBOR_SHORE_Z-8 && !onHarborPier(point)?HARBOR_SHORE_Z+4:Math.max(-3650,Math.min(-1500,point.z))};
+   z:point.z<HARBOR_SHORE_Z-8 && !onHarborPier(point) && !headlandContains(point)?HARBOR_SHORE_Z+4:Math.max(-3650,Math.min(-1500,point.z))};
 }
