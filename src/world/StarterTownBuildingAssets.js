@@ -7,6 +7,7 @@
 // a failed model can never punch a hole into the town.
 // ─────────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import { assetRuntimeRegistry } from '../runtime/AssetRuntimeRegistry.js';
 import { loadRegisteredAsset } from '../assets.js';
 import { registerWorldObject } from '../worldCollision.js';
@@ -207,28 +208,41 @@ export async function buildStarterTownBuildingAssets({
     }
   }
 
-  // Repeated native buildings share mesh/material buffers; instance repeated
-  // templates for the expanded frontage without multiplying draw calls.
+  // Chunked instancing for repeats, then merge the leftover one-off meshes
+  // by material and cell. Detach all original scene graph nodes after baking:
+  // thousands of hidden mesh transforms otherwise still cost CPU each frame.
   group.updateWorldMatrix(true,true);
-  const batches=new Map();
-  for(const building of group.children){
+  const originals=[...group.children],batches=new Map(),singles=new Map();
+  for(const building of originals){
+    const cell=Math.floor(building.position.x/160)+':'+Math.floor(building.position.z/160);
     building.traverse(node=>{
       if(!node.isMesh||Array.isArray(node.material))return;
-      const cell=Math.floor(building.position.x/220)+':'+Math.floor(building.position.z/220);
       const key=node.geometry.uuid+':'+node.material.uuid+':'+cell;
-      if(!batches.has(key))batches.set(key,{geometry:node.geometry,material:node.material,nodes:[]});
+      if(!batches.has(key))batches.set(key,{geometry:node.geometry,material:node.material,nodes:[],cell});
       batches.get(key).nodes.push(node);
     });
   }
-  let instancedParts=0;
+  let instancedParts=0,mergedParts=0;
   for(const b of batches.values()){
-    if(b.nodes.length<2)continue;
-    const mesh=new THREE.InstancedMesh(b.geometry,b.material,b.nodes.length);
-    mesh.name='ZW_ArchitectureBatch_'+instancedParts;mesh.castShadow=true;mesh.receiveShadow=true;
-    b.nodes.forEach((node,i)=>{mesh.setMatrixAt(i,node.matrixWorld);node.visible=false;});
-    mesh.instanceMatrix.needsUpdate=true;group.add(mesh);instancedParts+=b.nodes.length;
+    if(b.nodes.length>=2){
+      const mesh=new THREE.InstancedMesh(b.geometry,b.material,b.nodes.length);
+      mesh.name='ZW_ArchitectureBatch_'+instancedParts;mesh.castShadow=true;mesh.receiveShadow=true;
+      b.nodes.forEach((node,i)=>mesh.setMatrixAt(i,node.matrixWorld));
+      mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);instancedParts+=b.nodes.length;
+    }else{
+      const n=b.nodes[0],m=b.material,key=b.cell+':'+m.color?.getHexString()+':'+m.roughness+':'+m.metalness;
+      if(!singles.has(key))singles.set(key,{material:m,nodes:[]});
+      singles.get(key).nodes.push(n);
+    }
   }
-  report.instancedParts=instancedParts;
+  for(const {material,nodes} of singles.values()){
+    const gs=nodes.map(n=>(n.geometry.index?n.geometry.toNonIndexed():n.geometry.clone()).applyMatrix4(n.matrixWorld));
+    const geometry=mergeGeometries(gs,false);gs.forEach(g=>g.dispose());
+    if(geometry){geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,material);mesh.name='ZW_ArchitectureChunk_'+mergedParts;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);mergedParts+=nodes.length;}
+    else for(const n of nodes){const mesh=new THREE.Mesh(n.geometry,n.material);mesh.matrixAutoUpdate=false;mesh.matrix.copy(n.matrixWorld);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
+  }
+  originals.forEach(o=>group.remove(o));
+  report.instancedParts=instancedParts;report.mergedParts=mergedParts;report.renderBatches=group.children.length;
   report.uniqueAssets = [...usedAssets].sort();
   const snapshot = Object.freeze({
     ...report,
@@ -241,21 +255,12 @@ export async function buildStarterTownBuildingAssets({
     if (collisionsActive) return 0;
     collisionsActive = true;
     group.updateWorldMatrix(true,true);
-    const byId=new Map(group.children.filter(o=>o.userData.placementId).map(o=>[o.userData.placementId,o]));
-    for (const placement of placements) {
-      const object=byId.get(placement.id);/*(`ZW_ProductionBuilding_${placement.id}`);*/
-      if(!object)continue;
-      const bounds=new THREE.Box3().setFromObject(object), size=bounds.getSize(new THREE.Vector3()), center=bounds.getCenter(new THREE.Vector3());
-      registerWorldObject(null, center.x, center.z, {
-        id: `building:${placement.id}`,
-        kind: 'building',
-        halfExtents: {
-          x: size.x / 2,
-          z: size.z / 2,
-        },
+    for(const placement of renderedPlacements){
+      registerWorldObject(null,placement.position.x,placement.position.z,{
+        id:'building:'+placement.id,kind:'building',halfExtents:{x:placement.size.x/2,z:placement.size.z/2}
       });
     }
-    return placements.length;
+    return renderedPlacements.length;
   };
   group.userData.activateCollisions = activateCollisions;
   return { group, report: snapshot, templates, renderedPlacements, activateCollisions };

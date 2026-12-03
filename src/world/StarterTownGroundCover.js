@@ -27,6 +27,7 @@ const SURFACES = Object.freeze({
   hardstand: Object.freeze({ color: '#4f5354', roughness: 0.94 }),
   civic: Object.freeze({ color: '#8a887d', roughness: 0.92 }),
   neighborhood: Object.freeze({ color: '#777f66', roughness: 0.98 }),
+  urban: Object.freeze({ color: '#a6a19a', roughness: 0.93 }),
 });
 // Vegetation is instanced, so a substantially denser plan costs only the source
 // model's handful of draw calls. The collision registry spatially indexes these
@@ -39,6 +40,7 @@ function surfaceFor(parcel) {
   if (GREEN_TYPES.has(parcel.type)) return 'lawn';
   if (HARDSTAND_TYPES.has(parcel.type)) return 'hardstand';
   if (CIVIC_TYPES.has(parcel.type)) return 'civic';
+  if(['commercial','commercial-row','mixed-use'].includes(parcel.type))return 'urban';
   return 'neighborhood';
 }
 
@@ -417,7 +419,7 @@ function buildSurfaceMeshes(parcels, heightAt) {
       matrix.compose(
         new THREE.Vector3(bounds.x, (Number(heightAt(bounds.x, bounds.z)) || 0) - 0.005, bounds.z),
         new THREE.Quaternion(),
-        new THREE.Vector3(bounds.w * 0.96, 1, bounds.d * 0.96),
+        new THREE.Vector3(bounds.w * (surface==='urban'?.995:.96), 1, bounds.d * (surface==='urban'?.995:.96)),
       );
       mesh.setMatrixAt(index, matrix);
     });

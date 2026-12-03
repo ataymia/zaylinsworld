@@ -91,6 +91,36 @@ export function buildNeighborhoodArchitecture(name,variant=0,style={}){
    // Storefront sign band with distinct raised letter-like plaques, not blank cubes.
    for(let i=0;i<5;i++)box(-2.4+i*1.2,3.5,d/2+.25,.65,.27,.08,trim);
  }
+ // Side and rear elevations are visible while driving around blocks. Use the
+ // actual main-wall dimensions (not eaves/porches) to place recessed-style windows,
+ // horizontal sills, corner piers and rooftop plant without enlarging the lot.
+ const main=parts.get(wall)?.[0];if(main){
+  main.computeBoundingBox();const b=main.boundingBox, w=b.max.x-b.min.x,d=b.max.z-b.min.z,h=b.max.y-b.min.y;
+  const compact=!!style.compact,residential=home||style.type==='residential-row',industrial=warehouse||style.type==='industrial';
+  const levels=industrial?1:Math.max(1,Math.floor(h/3.05));
+  const windowHeight=industrial?.68:1.22,windowW=industrial?1.45:1.24;
+  for(let f=0;f<levels;f++){
+   const y=industrial?h-.95:Math.min(h-.85,1.85+f*3.05);
+   const count=Math.max(2,Math.floor(d/3.5));
+   if(!compact)for(const side of [-1,1])for(let i=0;i<count;i++){
+    const z=-d*.5+(i+.5)*d/count;
+    box(side*(w/2+.035),y,z,.07,windowHeight+.22,windowW+.22,trim);
+    box(side*(w/2+.08),y,z,.055,windowHeight,windowW,glass);
+    box(side*(w/2+.12),y-.65,z,.22,.10,windowW+.28,trim);
+   }
+   const rearCount=Math.max(2,Math.floor(w/3.3));
+   for(let i=0;i<rearCount;i++){const x=-w/2+(i+.5)*w/rearCount;
+    box(x,y,-d/2-.045,windowW+.2,windowHeight+.2,.09,trim);
+    box(x,y,-d/2-.105,windowW,windowHeight,.06,glass);
+   }
+  }
+  for(const side of [-1,1]){
+   box(side*(w/2-.08),.21,0,.20,.42,d+.12,trim);
+   if(!residential&&!industrial){box(side*(w/2+.04),h-.25,0,.12,.26,d,trim);
+    for(let f=1;f<levels;f++)box(side*(w/2+.055),f*3.05,0,.12,.10,d,trim);}
+  }
+  if(!residential&&!industrial&&!civic){box(w*.24,h+.44,-d*.18,1.6,.55,1.2,metal);box(w*.24,h+.75,-d*.18,1.75,.08,1.35,roof);}
+ }
  // One merged mesh per material keeps the repeated buildings economical.
  for(const [color,geometries] of parts){
    const normalized=geometries.map(g=>g.index?g.toNonIndexed():g);

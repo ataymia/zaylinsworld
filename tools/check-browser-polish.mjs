@@ -21,6 +21,7 @@ try{
  assert(initial.population.traffic>=128,'traffic budget applied at low quality');
  assert(initial.population.pedestrians>=112,'pedestrian budget applied at low quality');
  assert(initial.sky.visible,'sky must be visible in city');
+ await page.waitForFunction(()=>{const l=document.getElementById('loading');return !l||getComputedStyle(l).display==='none'||getComputedStyle(l).opacity==='0';},{},{timeout:90000});
  await page.screenshot({path:output+'/starter-arrival.png'});
  const gem=initial.gemSites.find(g=>!g.collected&&g.value===10);
  const before=await page.evaluate(()=>window.ZW.money());
@@ -30,7 +31,7 @@ try{
  await page.evaluate(()=>window.ZW.summonCar());
  const restored=await page.evaluate(()=>window.ZW.polishReport().ownedCar);
  assert.equal(restored.fuel,100);assert.equal(restored.damage,0);assert.equal(restored.smoke,false);
- await page.evaluate(()=>{window.ZW.teleport(100,-55);window.ZW.yaw(0);});
+ await page.evaluate(()=>{window.ZW.teleport(12,-156);window.ZW.yaw(0);});
  await page.waitForTimeout(800);
  const heading1=await page.evaluate(()=>window.ZW.polishReport().map.heading);
  await page.evaluate(()=>window.ZW.yaw(Math.PI/2));
