@@ -199,6 +199,7 @@ sky.scale.setScalar(4500);
 sky.visible=false; // retained scattering uniforms for environment lighting
 const liveSky=createLiveSky();scene.add(liveSky.mesh);
 let liveSunDirection=new THREE.Vector3(0,1,0),liveSunElevation=45;
+let lastVibeMinute=null,lastVibeServer=null;
 const skyU = sky.material.uniforms;
 skyU.turbidity.value = 6;
 skyU.rayleigh.value = 1.8;
@@ -6016,6 +6017,7 @@ graphics.onChange(applyGraphics);
 
 function applyVibe() {
   const t = state.timeMin;
+  lastVibeMinute=t;lastVibeServer=state.server;
   const night = t < 6 * 60 || t > 19 * 60 || state.server === 'midnight';
 
   // sun elevation from time of day: lowest at midnight, highest at noon
@@ -6778,6 +6780,9 @@ function animate() {
   if (interiorDebug) updateInteriorDebug();
   if (gripDebug) updateGripDebug();
   liveSky.mesh.visible=area==='city'||!started;
+  // Rest, jobs, school and other time skips update the sky on the next frame,
+  // even while a menu is open or software rendering slows simulation time.
+  if(lastVibeMinute===null||Math.abs(state.timeMin-lastVibeMinute)>10||state.server!==lastVibeServer)applyVibe();
   liveSky.update(camera,liveSunDirection,t,liveSunElevation,state.server==='midnight');
   if(area==='city'&&player){
     // Follow the player with the shadow camera. The old origin-anchored sun
