@@ -44,14 +44,14 @@ try{
  await page.evaluate(()=>{window.ZW.state().timeMin=0;});
  await page.waitForFunction(()=>window.ZW.polishReport().sky.daylight<.1,{},{timeout:30000});
  await page.screenshot({path:output+'/dreamdrop-night.png'});
- await page.evaluate(()=>window.ZW.press('m'));
+ await page.keyboard.press('m');
  await page.waitForFunction(()=>window.ZW.polishReport().monster.enemies.length>=3,{},{timeout:30000});
- await page.evaluate(()=>window.ZW.press('t'));
+ await page.keyboard.press('t');
  await page.waitForFunction(()=>window.ZW.polishReport().monster.rig==='sentinel',{},{timeout:30000});
  await page.screenshot({path:output+'/monster-form.png'});
- await page.evaluate(()=>window.ZW.press('t'));
+ await page.keyboard.press('t');
  await page.waitForFunction(()=>window.ZW.polishReport().monster.rig==='human',{},{timeout:30000});
- await page.evaluate(()=>window.ZW.press('m'));
+ await page.keyboard.press('m');
  await page.waitForFunction(()=>!window.ZW.polishReport().monster.active,{},{timeout:30000});
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('[browser-polish] World entered, gem collected, owned car restored, heading changed, day/night sky verified.');
