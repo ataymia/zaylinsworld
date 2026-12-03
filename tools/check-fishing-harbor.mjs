@@ -1,3 +1,4 @@
+import './check-harbor-reference-frontage.mjs';
 import assert from 'node:assert/strict';
 import {harborModelPath} from '../src/config/curatedHarborAssets.js';
 import {DISTRICTS} from '../src/config/worldMapPlan.js';

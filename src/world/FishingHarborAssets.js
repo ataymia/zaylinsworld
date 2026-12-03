@@ -135,7 +135,7 @@ async function addRealNeighborhoods(group,renderer,report){
  const cottages=group.children.filter(child=>/^FH_cottage_\d+$/.test(child.name));
  // A single model is not appropriate for every residential parcel.
  // Do not load the same cloned cottage GLB for every residential lot.
- report.neighborhoodHomes=0;
+ report.neighborhoodHomes=group.userData.referenceFrontage?.homes||0;
  { // Native cottage architecture is available even if the older GLB fails.
   for(let i=0;i<cottages.length;i++){
    const old=cottages[i];
