@@ -236,7 +236,48 @@ function makeCompactFrontage(existing){
  return freeze(result);
 }
 export const STARTER_TOWN_COMPACT_FRONTAGE_PARCELS=makeCompactFrontage([...GRID_INFILL,...STARTER_TOWN_FRONTAGE_PARCELS]);
-export const STARTER_TOWN_INFILL_PARCELS=freeze([...GRID_INFILL,...STARTER_TOWN_FRONTAGE_PARCELS,...STARTER_TOWN_COMPACT_FRONTAGE_PARCELS]);
+// Final dense city blocks: contiguous road-facing plots first, then compact
+// back-of-block plots within developed districts. All canonical sites stay fixed.
+function denseCityBlocks(existing){
+ const result=[],reserved=[...existingPlots,...existing,...resolveConceptZones().map(z=>({bounds:rect(z.x,z.z,z.w+12,z.d+12)}))];
+ const routes=STARTER_TOWN_ROUTES.filter(r=>['main','local','parkway','service'].includes(r.tier)&&!r.gatewayId);
+ const segments=STARTER_TOWN_ROUTES.flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,w:r.width||ROAD_TIERS[r.tier]?.width||12})));
+ const index=new Map(),cell=48;
+ function cells(b){const out=[];for(let x=Math.floor((b.x-b.w/2-3)/cell);x<=Math.floor((b.x+b.w/2+3)/cell);x++)for(let z=Math.floor((b.z-b.d/2-3)/cell);z<=Math.floor((b.z+b.d/2+3)/cell);z++)out.push(x+':'+z);return out;}
+ function add(b){for(const k of cells(b)){if(!index.has(k))index.set(k,[]);index.get(k).push(b);}}
+ reserved.forEach(p=>add(p.bounds));
+ function clear(b){if(cells(b).some(k=>(index.get(k)||[]).some(p=>overlaps(b,p,2.2))))return false;
+  for(const {a,q,b:en,w} of segments){const dx=en.x-a.x,dz=en.z-a.z,t=Math.max(0,Math.min(1,((b.x-a.x)*dx+(b.z-a.z)*dz)/(dx*dx+dz*dz||1))),rx=b.x-a.x-t*dx,rz=b.z-a.z-t*dz,d=Math.hypot(rx,rz);
+   if(d<w/2+(d?Math.abs(rx/d)*b.w/2+Math.abs(rz/d)*b.d/2:Math.hypot(b.w,b.d)/2)+4.5)return false;}
+  return true;
+ }
+ for(const district of STARTER_TOWN_DISTRICTS){
+  const residential=['willowbend-residential','parkside-commons','scholars-quarter','westside-blocks'].includes(district.id);
+  const type=residential?'residential-row':district.id==='northworks-auto-row'?'industrial':district.id==='civic-heights'?'office':district.id==='dreamdrop-district'?'mixed-use':'commercial';
+  const along=residential?19:type==='industrial'?29:23,depth=residential?19:type==='industrial'?27:23;
+  const xs=district.polygon.map(p=>p.x),zs=district.polygon.map(p=>p.z),minX=Math.max(-980,Math.min(...xs)),maxX=Math.min(980,Math.max(...xs)),minZ=Math.max(-980,Math.min(...zs)),maxZ=Math.min(980,Math.max(...zs));
+  let n=0;const target=type==='industrial'?80:105;
+  function tryLot(x,z,w,d,routeId){const b=rect(Math.round(x),Math.round(z),w,d);
+   if(n>=target||b.x-w/2<minX+3||b.x+w/2>maxX-3||b.z-d/2<minZ+3||b.z+d/2>maxZ-3||!clear(b))return;
+   add(b);result.push(parcel('dense-block-'+district.id+'-'+n++,district.id,type,b.x,b.z,w,d,{lots:1,infill:true,frontage:true,frontageRoute:routeId,floors:residential?[1,2]:type==='industrial'?[1,2]:[2,4]}));
+  }
+  for(const r of routes)for(let j=1;j<r.points.length;j++){
+   const a=r.points[j-1],b=r.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<25)continue;
+   const horizontal=Math.abs(dx)>=Math.abs(dz),w=horizontal?along:depth,d=horizontal?depth:along;
+   const support=Math.abs(dz/len)*w/2+Math.abs(dx/len)*d/2;
+   const offset=(r.width||ROAD_TIERS[r.tier]?.width||12)/2+support+5;
+   for(let t=along/2+8;t<len-along/2&&n<target;t+=along+2.5)for(const side of [-1,1])tryLot(a.x+dx*t/len-dz/len*offset*side,a.z+dz*t/len+dx/len*offset*side,w,d,r.id);
+  }
+  // Extend block interiors only where a nearby street exists; keep hill belt open.
+  for(let z=minZ+depth/2+8;z<maxZ-depth/2&&n<target;z+=depth+3)for(let x=minX+along/2+8;x<maxX-along/2&&n<target;x+=along+3){
+   let best=null;for(const r of routes)for(let j=1;j<r.points.length;j++){const dist=segmentDistance(x,z,r.points[j-1],r.points[j]);if(!best||dist<best.dist)best={dist,id:r.id};}
+   if(best&&best.dist<68)tryLot(x,z,along,depth,best.id);
+  }
+ }
+ return freeze(result);
+}
+export const STARTER_TOWN_DENSE_BLOCK_PARCELS=denseCityBlocks([...GRID_INFILL,...STARTER_TOWN_FRONTAGE_PARCELS,...STARTER_TOWN_COMPACT_FRONTAGE_PARCELS]);
+export const STARTER_TOWN_INFILL_PARCELS=freeze([...GRID_INFILL,...STARTER_TOWN_FRONTAGE_PARCELS,...STARTER_TOWN_COMPACT_FRONTAGE_PARCELS,...STARTER_TOWN_DENSE_BLOCK_PARCELS]);
 
 // Keep the 54 authored construction parcels immutable for saves, registry,
 // phase audits and planned future-use IDs. New decorative infill stays in a
