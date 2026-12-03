@@ -159,9 +159,10 @@ export async function buildStarterTownBuildingAssets({
     const variant=stableIndex(placement.id,6);
     const styleDistrict=['dreamdrop-district','civic-heights'].includes(placement.districtId)?placement.districtId:'standard';
     const styleFloors=/office/.test(name)?Math.max(3,Math.min(6,placement.floors||3)):0;
-    const key=name+':'+styleDistrict+':'+placement.type+':'+variant+':'+styleFloors;
+    const compact=placement.parcelId.startsWith('dense-block-');
+    const key=compact?'compact:'+placement.type+':'+variant:name+':'+styleDistrict+':'+placement.type+':'+variant+':'+styleFloors;
     if(!templates.has(key)){
-      const authored=buildNeighborhoodArchitecture(name,variant,{district:placement.districtId,type:placement.type,floors:placement.floors});
+      const authored=buildNeighborhoodArchitecture(name,variant,{district:placement.districtId,type:placement.type,floors:placement.floors,compact});
       const normalized=normalizedTemplate(authored);
       if(normalized){normalized.userData.assetId=authored.userData.assetId;templates.set(key,normalized);}
     }
@@ -213,14 +214,15 @@ export async function buildStarterTownBuildingAssets({
   for(const building of group.children){
     building.traverse(node=>{
       if(!node.isMesh||Array.isArray(node.material))return;
-      const key=node.geometry.uuid+':'+node.material.uuid;
+      const cell=Math.floor(building.position.x/220)+':'+Math.floor(building.position.z/220);
+      const key=node.geometry.uuid+':'+node.material.uuid+':'+cell;
       if(!batches.has(key))batches.set(key,{geometry:node.geometry,material:node.material,nodes:[]});
       batches.get(key).nodes.push(node);
     });
   }
   let instancedParts=0;
   for(const b of batches.values()){
-    if(b.nodes.length<3)continue;
+    if(b.nodes.length<2)continue;
     const mesh=new THREE.InstancedMesh(b.geometry,b.material,b.nodes.length);
     mesh.name='ZW_ArchitectureBatch_'+instancedParts;mesh.castShadow=true;mesh.receiveShadow=true;
     b.nodes.forEach((node,i)=>{mesh.setMatrixAt(i,node.matrixWorld);node.visible=false;});
@@ -239,8 +241,9 @@ export async function buildStarterTownBuildingAssets({
     if (collisionsActive) return 0;
     collisionsActive = true;
     group.updateWorldMatrix(true,true);
+    const byId=new Map(group.children.filter(o=>o.userData.placementId).map(o=>[o.userData.placementId,o]));
     for (const placement of placements) {
-      const object=group.getObjectByName(`ZW_ProductionBuilding_${placement.id}`);
+      const object=byId.get(placement.id);/*(`ZW_ProductionBuilding_${placement.id}`);*/
       if(!object)continue;
       const bounds=new THREE.Box3().setFromObject(object), size=bounds.getSize(new THREE.Vector3()), center=bounds.getCenter(new THREE.Vector3());
       registerWorldObject(null, center.x, center.z, {

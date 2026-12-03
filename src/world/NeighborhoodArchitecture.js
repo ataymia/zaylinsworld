@@ -32,7 +32,15 @@ export function buildNeighborhoodArchitecture(name,variant=0,style={}){
  const home=/house_[abc]|townhouse|duplex/.test(name), apartment=/apartment/.test(name),
  warehouse=/warehouse|utility_shed|fire_rescue/.test(name), civic=/cityhall|library/.test(name),
  office=/office/.test(name), motel=/motel/.test(name), mixed=style.type==='mixed-use';
- if(home){
+ if(style.compact){
+   const industrial=style.type==='industrial',residential=style.type==='residential-row',w=industrial?17:residential?9.5:12,d=industrial?13:residential?8:10;
+   const floors=industrial?1:residential?1+variant%2:2+variant%2,h=industrial?5.8:floors*3.1;
+   box(0,h/2,0,w,h,d,wall);
+   if(residential){ridge(w+.7,d+.5,h,1.65,roof);door(0,d/2);pane(-2.7,1.75,d/2,1.65,1.3);pane(2.7,1.75,d/2,1.65,1.3);if(floors>1)for(const x of [-2.7,0,2.7])pane(x,4.8,d/2,1.45,1.25);box(0,.13,d/2+.55,3.2,.26,1.2,trim);}
+   else if(industrial){ridge(w+.4,d+.3,h,1.1,roof);door(-5,d/2);box(1.5,2.05,d/2+.08,6.4,4.1,.16,dark);for(let i=0;i<8;i++)box(1.5,.35+i*.45,d/2+.18,6.1,.055,.03,metal);pane(-5,4.6,d/2,2.2,.75);}
+   else{box(0,h+.15,0,w+.3,.3,d+.3,roof);door(0,d/2,1.5,2.5);for(const x of [-3.6,3.6])pane(x,1.65,d/2,3.6,2.05);const accent=['#397c73','#a75d43','#536c93','#9d7537','#76518c','#52694d'][variant%6];box(0,2.93,d/2+.14,w-.4,.42,.22,accent);box(0,2.65,d/2+.52,w-.5,.12,.9,roof);for(let f=1;f<floors;f++)for(const x of [-3.6,0,3.6])pane(x,f*3.1+1.7,d/2,1.7,1.35);for(const x of [-w/2+.15,w/2-.15])box(x,h/2,d/2+.09,.24,h,.15,trim);}
+   for(const side of [-1,1])for(let f=0;f<floors;f++){box(side*(w/2+.04),f*3.1+1.8,-1,.08,1.2,1.5,glass);box(side*(w/2+.09),f*3.1+1.8,2,.08,1.2,1.5,glass);}
+ }else if(home){
    const tall=/townhouse/.test(name),duplex=/duplex/.test(name),w=duplex?15:12,d=9,h=tall?6:3.8;
    box(0,h/2,0,w,h,d,wall);box(0,.18,0,w+.25,.36,d+.25,trim);
    ridge(w+1,d+1,h,2.25,roof);

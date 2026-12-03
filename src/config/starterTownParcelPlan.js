@@ -256,7 +256,7 @@ function denseCityBlocks(existing){
   const type=residential?'residential-row':district.id==='northworks-auto-row'?'industrial':district.id==='civic-heights'?'office':district.id==='dreamdrop-district'?'mixed-use':'commercial';
   const along=residential?19:type==='industrial'?29:23,depth=residential?19:type==='industrial'?27:23;
   const xs=district.polygon.map(p=>p.x),zs=district.polygon.map(p=>p.z),minX=Math.max(-980,Math.min(...xs)),maxX=Math.min(980,Math.max(...xs)),minZ=Math.max(-980,Math.min(...zs)),maxZ=Math.min(980,Math.max(...zs));
-  let n=0;const target=type==='industrial'?80:105;
+  let n=0;const target=type==='industrial'?115:145;
   function tryLot(x,z,w,d,routeId){const b=rect(Math.round(x),Math.round(z),w,d);
    if(n>=target||b.x-w/2<minX+3||b.x+w/2>maxX-3||b.z-d/2<minZ+3||b.z+d/2>maxZ-3||!clear(b))return;
    add(b);result.push(parcel('dense-block-'+district.id+'-'+n++,district.id,type,b.x,b.z,w,d,{lots:1,infill:true,frontage:true,frontageRoute:routeId,floors:residential?[1,2]:type==='industrial'?[1,2]:[2,4]}));
@@ -271,7 +271,7 @@ function denseCityBlocks(existing){
   // Extend block interiors only where a nearby street exists; keep hill belt open.
   for(let z=minZ+depth/2+8;z<maxZ-depth/2&&n<target;z+=depth+3)for(let x=minX+along/2+8;x<maxX-along/2&&n<target;x+=along+3){
    let best=null;for(const r of routes)for(let j=1;j<r.points.length;j++){const dist=segmentDistance(x,z,r.points[j-1],r.points[j]);if(!best||dist<best.dist)best={dist,id:r.id};}
-   if(best&&best.dist<68)tryLot(x,z,along,depth,best.id);
+   if(best&&best.dist<95)tryLot(x,z,along,depth,best.id);
   }
  }
  return freeze(result);
