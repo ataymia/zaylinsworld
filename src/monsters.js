@@ -47,8 +47,13 @@ export function spawnMonsters(scene, center, count, renderer, safePoint=null) {
     const ang = (i / count) * Math.PI * 2 + Math.random() * 0.8;
     const R = 30 + Math.random() * 22;            // 30–52 units out (across the map)
     const pos = new THREE.Vector3(center.x + Math.cos(ang) * R, 0, center.z + Math.sin(ang) * R);
-    if(safePoint)safePoint(pos);
-    out.push(createMonster(scene, pos, renderer,CREATURE_TYPES[i%CREATURE_TYPES.length]));
+    let accepted=!safePoint||safePoint(pos)!==false;
+    for(let attempt=0;!accepted&&attempt<28;attempt++){
+      const a=ang+attempt*.65,r=R+attempt*.8;
+      pos.set(center.x+Math.cos(a)*r,0,center.z+Math.sin(a)*r);
+      accepted=safePoint(pos)!==false;
+    }
+    if(accepted)out.push(createMonster(scene,pos,renderer,CREATURE_TYPES[i%CREATURE_TYPES.length]));
   }
   return out;
 }
@@ -82,7 +87,8 @@ export function updateMonsters(monsters, dt, t, playerPos, hooks = {}) {
     if (playerPos && dToPlayer < aggroR) {
       // CHASE
       m.stateLabel = 'chase';
-      if (dToPlayer > ATTACK) {
+      if (dToPlayer > ATTACK+.6) m.windup=0;
+      if (dToPlayer > ATTACK && m.windup<=0) {
         g.position.x += dirx * m.speed * dt;
         g.position.z += dirz * m.speed * dt;
       } else if(m.atkCd<=0&&m.windup<=0){m.windup=.38;m.atkCd=1.65;}
@@ -91,7 +97,7 @@ export function updateMonsters(monsters, dt, t, playerPos, hooks = {}) {
     } else {
       // WANDER — head for a nearby civilian to terrorize if there is one, else a
       // random roam point. This makes monsters menace the town, not circle you.
-      m.stateLabel = 'roam';
+      m.stateLabel = 'roam';m.windup=0;
       let tx = null, tz = null;
       if (hooks.nearestNpc) {
         const npc = hooks.nearestNpc(g.position, 16);
@@ -123,6 +129,10 @@ export function updateMonsters(monsters, dt, t, playerPos, hooks = {}) {
     }
 
     hooks.resolvePosition?.(g.position,before);
+    if(Math.hypot(g.position.x-before.x,g.position.z-before.z)<.01&&m.stateLabel==='chase'&&dToPlayer>ATTACK){
+      // Try either side of an obstacle instead of continuously pushing its face.
+      for(const side of [m.phase>3?1:-1,m.phase>3?-1:1]){g.position.copy(before);g.position.x+=dirz*side*m.speed*dt;g.position.z-=dirx*side*m.speed*dt;hooks.resolvePosition?.(g.position,before);if(g.position.distanceTo(before)>.015)break;}
+    }
     const moving=Math.hypot(g.position.x-before.x,g.position.z-before.z)>.01;
     animateCreature(m.rig,t+m.phase,{moving,running:m.stateLabel==='chase',attack:m.windup>0?Math.sin(Math.PI*(1-m.windup/.38)):0,hit:m.hitT});
     if(m.bar)setBar(m.bar,m.hp/m.maxHp);

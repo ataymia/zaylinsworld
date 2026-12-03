@@ -142,7 +142,7 @@ import {starterTownGemSites,GEM_REWARD,GEM_RESPAWN_SECONDS} from './config/start
 import {createLiveSky} from './world/LiveSky.js';
 import {
   breakableCount,
-  collideVehicleImpact,
+  collideVehicleImpact,blocksFootPosition,resolveFootMovement,
   registerWorldObject,
   updateWorldObjects,
   worldObjectCount,
@@ -4819,6 +4819,7 @@ function updatePlayer(dt, t) {
     lastSprintWarn = t; notify('😮‍💨 Too winded to sprint — rest or eat to recover energy.');
   }
   const p = player.group.position;
+  const previousFoot=p.clone();
   p.addScaledVector(move, speed * dt);
 
   if (inp.jump && onGround) { velY = 5.2; onGround = false; }
@@ -4826,6 +4827,7 @@ function updatePlayer(dt, t) {
   if (p.y <= 0) { p.y = 0; velY = 0; onGround = true; }
 
   resolveCollision(p, 0.5, inFishingHarbor(p) ? harborWorld?.colliders : null);
+  if(area==='city')resolveFootMovement(p,previousFoot,monsterForm?.65:.48);
   enforceLiveStarterTownBoundary(p);
 
   // solid pedestrians: the player can't phase through NPCs anymore. Push both
@@ -6294,7 +6296,9 @@ function toggleMonsterMode() {
       notify('Monster Mode needs the open city');
       return;
     }
-    monsters = spawnMonsters(scene, player.group.position, 7, renderer,p=>resolveCollision(p,1));
+    monsters = spawnMonsters(scene, player.group.position, 7, renderer,p=>{
+      resolveCollision(p,1);return !blocksFootPosition(p,.85)&&Math.hypot(p.x-player.group.position.x,p.z-player.group.position.z)>15;
+    });
     debug.set('monsterCount', monsters.length);
     if (badge) badge.style.display = '';
     notify('👹 MONSTER MODE — ' + monsters.length + ' incoming! Shoot to survive.');
@@ -6639,9 +6643,9 @@ function animate() {
     updateEjectedPeople(dt, t);
     if (area==='city' && state.monsterMode && monsters.length) {
       updateMonsters(monsters, dt, t, player && player.group.position, {
-        resolvePosition:(p,before)=>{resolveCollision(p,.65,inFishingHarbor(p)?harborWorld?.colliders:null);if(Math.hypot(p.x-before.x,p.z-before.z)>8)p.copy(before);},
+        resolvePosition:(p,before)=>{resolveCollision(p,.65,inFishingHarbor(p)?harborWorld?.colliders:null);resolveFootMovement(p,before,.65);if(Math.hypot(p.x-before.x,p.z-before.z)>8)p.copy(before);},
         damagePlayer: (dmg) => {
-          if (playerHitCD > 0) return;
+          if (playerHitCD > 0||inCar||inBoat) return;
           playerHitCD = 0.6;
           const st = state.stats;
           st.health = Math.max(0, (st.health ?? 100) - dmg);
@@ -6710,8 +6714,8 @@ function animate() {
       if(inBoat)heading=state.boating.yaw;
       else if (inCar) heading = (drivingVehicle || car).g.rotation.y;
       else {
-        const fwd = camera.getWorldDirection(new THREE.Vector3());
-        heading = Math.atan2(fwd.x, fwd.z);
+        // Same directional convention as on-foot movement, independent of camera smoothing.
+        heading = controls.cameraYaw()+(controls.mode===CAM.FIRST?0:Math.PI);
       }
       const ppos = (inBoat ? harborRentalBoat.group.position
         : inCar ? (drivingVehicle || car).g.position : player.group.position);
@@ -6933,6 +6937,7 @@ window.ZW = Object.assign(window.ZW || {}, {
   carPos: () => ({ x: car.g.position.x, z: car.g.position.z }),
   polishReport: () => ({started,area,gemSites:cityGems.map(g=>({id:g.id,x:g.x,z:g.z,value:g.value,collected:g.collected})),
     ownedCar:car?{fuel:car.fuel,damage:car.damage,smoke:!!car._smoke}:null,
+    monster:{active:!!state.monsterMode,transformed:!!state.playerMonster,rig:player?.type||'human',enemies:monsters.map(m=>({type:m.type,hp:m.hp,state:m.stateLabel,x:m.group.position.x,z:m.group.position.z}))},
     population:{pedestrians:cityNPCs.length,traffic:traffic.length,parked:parkedCivilianCars.length},
     sky:{visible:liveSky.mesh.visible,daylight:liveSky.mesh.material.uniforms.daylight.value,position:liveSky.mesh.position.toArray()},
     map:{orientation:document.getElementById('minimap')?.dataset.orientation,heading:Number(document.getElementById('minimap')?.dataset.heading)},

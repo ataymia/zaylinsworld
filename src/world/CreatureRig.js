@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const SPECS={sentinel:['#303b52','#171f30','#36eaff','#b8c7ce',2.48,1.12],brute:['#764c43','#34292b','#ffb45d','#c3a88b',2.85,1.28],stalker:['#385650','#1e3535','#a6ff77','#c5d9b9',2.38,.83],wraith:['#51476d','#252337','#d7a4ff','#b6a7d3',2.62,.94]};
 export const CREATURE_TYPES=Object.freeze(['brute','stalker','wraith']);
 export function buildCreatureRig(type='sentinel'){
@@ -43,6 +44,14 @@ export function buildCreatureRig(type='sentinel'){
  }
  const tail=joint(group,0,1.21,-.23);
  if(type==='stalker'||type==='wraith'){taper(tail,skin,[0,0,0],[0,-.16,-.42],.12,.075);taper(tail,armor,[0,-.16,-.42],[0,-.09,-.86],.075,.025);spike(tail,[0,-.09,-.78],[0,.01,-.95],[0,.10,-1.02],.065);}
+ if(type==='brute'){for(const arm of arms)arm.scale.set(1.18,1.04,1.16);torso.scale.set(1.1,1,1.08);}
+ if(type==='stalker'){for(const leg of legs)leg.scale.set(.83,1, .87);for(const elbow of elbows)elbow.scale.set(.82,1.13,.9);}
+ if(type==='wraith'){for(let i=0;i<4;i++)spike(headGroup,[(i-1.5)*.10,.21,-.10],[(i-1.5)*.13,.43,-.16],[(i-1.5)*.15,.54,-.31],.055);}
+ // Merge each rigid joint's same-material pieces, keeping all animated pivots.
+ const pivots=[];group.traverse(o=>{if(o.isGroup)pivots.push(o);});
+ for(const pivot of pivots){const byMaterial=new Map();for(const o of pivot.children.filter(o=>o.isMesh)){if(!byMaterial.has(o.material))byMaterial.set(o.material,[]);byMaterial.get(o.material).push(o);}
+  for(const [material,meshes] of byMaterial){if(meshes.length<2)continue;const gs=meshes.map(o=>{o.updateMatrix();return (o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix);});const geometry=mergeGeometries(gs,false);gs.forEach(g=>g.dispose());if(!geometry)continue;for(const o of meshes){pivot.remove(o);o.geometry.dispose();}mesh(pivot,geometry,material);}
+ }
  const hand=joint(elbows[1],0,-.48,.13);hand.name='anchor:right_hand';group.scale.setScalar(height/2.54);
  return {group,parts:{leftArm:arms[0],rightArm:arms[1],leftLeg:legs[0],rightLeg:legs[1],headGroup,torso,anchors:{right_hand:hand}},eyeHeight:2.15*height/2.54,height,type,arms,legs,knees,elbows,tail,materials:[skin,armor,horn,eyes,mouth,crystal]};
 }

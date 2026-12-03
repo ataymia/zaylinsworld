@@ -172,6 +172,17 @@ function vehicleIntersects(object, position, vehicleRadius) {
   return outsideX * outsideX + outsideZ * outsideZ <= vehicleRadius * vehicleRadius;
 }
 
+// Read-only pedestrian/creature clearance uses the same spatial index as cars.
+export function blocksFootPosition(position,radius=.5){return nearbyWorldObjects(position,radius).some(o=>!o.broken&&o.type!=='soft'&&vehicleIntersects(o,position,radius));}
+export function resolveFootMovement(position,previous,radius=.5){
+ if(!blocksFootPosition(position,radius))return false;
+ const x=position.x,z=position.z;position.z=previous.z;
+ if(!blocksFootPosition(position,radius))return true;
+ position.x=previous.x;position.z=z;
+ if(!blocksFootPosition(position,radius))return true;
+ position.x=previous.x;position.z=previous.z;return true;
+}
+
 // Detailed vehicle/world impact used by the driving loop. A slow car is blocked
 // by poles instead of ghosting through them; a hard impact knocks breakables
 // down and schedules their deterministic 30-minute restoration.

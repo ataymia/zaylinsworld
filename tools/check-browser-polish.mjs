@@ -17,8 +17,8 @@ try{
  await page.waitForFunction(()=>window.ZW.polishReport().gemSites.length===81,{},{timeout:60000});
  await page.waitForFunction(()=>window.ZW.polishReport().map.orientation==='heading-up',{},{timeout:60000});
  const initial=await page.evaluate(()=>window.ZW.polishReport());
- assert(initial.world.buildingAssets.placed>=300,'world must contain real buildings, not empty parcel markers');
- assert(initial.population.traffic>=96,'traffic budget applied at low quality');
+ assert(initial.world.buildingAssets.placed>=1100,'world must contain real buildings, not empty parcel markers');
+ assert(initial.population.traffic>=128,'traffic budget applied at low quality');
  assert(initial.population.pedestrians>=112,'pedestrian budget applied at low quality');
  assert(initial.sky.visible,'sky must be visible in city');
  await page.screenshot({path:output+'/starter-arrival.png'});
@@ -34,7 +34,7 @@ try{
  await page.waitForTimeout(800);
  const heading1=await page.evaluate(()=>window.ZW.polishReport().map.heading);
  await page.evaluate(()=>window.ZW.yaw(Math.PI/2));
- await page.waitForTimeout(800);
+ await page.waitForFunction(old=>Math.abs(Math.atan2(Math.sin(window.ZW.polishReport().map.heading-old),Math.cos(window.ZW.polishReport().map.heading-old)))>.5,heading1,{timeout:30000});
  const heading2=await page.evaluate(()=>window.ZW.polishReport().map.heading);
  assert(Math.abs(Math.atan2(Math.sin(heading2-heading1),Math.cos(heading2-heading1)))>.5,'radar heading must change with camera');
  await page.evaluate(()=>{window.ZW.state().timeMin=720;});
@@ -43,6 +43,15 @@ try{
  await page.evaluate(()=>{window.ZW.state().timeMin=0;});
  await page.waitForFunction(()=>window.ZW.polishReport().sky.daylight<.1,{},{timeout:30000});
  await page.screenshot({path:output+'/dreamdrop-night.png'});
+ await page.evaluate(()=>window.ZW.press('m'));
+ await page.waitForFunction(()=>window.ZW.polishReport().monster.enemies.length>=3,{},{timeout:30000});
+ await page.evaluate(()=>window.ZW.press('t'));
+ await page.waitForFunction(()=>window.ZW.polishReport().monster.rig==='sentinel',{},{timeout:30000});
+ await page.screenshot({path:output+'/monster-form.png'});
+ await page.evaluate(()=>window.ZW.press('t'));
+ await page.waitForFunction(()=>window.ZW.polishReport().monster.rig==='human',{},{timeout:30000});
+ await page.evaluate(()=>window.ZW.press('m'));
+ await page.waitForFunction(()=>!window.ZW.polishReport().monster.active,{},{timeout:30000});
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('[browser-polish] World entered, gem collected, owned car restored, heading changed, day/night sky verified.');
 }finally{
