@@ -65,6 +65,7 @@ import {
   recordStoryChoice,
 } from './missions.js';
 import { spawnMonsters, updateMonsters, clearMonsters } from './monsters.js';
+import {buildCreatureRig,animateCreature,disposeCreature} from './world/CreatureRig.js';
 import { applyNpcSkins, applyPlayerSkin, applyCopSkin } from './avatarSkin.js';
 import { Controls, CAM } from './controls.js';
 import { InteractionManager } from './interaction.js';
@@ -451,6 +452,7 @@ function resumeFromWardrobe() {
 
 // ── world bootstrap ────────────────────────────────────────────────────────────
 function enterWorld() {
+  if(!started){state.monsterMode=false;state.playerMonster=false;}
   console.debug('[creator] enterWorld: state.custom exists =', !!(state && state.custom), '| started =', started);
   const freshLargeWorldArrival = !started && !state.createdCharacter && !hasSave();
   const relocatedLocationIds = productionWorldRelocationIds();
@@ -669,21 +671,21 @@ function rebuildPlayer() {
   const pos = player ? player.group.position.clone() : new THREE.Vector3(state.pos.x, 0, state.pos.z);
   const rot = player ? player.group.rotation.y : (state.facing || 0);
   const vis = player ? player.group.visible : true;
-  if (player) scene.remove(player.group);
+  if (player) {scene.remove(player.group);if(player.type==='sentinel')disposeCreature(player);}
   window.__ZW_ACTIVE_CUSTOM__ = state.custom;
-  player = buildAvatar(state.custom);
+  player = state.playerMonster?buildCreatureRig('sentinel'):buildAvatar(state.custom);
   player.group.position.copy(pos);
   player.group.rotation.y = rot;
   player.group.visible = vis;
   scene.add(player.group);
-  if (isGltfHair(state.custom.hair)) {
+  if (!state.playerMonster&&isGltfHair(state.custom.hair)) {
     attachGltfHair(player, state.custom.hair, avatarHairColorHex(state.custom), renderer);
   }
   mountHeldWeapon();                          // re-attach the visible 3rd-person weapon prop
   // Visible-skin pass: drop a real PSX humanoid GLB on top of the procedural rig
   // (procedural body hidden ONLY after the GLB passes bounds validation). Default
   // OFF (USE_REAL_PLAYER_SKIN) so the player is never invisible / never a blob.
-  if (FEATURES.USE_REAL_PLAYER_SKIN && state.useRealSkin !== false) {
+  if (!state.playerMonster&&FEATURES.USE_REAL_PLAYER_SKIN && state.useRealSkin !== false) {
     console.debug('[skin] applyPlayerSkin: attempting real player skin');
     applyPlayerSkin(player, renderer, playerSkinSeed())
       .then((ok) => { debug.set('playerRealSkin', !!ok); console.debug('[skin] player real-skin applied =', !!ok); })
@@ -2353,6 +2355,7 @@ function enterInterior(id) {
     showPrompt(null);
     return;
   }
+  if(state.playerMonster)transformPlayer(true);
   interiorTransitioning = true;
   const previousArea = area;
   const previousPosition = player.group.position.clone();
@@ -3909,7 +3912,7 @@ function onWeaponKill(tg) {
   } else if (tg.kind === 'monster') {
     tg.ref.dead = true;
     state.money = (state.money || 0) + 25;       // bounty for slaying a creature
-    debug.set('monsterCount', Math.max(0, monsters.filter(m => !m.dead).length - 1));
+    debug.set('monsterCount', monsters.filter(m => !m.dead).length);
     notify('👹 Monster slain! +$25');
   }
   saveNow();
@@ -4807,10 +4810,10 @@ function updatePlayer(dt, t) {
   const pfit = pstats.fitness || 0;
   const canSprint = inp.run && moving && (pstats.energy || 0) > 2;
   const monsterForm = !!state.playerMonster;     // monster form moves faster & fiercer
-  const speed = (canSprint ? (12.4 + (pfit / 100) * 2.6) : 6.6) * (monsterForm ? 1.3 : 1);
+  const speed = monsterForm?(canSprint?23+pfit*.035:11.5):(canSprint?12.4+pfit*.026:6.6);
   // Sprint stamina drain is gentle now so you can actually outrun cops; fitness
   // lowers it further (gym training pays off). ~3/s at 0 fitness, ~2.2/s at 100.
-  if (canSprint) pstats.energy = Math.max(0, pstats.energy - (3.0 * (1 - pfit / 250)) * dt);
+  if (canSprint) pstats.energy = Math.max(0, pstats.energy - ((monsterForm?1.1:3.0) * (1 - pfit / 250)) * dt);
   // feedback when you try to sprint with no stamina left (throttled)
   if (inp.run && moving && (pstats.energy || 0) <= 2 && t - lastSprintWarn > 3) {
     lastSprintWarn = t; notify('😮‍💨 Too winded to sprint — rest or eat to recover energy.');
@@ -4891,6 +4894,7 @@ function updatePlayer(dt, t) {
     player.parts.torso.rotation.z = Math.cos(ph) * 0.03 * amp;
   }
   player.parts.headGroup.visible = controls.mode !== CAM.FIRST;
+  if(monsterForm&&player.type==='sentinel')animateCreature(player,t,{moving,running:canSprint,attack:meleeSwingT>0?Math.sin(Math.PI*(1-meleeSwingT/.26)):0,firstPerson:controls.mode===CAM.FIRST});
 
   controls.update(p, player.eyeHeight, dt);
 }
@@ -6290,7 +6294,7 @@ function toggleMonsterMode() {
       notify('Monster Mode needs the open city');
       return;
     }
-    monsters = spawnMonsters(scene, player.group.position, 5, renderer);
+    monsters = spawnMonsters(scene, player.group.position, 7, renderer,p=>resolveCollision(p,1));
     debug.set('monsterCount', monsters.length);
     if (badge) badge.style.display = '';
     notify('👹 MONSTER MODE — ' + monsters.length + ' incoming! Shoot to survive.');
@@ -6299,59 +6303,21 @@ function toggleMonsterMode() {
     debug.set('monsterCount', 0);
     if (badge) badge.style.display = 'none';
     notify('Monster Mode off');
-    if (state.playerMonster) transformPlayer();   // revert player form when mode ends
+    if (state.playerMonster) transformPlayer(true);   // revert player form when mode ends
   }
 }
 
-// Player monster form (basic, stable procedural transform). While Monster Mode is
-// active, press T to sprout horns, tint dark, grow slightly and move faster. Press
-// again (or end Monster Mode) to revert. Uploaded monster skins come later, after
-// bounds checks — this procedural form is the stable first pass the spec asked for.
-let playerMonsterFx = null;
-function transformPlayer() {
-  if (!player) return;
-  if (!state.monsterMode && !state.playerMonster) {
-    notify('Turn on Monster Mode (M) before you can transform.');
-    return;
-  }
-  state.playerMonster = !state.playerMonster;
-  const formBadge = document.getElementById('monster-form-badge');
-  if (state.playerMonster) {
-    const grp = new THREE.Group(); grp.name = 'player-monster-fx';
-    const hornMat = new THREE.MeshStandardMaterial({ color: 0xeae6dc, roughness: 0.4, metalness: 0.2 });
-    const eh = (player.eyeHeight || 1.6);
-    for (const sx of [-0.15, 0.15]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.34, 7), hornMat);
-      horn.position.set(sx, eh + 0.28, 0.02); horn.rotation.z = sx > 0 ? -0.5 : 0.5; horn.rotation.x = -0.2;
-      grp.add(horn);
-    }
-    // dark aura tint (remember originals so we can fully restore)
-    player.group.traverse(o => {
-      if (o.isMesh && o.material && o.material.emissive) {
-        if (!o.userData._fxStash) o.userData._fxStash = { c: o.material.emissive.clone(), i: o.material.emissiveIntensity };
-        o.material.emissive.setHex(0x3a006a); o.material.emissiveIntensity = 0.55;
-      }
-    });
-    player.group.add(grp);
-    playerMonsterFx = grp;
-    player.group.scale.setScalar(1.18);
-    if (formBadge) formBadge.style.display = '';
-    notify('😈 MONSTER FORM — faster sprint, stronger melee, and nearby people flee in terror! (T to revert)');
-  } else {
-    if (playerMonsterFx) { player.group.remove(playerMonsterFx); playerMonsterFx = null; }
-    player.group.traverse(o => {
-      if (o.isMesh && o.material && o.userData._fxStash) {
-        o.material.emissive.copy(o.userData._fxStash.c);
-        o.material.emissiveIntensity = o.userData._fxStash.i;
-        delete o.userData._fxStash;
-      }
-    });
-    player.group.scale.setScalar(1);
-    if (formBadge) formBadge.style.display = 'none';
-    notify('🙂 Back to human form.');
-  }
+// Swap the complete rig, preserving the human customization and world position.
+function transformPlayer(forceHuman=false){
+ if(!player||(!forceHuman&&(inCar||inBoat||area!=='city')))return;
+ if(!state.monsterMode&&!state.playerMonster&&!forceHuman){notify('Turn on Monster Mode (M) before transforming.');return;}
+ if(forceHuman&&!state.playerMonster)return;
+ state.playerMonster=forceHuman?false:!state.playerMonster;
+ rebuildPlayer();
+ const badge=document.getElementById('monster-form-badge');if(badge)badge.style.display=state.playerMonster?'':'none';
+ notify(state.playerMonster?'MONSTER FORM: Sentinel awakened. Shift to sprint; T to revert.':'Back to human form.');
+ saveNow();
 }
-
 // Move the player to a named landmark / interior (debug teleport buttons).
 function teleportTo(which) {
   if (!player) return;
@@ -6671,8 +6637,9 @@ function animate() {
     firePressed = false; reloadPressed = false;
     updatePolice(dt);
     updateEjectedPeople(dt, t);
-    if (state.monsterMode && monsters.length) {
+    if (area==='city' && state.monsterMode && monsters.length) {
       updateMonsters(monsters, dt, t, player && player.group.position, {
+        resolvePosition:(p,before)=>{resolveCollision(p,.65,inFishingHarbor(p)?harborWorld?.colliders:null);if(Math.hypot(p.x-before.x,p.z-before.z)>8)p.copy(before);},
         damagePlayer: (dmg) => {
           if (playerHitCD > 0) return;
           playerHitCD = 0.6;
