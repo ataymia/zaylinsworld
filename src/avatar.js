@@ -97,6 +97,12 @@ export const OUTFIT_TOPS = [
   { id: 'jersey-grn', name: 'Green Jersey', color: '#1f8a4c' },
   { id: 'jacket-tan', name: 'Tan Jacket',   color: '#9c7a4d' },
   { id: 'puffer-pur', name: 'Purple Puffer',color: '#5a2b8a', puffer: true },
+  { id: 'suit-navy', name: 'Navy Suit Jacket', color: '#26364b', suit:true, longSleeve:true },
+  { id: 'suit-charcoal', name: 'Charcoal Suit Jacket', color: '#34383d', suit:true, longSleeve:true },
+  { id: 'workwear', name: 'Dock Work Jacket', color: '#486052', longSleeve:true },
+  { id: 'raincoat', name: 'Harbor Rain Jacket', color: '#d8a528', longSleeve:true },
+  { id: 'sweater-cream', name: 'Cream Sweater', color: '#d7c7ae', longSleeve:true },
+  { id: 'track-jacket', name: 'Track Jacket', color: '#274b68', longSleeve:true },
 ];
 
 export const OUTFIT_BOTTOMS = [
@@ -105,6 +111,9 @@ export const OUTFIT_BOTTOMS = [
   { id: 'cargo-tan',  name: 'Tan Cargos',   color: '#8a7350' },
   { id: 'sweats-gray',name: 'Gray Sweats',  color: '#6b6b6b' },
   { id: 'shorts-red', name: 'Red Shorts',   color: '#a82b2b', short: true },
+  { id: 'slacks-navy', name: 'Navy Slacks', color: '#26364b' },
+  { id: 'slacks-charcoal', name: 'Charcoal Slacks', color: '#34383d' },
+  { id: 'work-pants', name: 'Work Pants', color: '#665b4b' },
 ];
 
 export const SHOES = [
@@ -113,6 +122,8 @@ export const SHOES = [
   { id: 'sneak-red',   name: 'Red Kicks',      color: '#c02626', sole: '#ffffff' },
   { id: 'boots-tan',   name: 'Tan Boots',      color: '#7a5a32', sole: '#3a2a1a' },
   { id: 'slides',      name: 'Slides',         color: '#222222', sole: '#222222' },
+  { id: 'dress-black', name: 'Black Dress Shoes', color: '#211e1c', sole: '#171514', dress:true },
+  { id: 'dress-brown', name: 'Brown Dress Shoes', color: '#5e3828', sole: '#30201c', dress:true },
 ];
 
 export const ACCESSORIES = [
@@ -456,11 +467,11 @@ export function buildAvatar(custom,{civilian=false}={}) {
   const torsoH = 0.6, torsoW = 0.5 * bodyW, torsoD = 0.28 * bodyW;
   const torsoCY = hipY + torsoH / 2;
   const shoulderY = hipY + torsoH;
-  const headR = civilian?.195:.26;
+  const headR = civilian?.16:.26;
   const headCY = shoulderY + 0.12 + headR;
 
   // torso — rounded, slightly tapered chest (capsule flattened front-to-back)
-  const torso = civilian?new THREE.Mesh(new THREE.CylinderGeometry(torsoW*.47,torsoW*.39,torsoH,12),topM):capsule(torsoW * 0.5, torsoH * 0.7, topM);
+  const torso = civilian?new THREE.Mesh(new THREE.LatheGeometry([[0,-.30],[torsoW*.33,-.30],[torsoW*.43,-.23],[torsoW*.39,-.08],[torsoW*.49,.17],[torsoW*.44,.25],[torsoW*.27,.30],[0,.30]].map(([x,y])=>new THREE.Vector2(x,y)),20),topM):capsule(torsoW * 0.5, torsoH * 0.7, topM);
   torso.scale.set(1, 1, (torsoD / torsoW) * 1.1);
   torso.position.y = torsoCY;
   root.add(torso);
@@ -477,6 +488,11 @@ export function buildAvatar(custom,{civilian=false}={}) {
     root.add(hood);
   }
 
+  if(topDef.suit){
+    const shirt=box(torsoW*.29,torsoH*.69,.026,mat('#eee9df'));shirt.position.set(0,torsoCY+.025,torsoD*.54);root.add(shirt);
+    const tie=box(torsoW*.078,torsoH*.48,.028,mat('#783c45'));tie.position.set(0,torsoCY+.04,torsoD*.62);root.add(tie);
+    for(const sx of [-1,1]){const lapel=box(torsoW*.19,torsoH*.45,.035,topM);lapel.position.set(sx*torsoW*.13,torsoCY+.08,torsoD*.61);lapel.rotation.z=sx*.34;root.add(lapel);}
+  }
   // pelvis / bottoms — rounded hips
   const isShort = !!botDef.short;
   const pelvis = new THREE.Mesh(new THREE.SphereGeometry(torsoW * 0.5, 16, 12), botM);
@@ -514,10 +530,10 @@ export function buildAvatar(custom,{civilian=false}={}) {
   const eyeM = mat('#ffffff', { rough: 0.3 });
   const pupM = mat('#1a120c', { rough: 0.2 });
   [-1, 1].forEach(sx => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.18, 10, 8), eyeM);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(headR * (civilian?.115:.18), 12, 10), eyeM);
     eye.position.set(sx * headR * 0.38, headR * 0.12, headR * 0.86);
     eye.scale.set(1, 1.2, 0.6);
-    const pup = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.09, 8, 6), pupM);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(headR * (civilian?.058:.09), 10, 8), pupM);
     pup.position.set(sx * headR * 0.38, headR * 0.12, headR * 0.96);
     headGroup.add(eye, pup);
   });
@@ -569,7 +585,7 @@ export function buildAvatar(custom,{civilian=false}={}) {
     const shoulder = new THREE.Mesh(new THREE.SphereGeometry((civilian?.082:.1) * bodyW, 12, 10), upperArmM);
     const upper = capsule(0.075 * bodyW, 0.26, upperArmM);
     upper.position.y = -0.18;
-    const fore = capsule(0.062 * bodyW, 0.24, skinM);
+    const fore = capsule(0.062 * bodyW, 0.24, topDef.longSleeve||topDef.hood||topDef.puffer?topM:skinM);
     fore.position.y = -0.46;
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), skinM);
     hand.scale.set(1, 1.2, 0.7);
@@ -597,7 +613,7 @@ export function buildAvatar(custom,{civilian=false}={}) {
     // shoe — rounded toe
     const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.16, 5, 12), shoeM);
     shoe.rotation.z = Math.PI / 2; shoe.rotation.y = Math.PI / 2;
-    shoe.scale.set(1, 1, 0.9);
+    shoe.scale.set(shoeDef.dress?.83:1,shoeDef.dress?1.05:1,shoeDef.dress?.72:.9);
     shoe.position.set(0, -legLen - 0.04, 0.08);
     const sole = box(0.2, 0.05, 0.36, soleM);
     sole.position.set(0, -legLen - 0.1, 0.07);
