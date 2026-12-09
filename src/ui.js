@@ -217,6 +217,7 @@ export function openShop(opts) {
       card.innerHTML = `<div class="cname">${item.name}</div>` + (item.tag ? `<div class="ctag">${item.tag}</div>` : '') +
         `<div class="cinfo">${item.info || ''}</div>` + (item.stats ? `<div class="cstats">${item.stats}</div>` : '') +
         (item.price != null ? `<div class="cprice">$${item.price.toLocaleString()}</div>` : '');
+      if(item.swatch){const swatch=document.createElement('div');swatch.style.cssText='height:24px;border-radius:7px;margin:7px 0;border:1px solid #888';swatch.style.backgroundColor=item.swatch;card.appendChild(swatch);}
       const btn = document.createElement('button');
       if (item.owned) {
         btn.className = 'btn secondary'; btn.textContent = item.ownedLabel || 'Owned ✓'; btn.disabled = !item.action;
