@@ -14,16 +14,19 @@ let uiOpen = false;
 let activeMenu = null;
 let onCloseCb = null;
 let creatorStudio = null;
+let activeShopCleanup=null;
 export function isUIOpen() { return uiOpen; }
 export function onMenuClose(cb) { onCloseCb = cb; }
 
 function openMenu(id) {
+  if(activeMenu==='shop'&&id!=='shop'){activeShopCleanup?.();activeShopCleanup=null;}
   document.exitPointerLock?.();
   ['dialogue', 'shop', 'builder'].forEach(m => { if (m !== id) $(m).classList.add('hidden'); });
   $(id).classList.remove('hidden');
   uiOpen = true; activeMenu = id;
 }
 export function closeMenus() {
+  activeShopCleanup?.();activeShopCleanup=null;
   ['dialogue', 'shop', 'builder'].forEach(id => $(id).classList.add('hidden'));
   const wasOpen = uiOpen;
   uiOpen = false; activeMenu = null;
@@ -190,6 +193,7 @@ export function openDialogue(opts) {
 
 // ── generic shop ─────────────────────────────────────────────────────────────
 export function openShop(opts) {
+  activeShopCleanup?.();activeShopCleanup=opts.onClose||null;
   $('shop-title').textContent = opts.title;
   $('shop-sub').textContent = opts.sub || '';
   const tabbed = Array.isArray(opts.tabs) && opts.tabs.length > 0;
@@ -208,7 +212,10 @@ export function openShop(opts) {
     $('shop-money').textContent = '$' + Math.floor(opts.getMoney()).toLocaleString();
     renderTabs();
     const items = tabbed ? (opts.getItems(activeTab) || []) : opts.items;
+    opts.onPreviewReset?.();
     const grid = $('shop-grid'); grid.innerHTML = '';
+    let previewHost=null;
+    if(opts.onPreview){previewHost=document.createElement('div');previewHost.className='card';previewHost.style.gridColumn='1 / -1';previewHost.textContent='Select Try on to see the item on your character before buying.';grid.appendChild(previewHost);}
     if (!items.length) {
       const empty = document.createElement('div'); empty.className = 'cinfo'; empty.style.opacity = '.7'; empty.textContent = opts.emptyText || 'Nothing here yet.'; grid.appendChild(empty); return;
     }
@@ -225,6 +232,7 @@ export function openShop(opts) {
       } else if (item.disabled) { btn.className = 'btn secondary'; btn.textContent = item.disabledLabel || 'Unavailable'; btn.disabled = true; }
       else if (item.price != null && opts.getMoney() < item.price) { btn.className = 'btn secondary'; btn.textContent = 'Need more $'; btn.disabled = true; }
       else { btn.className = 'btn'; btn.textContent = item.action || 'Buy'; btn.onclick = () => { if (opts.onBuy(item)) render(); }; }
+      if(previewHost){const preview=document.createElement('button');preview.className='btn secondary';preview.textContent='Try on';preview.onclick=()=>opts.onPreview(item,previewHost);card.appendChild(preview);}
       card.appendChild(btn); grid.appendChild(card);
     });
   };
