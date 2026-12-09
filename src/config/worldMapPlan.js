@@ -117,10 +117,10 @@ export const DISTRICTS = Object.freeze([
   town({
     id: 'dungeon-outskirts', name: 'Dungeon Outskirts', themeId: 'dungeon',
     origin: { x: 10400, z: -5200 }, bounds: { w: 2000, h: 2000 }, terrain: { w: 2600, h: 2600 },
-    localGridRef: null, playable: false, streamingCell: 250,
+    localGridRef: 'dungeonOutskirtsPlan.js', playable: false, streamingCell: 250,
     gateways: [
       { id: 'do-west-dirt', node: { x: 9400, z: -5200 }, tier: 'dirt' },
-      { id: 'do-south-trail', node: { x: 10400, z: -6200 }, tier: 'dirt' },
+      { id: 'do-north-trail', node: { x: 10400, z: -6200 }, tier: 'dirt' },
     ],
     landmarks: ['adventurer-academy', 'blacksmith', 'potions', 'stash', 'shrine', 'warden-station', 'wayfarer-fuel', 'dungeon-gate'],
     activityZones: [{ id: 'do-entrance', category: 'minigame', shape: 'circle', x: 10400, z: -5600, r: 120 }],
@@ -160,7 +160,7 @@ export const CONNECTIONS = Object.freeze([
   { id: 'rh-tc', from: 'rh-north-tunnel', to: 'tc-south-tunnel', tier: 'tunnel', travelSec: 190, unlock: 'rich-hills' },
   { id: 'fh-cs', from: 'fh-north-coast', to: 'cs-south-bridge', tier: 'bridge', travelSec: 240, unlock: 'fishing-harbor' },
   { id: 'tc-do', from: 'tc-east-utility', to: 'do-west-dirt', tier: 'dirt', travelSec: 250, unlock: 'tech-city' },
-  { id: 'do-oc', from: 'do-south-trail', to: 'oc-north-trail', tier: 'dirt', travelSec: 190, unlock: 'dungeon-outskirts' },
+  { id: 'do-oc', from: 'do-north-trail', to: 'oc-north-trail', tier: 'dirt', travelSec: 190, unlock: 'dungeon-outskirts' },
   { id: 'cs-sl', from: 'cs-north-strip', to: 'sl-south-strip', tier: 'special', travelSec: 240, unlock: 'casino-strip' },
   { id: 'fh-aq', from: 'fh-aqualume-water', to: 'aq-fishing-trench', tier: 'underwater', travelSec: 300, unlock: 'gillyfish-gills' },
   { id: 'rh-aq', from: 'rh-aqualume-water', to: 'aq-rich-subroute', tier: 'underwater', travelSec: 270, unlock: 'aqualume-discovered' },
