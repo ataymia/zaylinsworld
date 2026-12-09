@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadModel } from './assets.js';
 import { assetUrl } from './manifest.js';
-import { HAIR_GLTF, HAIR_COLORS } from './avatar.js';
+import { HAIR_GLTF, HAIR_COLORS, HAIRSTYLES, buildHair } from './avatar.js';
 import {
   FALLBACK_NATIVE_HAIR_REFERENCE_NODE,
   HAIR_REFERENCE_SETTINGS,
@@ -465,7 +465,7 @@ export function updateAttachmentTransforms(instance, elapsedSeconds = 0) {
 }
 
 export function isLegacyAssetHair(styleId) {
-  return !!HAIR_GLTF[styleId];
+  return !!HAIR_GLTF[styleId] || HAIRSTYLES.some(h=>h.id===styleId);
 }
 
 export async function updateLegacyHair(instance, custom, renderer) {
@@ -491,6 +491,15 @@ export async function updateLegacyHair(instance, custom, renderer) {
   instance.externalHairKey = null;
 
   try {
+    if(!HAIR_GLTF[styleId]){
+      const metrics=bodySockets(instance,custom);
+      const mount=new THREE.Group();mount.name='ZW_ExternalHairMount';mount.userData.zwAttachment='hair';mount.userData.zwItemId=styleId;
+      const mesh=buildHair(styleId,'#'+colorForHair(custom).getHexString());
+      const scale=Math.max(.08,Math.min(3,metrics.headSize.x/.52));mesh.scale.setScalar(scale);
+      captureAnchorRest(instance,mount,headBone,'head');
+      mount.userData.zwAnchorOffset=metrics.headCenter.clone().sub(mount.position).toArray();
+      mount.add(mesh);layer.add(mount);instance.externalHairKey=desiredKey;updateAttachmentTransforms(instance);return true;
+    }
     const [prototype, canonical] = await Promise.all([
       hairPrototype(styleId, renderer),
       hairPrototype(SOURCE_CANONICAL_HAIR_STYLE, renderer),
