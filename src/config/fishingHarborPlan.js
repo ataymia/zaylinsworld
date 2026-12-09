@@ -148,6 +148,13 @@ export const HARBOR_FINGER_DOCKS=Object.freeze([
   "d": 12
  }
 ].map(Object.freeze));
+// Visible ambient craft and navigation obstacles share the same world positions.
+// Port-side boats face along the dock, not across the walkable deck.
+export const HARBOR_MOORED_FLEET=Object.freeze(HARBOR_FINGER_DOCKS.map((dock,i)=>Object.freeze({
+ id:dock.id+'-vessel',dockId:dock.id,x:dock.x,z:dock.z+(i===5?18:-18),
+ yaw:Math.PI/2,r:12,
+ color:['#e8e2cd','#b74c3b','#2b7588','#d6af61','#637e94','#d9e6e8'][i],
+})));
 export function onHarborFingerDock(point,padding=0){
  return !!point&&HARBOR_FINGER_DOCKS.some(d=>Math.abs(point.x-d.x)<=d.w/2+padding&&Math.abs(point.z-d.z)<=d.d/2+padding);
 }
