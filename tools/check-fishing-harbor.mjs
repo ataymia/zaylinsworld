@@ -151,6 +151,25 @@ while(first.phase==='reeling'&&frames++<850){
 }
 assert.equal(landed?.type,'landed','steering and tension management must land the fish');
 assert(released,'player should have to release the reel to cool the line');
+// Public pier accessibility: slow aim updates and simple release cadence
+// should land all common fish, without removing the skill/failure loop.
+for (const spotId of ['western-pier','central-pier']) {
+ for(let seed=0;seed<100;seed++){
+  const player=defaultState();
+  const run=startFishing(player,{spotId,random:()=>seed/100});
+  while(run.phase==='waiting')tickFishing(run,.1);
+  assert.equal(pressFishing(run).type,'hooked');
+  let aim=0,frames=0;
+  while(run.phase==='reeling'&&frames<300){
+   if(frames%8===0)aim=run.fishX;
+   tickFishing(run,.1,{rodX:aim,reel:run.tension<68});
+   frames++;
+  }
+  assert.equal(run.phase,'landed',spotId+' casual catch seed '+seed);
+  assert(frames<150,'ordinary fish should land within 15 seconds of reeling');
+  assert.equal(landFishingCatch(run,player).type,'caught');
+ }
+}
 const caught=landFishingCatch(first,state,{random:()=>0.6});
 assert.equal(caught.type,'caught');
 assert.equal(landFishingCatch(first,state).type,'inactive','claiming same catch twice must not duplicate');
