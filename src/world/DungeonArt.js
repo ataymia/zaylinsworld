@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {buildCreatureRig,animateCreature,disposeCreature} from './CreatureRig.js';
-import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {groundTexture} from './DungeonFrontierArt.js';
 // Intentional visual grammar for each floor family. No random asset placement.
 const palette=['#777066','#526845','#64647c','#477e90','#92583c','#72567b'];
 const accent=['#f7b35e','#8ac77b','#a99bef','#71edf2','#ff9d49','#e0bd72'];
@@ -10,12 +10,12 @@ const box=(g,m,x,y,z,w,h,d)=>mesh(g,new THREE.BoxGeometry(w,h,d),m,x,y,z);
 export function createDungeonDecor(root,rooms,walkable,floor){
  const family=Math.floor((floor-1)/4)%6,wall=material(palette[family]),trim=material('#383337'),light=material(accent[family],accent[family]),wood=material('#654735');
  // Boundary walls follow the same walkability map used by movement and shots.
- const cells=[],step=2;
+ wall.map=groundTexture('stone');const cells=[],step=2;
  const minX=Math.floor((Math.min(...rooms.map(r=>r.x-r.w/2))-4)/step)*step,maxX=Math.max(...rooms.map(r=>r.x+r.w/2))+4,minZ=Math.floor((Math.min(...rooms.map(r=>r.z-r.d/2))-4)/step)*step,maxZ=Math.max(...rooms.map(r=>r.z+r.d/2))+4;
  for(let x=minX;x<maxX;x+=step)for(let z=minZ;z<maxZ;z+=step)if(walkable(x,z)){
  for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]])if(!walkable(x+dx,z+dz))cells.push([x+dx*.5,z+dz*.5,dx?0:Math.PI/2]);
  }
- const obj=new THREE.InstancedMesh(new THREE.BoxGeometry(.7,3.8,2.1),wall,cells.length),dummy=new THREE.Object3D();cells.forEach(([x,z,r],i)=>{dummy.position.set(x,1.9,z);dummy.rotation.y=r;dummy.updateMatrix();obj.setMatrixAt(i,dummy.matrix);});root.add(obj);
+ const obj=new THREE.InstancedMesh(new THREE.BoxGeometry(1.0,4.8,2.1),wall,cells.length),dummy=new THREE.Object3D();cells.forEach(([x,z,r],i)=>{dummy.position.set(x,2.4,z);dummy.rotation.y=r;dummy.updateMatrix();obj.setMatrixAt(i,dummy.matrix);});root.add(obj);const caps=new THREE.InstancedMesh(new THREE.BoxGeometry(1.3,.32,2.1),trim,cells.length);cells.forEach(([x,z,r],i)=>{dummy.position.set(x,4.8,z);dummy.rotation.y=r;dummy.updateMatrix();caps.setMatrixAt(i,dummy.matrix);});root.add(caps);
  for(const r of rooms){
  const x=r.x,z=r.z,edge=r.w/2-3;
  for(const s of [-1,1]){
@@ -39,12 +39,9 @@ export function disposeFloor(root){root.traverse(o=>{if(o.userData?.sharedAsset)
 export function creatureVisual(e,loader,cache){
  const outer=new THREE.Group(),type=e.role==='tank'||e.role==='beast'?'brute':e.role==='hex'||e.role==='spirit'?'wraith':'stalker',rig=buildCreatureRig(type);outer.add(rig.group);
  const size=e.boss?2.4:e.role==='skitterer'?.66:1;outer.scale.setScalar(size);
- // Each imported PSX file has its own scene. Never mount the multi-character lineup.
- const index={skitterer:1,skeleton:2,beast:3,hex:4,tank:5,spirit:0}[e.role]??1;
- const url='./assets/models/characters/psx/character-monster'+(index?'-0'+index:'')+'.glb';
- if(!cache.has(url))cache.set(url,loader.loadAsync(url).catch(()=>null));
- const state={group:outer,rig,mixer:null,source:'procedural-creature-rig'};
- cache.get(url).then(gl=>{if(!outer.parent||!gl?.scene)return;const model=clone(gl.scene);model.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(model),v=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(![v.x,v.y,v.z].every(Number.isFinite)||v.y<.001||v.x/v.y>2.8||v.z/v.y>2.8)return;const fit=new THREE.Group();model.position.sub(new THREE.Vector3(c.x,b.min.y,c.z));fit.add(model);fit.scale.setScalar(2.4/v.y);fit.traverse(o=>{o.userData.sharedAsset=true;});outer.add(fit);rig.group.visible=false;state.source=url;if(gl.animations?.length){state.mixer=new THREE.AnimationMixer(model);state.mixer.clipAction(gl.animations[0]).play();}});
+ // Imported monster animation samples produced uncaught browser errors and poor silhouettes.
+ // Retain the existing game's complete articulated creature rigs until individual imported models pass visual QA.
+ const state={group:outer,rig,mixer:null,source:'shared-articulated-creature:'+type};
  return state;
 }
 export function animateEnemy(state,e,dt,t,target){state.group.position.set(e.x,0,e.z);state.group.visible=e.hp>0;if(e.hp<=0)return;const dx=target.x-e.x,dz=target.z-e.z;state.group.rotation.y=Math.atan2(dx,dz);state.mixer?.update(dt);if(state.rig.group.visible)animateCreature(state.rig,t,{moving:Math.hypot(dx,dz)<26,running:true,attack:e.cd>1.1?.5:0});}
