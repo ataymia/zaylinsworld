@@ -21,31 +21,33 @@ export const ROADS=[
 ];
 const site=(id,name,model,x,z,w,d,h,face,npc,activity)=>({id,name,model,x,z,w,d,h,face,npc,activity});
 export const SITES=[
- site('academy','Adventurer Academy','building_adventurer_academy_exterior_v01',-180,-675,84,64,49,0,'Professor Rowan','rune'),
- site('guild','Guild Hall','building_dungeon_guild_hall_exterior_v01',75,-205,64,49,33,0,'Guildmaster Imani','briefing'),
- site('blacksmith','Ironroot Blacksmith','building_ironroot_blacksmith_exterior_v01',-760,-340,48,38,30,Math.PI/2,'Bram Ironroot','forge'),
- site('potions','Moonwort Potions','building_moonwort_potions_exterior_v01',-535,-225,42,35,26,0,'Tess Moonwort','potion'),
- site('appraiser','Relic Appraiser','building_relic_appraiser_exterior_v01',-350,-205,36,29,23,0,'Orin Vale','appraise'),
- site('stash','Stash House','building_outpost_workshop_loft_exterior_v01',-700,90,40,32,23,Math.PI,'Mira Reed','stash'),
- site('workshop','Workshops','building_outpost_workshop_loft_exterior_v01',-500,190,42,34,24,0,'Finn Ash','build'),
- site('cabin-a','Trail Cabin','building_outpost_cabin_a_v01',-725,360,30,26,19,Math.PI,'Ari Moss','rest'),
- site('cabin-b','Ridge Cabin','building_outpost_cabin_a_v01',-575,385,32,28,21,Math.PI,'June Flint','rest'),
- site('healer','Healer Lodge','building_healer_lodge_exterior_v01',500,-235,48,38,27,-Math.PI/2,'Healer Sable','heal'),
- site('shrine','Shrine of Return','building_shrine_of_return_exterior_v01',680,-620,48,44,39,0,'Keeper Nia','blessing'),
- site('warden','Warden Station','building_warden_station_exterior_v01',850,-60,56,42,36,-Math.PI/2,'Warden Ellis','warden'),
- site('fuel','Wayfarer Fuel & Supply','building_wayfarer_fuel_supply_exterior_v01',710,430,52,40,25,-Math.PI/2,'Cal Stone','supply'),
- site('merchant','Outpost Trading Post','building_outpost_workshop_loft_exterior_v01',-125,-190,42,32,24,0,'Merchant Ada','trade'),
- site('pet-keeper','Dustlight Companion Sanctuary','building_outpost_cabin_a_v01',535,-620,34,30,21,0,'Keeper Nia','pets'),
+ site('academy','Adventurer Academy','building_adventurer_academy_exterior_v01',-180,-675,62,46,26,0,'Professor Rowan','rune'),
+ site('guild','Guild Hall','building_dungeon_guild_hall_exterior_v01',75,-205,42,30,18,0,'Guildmaster Imani','briefing'),
+ site('blacksmith','Ironroot Blacksmith','building_ironroot_blacksmith_exterior_v01',-760,-340,28,24,12,Math.PI/2,'Bram Ironroot','forge'),
+ site('potions','Moonwort Potions','building_moonwort_potions_exterior_v01',-535,-225,24,18,12,0,'Tess Moonwort','potion'),
+ site('appraiser','Relic Appraiser','building_relic_appraiser_exterior_v01',-350,-205,22,18,10,0,'Orin Vale','appraise'),
+ site('stash','Stash House','building_outpost_workshop_loft_exterior_v01',-700,90,24,18,11,Math.PI,'Mira Reed','stash'),
+ site('workshop','Workshops','building_outpost_workshop_loft_exterior_v01',-500,190,30,24,14,0,'Finn Ash','build'),
+ site('cabin-a','Trail Cabin','building_outpost_cabin_a_v01',-725,360,14,11,8,Math.PI,'Ari Moss','rest'),
+ site('cabin-b','Ridge Cabin','building_outpost_cabin_a_v01',-575,385,16,12,9,Math.PI,'June Flint','rest'),
+ site('healer','Healer Lodge','building_healer_lodge_exterior_v01',500,-235,28,22,12,-Math.PI/2,'Healer Sable','heal'),
+ site('shrine','Shrine of Return','building_shrine_of_return_exterior_v01',680,-620,30,24,20,0,'Keeper Nia','blessing'),
+ site('warden','Warden Station','building_warden_station_exterior_v01',850,-60,34,24,17,-Math.PI/2,'Warden Ellis','warden'),
+ site('fuel','Wayfarer Fuel & Supply','building_wayfarer_fuel_supply_exterior_v01',710,430,38,28,13,-Math.PI/2,'Cal Stone','supply'),
+ site('merchant','Outpost Trading Post','building_outpost_workshop_loft_exterior_v01',-125,-190,26,20,12,0,'Merchant Ada','trade'),
+ site('pet-keeper','Dustlight Companion Sanctuary','building_outpost_cabin_a_v01',535,-620,22,16,10,0,'Keeper Nia','pets'),
  site('gate','Dungeon Gate','building_dungeon_gate_exterior_v01',0,174,126,28,90,Math.PI,'Gatekeeper Sol','dive'),
 ];
 export function entrance(s){return {x:s.x+Math.sin(s.face)*(s.d/2+8),z:s.z+Math.cos(s.face)*(s.d/2+8)};}
 export function segmentDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);}
 export const roadDistance=(x,z,r)=>Math.min(...r.points.slice(1).map((b,i)=>segmentDistance(x,z,r.points[i],b)));
 export function insidePlot(x,z,s,pad=0){const dx=x-s.x,dz=z-s.z,c=Math.cos(s.face),n=Math.sin(s.face);return Math.abs(dx*c-dz*n)<s.w/2+pad&&Math.abs(dx*n+dz*c)<s.d/2+pad;}
-export function surfaceSafe(x,z,vehicle=false){return Math.abs(x)<BOUNDS&&Math.abs(z)<BOUNDS&&!inShaft(x,z,6)&&!SITES.some(s=>insidePlot(x,z,s,vehicle?4:1.5))&&(!vehicle||ROADS.some(r=>!r.foot&&roadDistance(x,z,r)<r.width/2+3));}
+export function surfaceSafe(x,z,vehicle=false){return Math.abs(x)<BOUNDS&&Math.abs(z)<BOUNDS&&!inShaft(x,z,6)&&!SITES.some(s=>insidePlot(x,z,s,vehicle?4:1.5))&&!ROCK_SITES.some(s=>Math.hypot(x-s.x,z-s.z)<s.width/2+1)&&(!vehicle||ROADS.some(r=>!r.foot&&roadDistance(x,z,r)<r.width/2+3));}
 export const CAMP={x:0,z:-35};
 export const ASSET_ROOT='./assets/models/generated/dungeon-outskirts/building_shell/';
 
 // Fixed fixtures, placed along service paths and well away from travel lanes.
 export const LANTERN_SITES=[[-975,12],[-820,-7],[-635,-83],[-465,-84],[-285,-52],[-20,-55],[20,15],[20,100],[245,-52],[406,-165],[406,-365],[-195,-453],[-166,-594],[-685,-272],[-782,165],[735,25],[610,170],[664,327],[635,-530]];
 export const TUMBLEWEED_TRACKS=[[[-930,460],[-790,460],[-650,470]],[[-260,-810],[-100,-810],[45,-810]],[[430,805],[550,805],[700,810]]];
+
+export const ROCK_SITES=[{"mesh":"Rock1","x":-280,"z":375,"height":9,"width":12,"yaw":0.6},{"mesh":"Rock2","x":-255,"z":495,"height":7,"width":11,"yaw":1.4},{"mesh":"Rock3","x":-140,"z":655,"height":8,"width":12,"yaw":0.4},{"mesh":"Rock4","x":125,"z":660,"height":9,"width":14,"yaw":2},{"mesh":"Rock5","x":278,"z":420,"height":12,"width":16,"yaw":1},{"mesh":"Rock6","x":260,"z":540,"height":6,"width":10,"yaw":0.2},{"mesh":"Rock7","x":-520,"z":-740,"height":17,"width":24,"yaw":1.2},{"mesh":"Rock8","x":390,"z":-790,"height":15,"width":22,"yaw":2.3}];

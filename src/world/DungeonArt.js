@@ -11,7 +11,8 @@ export function createDungeonDecor(root,rooms,walkable,floor){
  const family=Math.floor((floor-1)/4)%6,wall=material(palette[family]),trim=material('#383337'),light=material(accent[family],accent[family]),wood=material('#654735');
  // Boundary walls follow the same walkability map used by movement and shots.
  const cells=[],step=2;
- for(let x=-90;x<90;x+=step)for(let z=-240;z<20;z+=step)if(walkable(x,z)){
+ const minX=Math.floor((Math.min(...rooms.map(r=>r.x-r.w/2))-4)/step)*step,maxX=Math.max(...rooms.map(r=>r.x+r.w/2))+4,minZ=Math.floor((Math.min(...rooms.map(r=>r.z-r.d/2))-4)/step)*step,maxZ=Math.max(...rooms.map(r=>r.z+r.d/2))+4;
+ for(let x=minX;x<maxX;x+=step)for(let z=minZ;z<maxZ;z+=step)if(walkable(x,z)){
  for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]])if(!walkable(x+dx,z+dz))cells.push([x+dx*.5,z+dz*.5,dx?0:Math.PI/2]);
  }
  const obj=new THREE.InstancedMesh(new THREE.BoxGeometry(.7,3.8,2.1),wall,cells.length),dummy=new THREE.Object3D();cells.forEach(([x,z,r],i)=>{dummy.position.set(x,1.9,z);dummy.rotation.y=r;dummy.updateMatrix();obj.setMatrixAt(i,dummy.matrix);});root.add(obj);
@@ -59,3 +60,5 @@ export function petVisual(pet){
  return {group:g,legs,tail};
 }
 export function animatePet(p,t,moving){for(let i=0;i<p.legs.length;i++)p.legs[i].rotation.x=(moving?.55:.04)*Math.sin(t*8+(i%2)*Math.PI);p.tail.rotation.z=Math.sin(t*3)*.32;}
+// Imported rock objects are individual authored mesh selections, never whole packs.
+export async function placeRockCollection(root,loader,sites,height){const gl=await loader.loadAsync('./assets/models/props/rocks/rock-low-poly.glb').catch(()=>null);if(!gl)return {placed:0,failed:sites.length};gl.scene.updateMatrixWorld(true);let placed=0;for(const s of sites){const source=gl.scene.getObjectByName(s.mesh);if(!source?.isMesh)continue;const clone=source.clone(false);clone.geometry=source.geometry;clone.material=Array.isArray(source.material)?source.material.map(m=>m.clone()):source.material.clone();clone.position.set(0,0,0);clone.rotation.set(0,0,0);clone.scale.set(1,1,1);clone.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(clone),v=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(v.y)||v.y<.001||Math.max(v.x,v.z)<.001)continue;const group=new THREE.Group(),scale=Math.min(s.height/v.y,s.width/Math.max(v.x,v.z));clone.position.set(-c.x,-b.min.y,-c.z);group.add(clone);group.scale.setScalar(scale);group.position.set(s.x,height(s.x,s.z),s.z);group.rotation.y=s.yaw;group.userData.source='imported:rock-low-poly/'+s.mesh;root.add(group);placed++;}return {placed,failed:sites.length-placed};}

@@ -89,7 +89,7 @@
     "check:harbor-boat-maintenance": "node tools/check-harbor-boat-maintenance.mjs",
     "check:harbor-courier": "node tools/check-harbor-courier.mjs",
     "check:curated-starter": "node tools/check-curated-starter.mjs",
-    "check:dungeon-outskirts": "node tools/check-dungeon-outskirts.mjs && node tools/check-dungeon-content.mjs"
+    "check:dungeon-outskirts": "node tools/check-dungeon-outskirts.mjs && node tools/check-dungeon-content.mjs && node tools/check-dungeon-layouts.mjs"
   },
   "dependencies": {
     "three": "0.160.1"
