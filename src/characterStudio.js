@@ -494,7 +494,7 @@ class CharacterStudio {
   }
 
   variantCards(title, group, key) {
-    const entries = CATALOG.variants[group] || [];
+    const entries = (CATALOG.variants[group] || []).filter(v=>!v.retail||this.custom.retailUnlocks?.includes(group+':'+v.id));
     if (!entries.length) return;
     const root = section(title, `${entries.length} choices`);
     const grid = document.createElement('div');
@@ -539,11 +539,11 @@ class CharacterStudio {
       custom.hairColor = pick(CATALOG.hairColors).id;
       custom.facialHair = pick(CATALOG.slots.facialHair).id;
       custom.modularTop = pick(CATALOG.slots.top).id;
-      custom.topTexture = pick(CATALOG.variants[custom.modularTop]).id;
+      custom.topTexture = pick(CATALOG.variants[custom.modularTop].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularTop+':'+v.id))).id;
       custom.modularBottom = pick(CATALOG.slots.bottom).id;
-      custom.bottomTexture = pick(CATALOG.variants[custom.modularBottom]).id;
+      custom.bottomTexture = pick(CATALOG.variants[custom.modularBottom].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularBottom+':'+v.id))).id;
       custom.modularShoes = pick(CATALOG.slots.shoes).id;
-      custom.shoesTexture = pick(CATALOG.variants[custom.modularShoes]).id;
+      custom.shoesTexture = pick(CATALOG.variants[custom.modularShoes].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularShoes+':'+v.id))).id;
       custom.hat = pick(CATALOG.slots.hat).id;
       if (custom.hat !== 'none') custom.hatTexture = pick(CATALOG.variants[custom.hat]).id;
       custom.glasses = pick(CATALOG.slots.glasses).id;
