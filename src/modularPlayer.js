@@ -474,6 +474,7 @@ export function tickModularPlayerVisual(instance, elapsed) {
 export function disposeModularPlayerVisual(instance) {
   if (!instance?.group) return;
   disposeModularAttachments(instance);
+  removeOriginalWearables(instance.model);
   instance.group.traverse((node) => {
     if (!node.isMesh) return;
     const materials = Array.isArray(node.material) ? node.material : [node.material];
