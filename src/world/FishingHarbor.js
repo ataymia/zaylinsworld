@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {buildReferenceFrontage} from './HarborReferenceFrontage.js';
 import { populateHarborAssets,HARBOR_PRODUCTION_SPECS } from './FishingHarborAssets.js';
 import { buildHarborSignals } from './FishingHarborSignals.js';
-import {HARBOR_BOUNDS,HARBOR_SHORE_Z,HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_ACTIONS,FISHING_SPOTS,HARBOR_SHIFT_Z,HARBOR_FINGER_DOCKS,HARBOR_LIGHTHOUSE_HEADLAND} from '../config/fishingHarborPlan.js';
+import {HARBOR_BOUNDS,HARBOR_SHORE_Z,HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_ACTIONS,FISHING_SPOTS,HARBOR_SHIFT_Z,HARBOR_FINGER_DOCKS,HARBOR_MOORED_FLEET,HARBOR_LIGHTHOUSE_HEADLAND} from '../config/fishingHarborPlan.js';
 
 const mat=(color,roughness=0.85,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const earth=mat('#648467'),asphalt=mat('#303c4c'),lane=mat('#e4d5a0');
@@ -100,10 +100,10 @@ function pier(group,x,id,length=320){
  }
  for(let p=0;p<3;p++)block(group,'FH_pier_bench_'+id+'_'+p,x-6,.75,castZ+22+p*28,2.6,.3,.65,wood);
 }
-function fishBoat(group,x,z,yaw=0,id='moored'){
+function fishBoat(group,x,z,yaw=0,id='moored',hullColor='#f5f2d9'){
  const boat=new THREE.Group();boat.name='FH_decorative_'+id;boat.position.set(x,-0.01,z);
  boat.rotation.y=yaw;
- block(boat,'hull',0,0,0,8,2,18,mat('#f5f2d9',0.7));
+ block(boat,'hull',0,0,0,8,2,18,mat(hullColor,0.7));
  block(boat,'deck',0,1.0,0,7,0.4,14,wood);
  block(boat,'cabin',0,2.5,1,5,2.7,6,mat('#e4e2cb'));
  block(boat,'glass',0,3.0,-2.12,3.4,0.9,0.18,glass);
@@ -262,6 +262,7 @@ function decorate(group,colliders){
  block(group,'FH_wooden_boardwalk',10,0.11,-5345,1500,0.23,27,deck);
  block(group,'FH_beach',0,-0.025,-5402,2400,0.12,45,sand);
  fishBoat(group,-356,-5580,0,'rental-skiff');fishBoat(group,146,-5530,0,'rental-boat');fishBoat(group,516,-5555,0,'patrol-boat');
+ for(const craft of HARBOR_MOORED_FLEET)fishBoat(group,craft.x,craft.z-HARBOR_SHIFT_Z,craft.yaw,craft.id,craft.color);
  // Purpose-built working waterfront: gear grouped by the dock room and market,
  // never scattered across service roads, doors, or the public fishing piers.
  for(let i=0;i<28;i++){
