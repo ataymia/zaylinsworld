@@ -5513,13 +5513,13 @@ function openSafe() {
   });
 }
 function openClothingShop(category='tops') {
-  const groups={tops:['tshirt','hoodie'],bottoms:['jeans','cargo-shorts'],shoes:['basketball','flipflops']};
-  const tabs=[{id:'tops',label:'Streetwear'},{id:'bottoms',label:'Bottoms'},{id:'shoes',label:'Shoes'}];
+  const groups={tops:['tshirt','hoodie'],bottoms:['jeans','cargo-shorts'],shoes:['basketball','flipflops','dress-shoes'],formal:['suit-jacket','tailored-slacks','dress-shoes']};
+  const tabs=[{id:'tops',label:'Streetwear'},{id:'bottoms',label:'Bottoms'},{id:'shoes',label:'Shoes'},{id:'formal',label:'Formalwear'}];
   tabs.sort((a,b)=>Number(b.id===category)-Number(a.id===category));
-  const slots={tshirt:['modularTop','topTexture'],hoodie:['modularTop','topTexture'],jeans:['modularBottom','bottomTexture'],'cargo-shorts':['modularBottom','bottomTexture'],basketball:['modularShoes','shoesTexture'],flipflops:['modularShoes','shoesTexture']};
+  const slots={tshirt:['modularTop','topTexture'],hoodie:['modularTop','topTexture'],jeans:['modularBottom','bottomTexture'],'cargo-shorts':['modularBottom','bottomTexture'],basketball:['modularShoes','shoesTexture'],flipflops:['modularShoes','shoesTexture'],'suit-jacket':['modularTop','topTexture'],'tailored-slacks':['modularBottom','bottomTexture'],'dress-shoes':['modularShoes','shoesTexture']};
   const owned=()=>ensurePlayerCustom(state.custom).retailUnlocks;
   openShop({title:'Kicks & Fits',sub:'Buy once, wear anytime. Starter clothes remain free in your wardrobe.',tabs,getMoney:()=>state.money,
-    getItems:tab=>(groups[tab]||[]).flatMap(group=>PLAYER_AVATAR_CATALOG.variants[group].filter(v=>v.retail).map(v=>({id:group+':'+v.id,group,variant:v.id,name:v.name,price:v.price,swatch:v.swatch,info:'Avatar-compatible colorway',owned:owned().includes(group+':'+v.id),action:owned().includes(group+':'+v.id)?'Equip':'Buy & equip'}))),
+    getItems:tab=>(groups[tab]||[]).flatMap(group=>PLAYER_AVATAR_CATALOG.variants[group].filter(v=>v.retail).map(v=>({id:group+':'+v.id,group,variant:v.id,name:v.name,price:v.price,swatch:v.swatch,info:v.source==='original-skinned-mesh'?'Tailored garment':'Avatar-compatible colorway',owned:owned().includes(group+':'+v.id),action:owned().includes(group+':'+v.id)?'Equip':'Buy & equip'}))),
     onBuy:item=>{const unlocks=owned();if(!unlocks.includes(item.id)){if(state.money<item.price)return false;state.money-=item.price;unlocks.push(item.id);}const [slot,texture]=slots[item.group];state.custom[slot]=item.group;state.custom[texture]=item.variant;rebuildPlayer();saveNow();notify(item.name+' equipped.');return true;}});
 }
 function openWardrobe() {
