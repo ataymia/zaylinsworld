@@ -86,6 +86,7 @@ export default defineConfig({
         game: resolve(__dirname, 'index.html'),
         starterTownPreview: resolve(__dirname, 'large-town-preview.html'),
         dungeonPreview: resolve(__dirname, 'dungeon-outskirts-preview.html'),
+        assetReviewLab: resolve(__dirname, 'asset-review-lab.html'),
       },
     },
   },

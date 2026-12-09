@@ -45,6 +45,8 @@ jobs:
           cp -R public/assets/models/generated/shared-world dist/assets/models/generated/
           cp -R public/assets/models/generated/starter-town dist/assets/models/generated/
           cp -R public/assets/models/generated/dungeon-outskirts dist/assets/models/generated/
+          mkdir -p dist/assets/models/interiors
+          cp -R public/assets/models/interiors/furniture dist/assets/models/interiors/
           cp public/assets/models/asset-index-v2.json dist/assets/models/
           cp public/assets/models/kits-index.json dist/assets/models/
       - name: Verify Pages service-worker version
