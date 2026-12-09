@@ -12,3 +12,5 @@ const s=d.startCast(p);let catchResult;for(let i=0;i<600&&!s.done;i++)catchResul
 const bad=d.startCast(p);for(let i=0;i<600&&!bad.done;i++)d.fishTick(p,bad,.05,1,true);assert(bad.done);assert.equal(p.fishCount,1);
 const saved=JSON.parse(JSON.stringify(p));assert.deepEqual(saved,p);d.defeat(saved);assert.equal(saved.run,null);assert.equal(saved.items.length,p.items.length);
 assert(d.floorWalkable(0,-30));assert(!d.floorWalkable(90,90));console.log('Dungeon surface + expedition checks passed');
+
+const trader=d.newProfile();const cash=trader.money;assert(d.trade(trader,'potion'));assert.equal(trader.potions,4);assert.equal(trader.money,cash-18);assert(d.trade(trader,'ore',false));assert.equal(trader.materials.ore,1);d.begin(trader);assert(!d.trade(trader,'ore'));assert(d.portal(trader,true));assert(!d.sellGear(trader,'starter-sword'));trader.money=200;assert(d.buyHome(trader,'cabin-a'));assert(!d.buyHome(trader,'cabin-a'));

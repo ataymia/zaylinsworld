@@ -34,6 +34,7 @@ export const SITES=[
  site('shrine','Shrine of Return','building_shrine_of_return_exterior_v01',680,-620,48,44,39,0,'Keeper Nia','blessing'),
  site('warden','Warden Station','building_warden_station_exterior_v01',850,-60,56,42,36,-Math.PI/2,'Warden Ellis','warden'),
  site('fuel','Wayfarer Fuel & Supply','building_wayfarer_fuel_supply_exterior_v01',710,430,52,40,25,-Math.PI/2,'Cal Stone','supply'),
+ site('merchant','Outpost Trading Post','building_outpost_workshop_loft_exterior_v01',-125,-190,42,32,24,0,'Merchant Ada','trade'),
  site('gate','Dungeon Gate','building_dungeon_gate_exterior_v01',0,174,126,28,90,Math.PI,'Gatekeeper Sol','dive'),
 ];
 export function entrance(s){return {x:s.x+Math.sin(s.face)*(s.d/2+8),z:s.z+Math.cos(s.face)*(s.d/2+8)};}
@@ -43,3 +44,7 @@ export function insidePlot(x,z,s,pad=0){const dx=x-s.x,dz=z-s.z,c=Math.cos(s.fac
 export function surfaceSafe(x,z,vehicle=false){return Math.abs(x)<BOUNDS&&Math.abs(z)<BOUNDS&&!inShaft(x,z,6)&&!SITES.some(s=>insidePlot(x,z,s,vehicle?4:1.5))&&(!vehicle||ROADS.some(r=>!r.foot&&roadDistance(x,z,r)<r.width/2+3));}
 export const CAMP={x:0,z:-35};
 export const ASSET_ROOT='./assets/models/generated/dungeon-outskirts/building_shell/';
+
+// Fixed fixtures, placed along service paths and well away from travel lanes.
+export const LANTERN_SITES=[[-975,12],[-820,-7],[-635,-83],[-465,-84],[-285,-52],[-20,-55],[20,15],[20,100],[245,-52],[406,-165],[406,-365],[-195,-453],[-166,-594],[-685,-272],[-782,165],[735,25],[610,170],[664,327],[635,-530]];
+export const TUMBLEWEED_TRACKS=[[[-930,460],[-790,460],[-650,470]],[[-260,-810],[-100,-810],[45,-810]],[[430,805],[550,805],[700,810]]];
