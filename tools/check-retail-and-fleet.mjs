@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {ensurePlayerCustom,ORIGINAL_HAIR_IDS} from '../src/config/playerAvatarCatalog.js';
+import {retailStock,buyAndEquipRetail,RETAIL_GROUPS} from '../src/runtime/ClothingRetail.js';
+import {HARBOR_BOARDABLE_BOATS,boardHarborBoat,dockHarborBoat,ensureBoatState,stepHarborBoat,requestHarborBoatRescue,boatObstructed} from '../src/runtime/HarborBoatLife.js';
+const items=[...new Map(Object.keys(RETAIL_GROUPS).flatMap(retailStock).map(v=>[v.id,v])).values()];
+assert.equal(items.length,19);assert.equal(ORIGINAL_HAIR_IDS.length,16);
+const state={money:100000,custom:ensurePlayerCustom({})};
+for(const item of items){
+ const before=state.money;
+ assert.equal(buyAndEquipRetail(state,item.id).ok,true);
+ assert.equal(before-state.money,item.price);
+ assert.equal(buyAndEquipRetail(state,item.id).cost,0);
+ assert.ok(state.custom.retailUnlocks.includes(item.id));
+}
+assert.equal(ensurePlayerCustom(JSON.parse(JSON.stringify(state.custom))).retailUnlocks.length,items.length);
+assert.equal(buyAndEquipRetail({money:0,custom:ensurePlayerCustom({})},items[0].id).ok,false);
+assert.equal(buyAndEquipRetail(state,'nonexistent').ok,false);
+const harbor={day:1,money:5000};
+assert.equal(HARBOR_BOARDABLE_BOATS.length,6);
+for(const v of HARBOR_BOARDABLE_BOATS){
+ assert.equal(boatObstructed(v,v.id),false);
+ assert.equal(boardHarborBoat(harbor,{boatId:v.id,purchase:true}).ok,true);
+ const b=ensureBoatState(harbor);assert.equal(b.boatId,v.id);
+ const x=b.x,z=b.z;for(let i=0;i<100;i++)stepHarborBoat(b,{f:1,s:0},.05);
+ assert.ok(Math.hypot(b.x-x,b.z-z)>10);
+ assert.equal(requestHarborBoatRescue(harbor).ok,true);
+ assert.equal(dockHarborBoat(harbor).ok,true);
+}
+const save=JSON.parse(JSON.stringify(harbor));assert.equal(boardHarborBoat(save,{boatId:HARBOR_BOARDABLE_BOATS[0].id}).ok,true);assert.equal(ensureBoatState(save).owned,true);
+console.log('Retail ownership and Harbor fleet regression checks passed.');
