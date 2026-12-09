@@ -478,6 +478,7 @@ class CharacterStudio {
     const grid = document.createElement('div');
     grid.className = 'zw-card-grid';
     for (const entry of CATALOG.slots[slot]) {
+      if(entry.retail&&!CATALOG.variants[entry.id]?.some(v=>this.custom.retailUnlocks?.includes(entry.id+':'+v.id)))continue;
       grid.appendChild(itemCard(entry, this.custom[key] === entry.id, () => this.commit((custom) => {
         custom[key] = entry.id;
         const textureKey = key === 'modularTop' ? 'topTexture'
@@ -485,7 +486,8 @@ class CharacterStudio {
             : key === 'modularShoes' ? 'shoesTexture'
               : key === 'hat' ? 'hatTexture' : null;
         if (textureKey && entry.id !== 'none') {
-          custom[textureKey] = variantFor(entry.id, custom[textureKey])?.id || CATALOG.variants[entry.id]?.[0]?.id;
+          const options=CATALOG.variants[entry.id]?.filter(v=>!v.retail||custom.retailUnlocks?.includes(entry.id+':'+v.id))||[];
+          custom[textureKey]=options.find(v=>v.id===custom[textureKey])?.id||options[0]?.id;
         }
       })));
     }
@@ -538,11 +540,11 @@ class CharacterStudio {
       custom.hairTexture = pick(CATALOG.variants.hair).id;
       custom.hairColor = pick(CATALOG.hairColors).id;
       custom.facialHair = pick(CATALOG.slots.facialHair).id;
-      custom.modularTop = pick(CATALOG.slots.top).id;
+      custom.modularTop = pick(CATALOG.slots.top.filter(e=>!e.retail||CATALOG.variants[e.id].some(v=>custom.retailUnlocks?.includes(e.id+':'+v.id)))).id;
       custom.topTexture = pick(CATALOG.variants[custom.modularTop].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularTop+':'+v.id))).id;
-      custom.modularBottom = pick(CATALOG.slots.bottom).id;
+      custom.modularBottom = pick(CATALOG.slots.bottom.filter(e=>!e.retail||CATALOG.variants[e.id].some(v=>custom.retailUnlocks?.includes(e.id+':'+v.id)))).id;
       custom.bottomTexture = pick(CATALOG.variants[custom.modularBottom].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularBottom+':'+v.id))).id;
-      custom.modularShoes = pick(CATALOG.slots.shoes).id;
+      custom.modularShoes = pick(CATALOG.slots.shoes.filter(e=>!e.retail||CATALOG.variants[e.id].some(v=>custom.retailUnlocks?.includes(e.id+':'+v.id)))).id;
       custom.shoesTexture = pick(CATALOG.variants[custom.modularShoes].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularShoes+':'+v.id))).id;
       custom.hat = pick(CATALOG.slots.hat).id;
       if (custom.hat !== 'none') custom.hatTexture = pick(CATALOG.variants[custom.hat]).id;
