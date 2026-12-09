@@ -45,6 +45,14 @@ function roadSurface(group,route){
    }
    count++;
  }
+ // Cover the outside of every bend without placing asphalt across sidewalks.
+ for(let i=1;i<points.length-1;i++){
+   const a=points[i-1],b=points[i],c=points[i+1];
+   const cross=(b.x-a.x)*(c.z-b.z)-(b.z-a.z)*(c.x-b.x);
+   if(Math.abs(cross)<.01)continue;
+   const join=new THREE.Mesh(new THREE.CylinderGeometry(route.width*.5,route.width*.5,.07,24),asphalt);
+   join.position.set(b.x,.044,b.z);join.name='FH_bend_'+route.id+'_'+i;join.receiveShadow=true;group.add(join);
+ }
  if(route.culDeSac){
    const end=points.at(-1);
    const cap=new THREE.Mesh(new THREE.CylinderGeometry(route.width*.76,route.width*.76,.07,32),asphalt);
@@ -293,12 +301,31 @@ function decorate(group,colliders){
  }
  rocks.count=rockCount;rocks.instanceMatrix.needsUpdate=true;rocks.computeBoundingSphere();rocks.receiveShadow=true;group.add(rocks);
  const referenceSites=buildHarborReferenceSites(group,colliders);
+ // Pocket greens use only vacant, clearance-tested parcels. They remain level
+ // with the walkable world, and their benches have physical collision.
+ let pocketParks=0;
+ const parkSites=[];
+ for(const [x,z] of [[-480,-4790],[-150,-4830],[150,-4500],[500,-4830],[-770,-4610],[715,-5010],[-525,-5120],[-1010,-4910],[380,-4700],[930,-4550]]){
+   if(!roadClearAt(x,z,17,12,5)||!landmarkClearAt(x,z,17,12,5)||!actionClearAt(x,z,35)||occupiedAt(colliders,x,z,17,12,3))continue;
+   const id='FH_pocket_park_'+pocketParks;
+   block(group,id+'_green',x,.015,z,34,.03,24,mat('#73926b'));
+   block(group,id+'_walk',x,.035,z,32,.035,2.2,mat('#b8b3a4'));
+   for(const side of [-1,1]){
+     const bx=x+side*9,bz=z+6;
+     block(group,id+'_bench_'+side,bx,.65,bz,3,.22,.8,wood);
+     block(group,id+'_back_'+side,bx,1.1,bz+.32,3,.65,.12,wood);
+     for(const dx of [-1.1,1.1])block(group,id+'_leg_'+side+'_'+dx,bx+dx,.3,bz,.16,.6,.55,mat('#464d4d'));
+     colliders.push(new THREE.Box3(new THREE.Vector3(bx-1.5,0,bz-.45),new THREE.Vector3(bx+1.5,1.45,bz+.45)));
+   }
+   parkSites.push({x,z});pocketParks++;
+ }
  // Trees and light poles are bounded and instanced, not individual draw calls.
  const count=160, trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34,0.52,5,6),wood,count);
  const crown=new THREE.InstancedMesh(new THREE.ConeGeometry(3.3,8,7),grass,count);
  const dummy=new THREE.Object3D();let placed=0;const treeSites=[];
  for(let row=0;row<10 && placed<count;row++)for(let col=0;col<22 && placed<count;col++){
-   const x=-1120+col*105,z=-4245-row*110;
+   const x=-1120+col*105+Math.sin(row*13.7+col*2.3)*23,z=-4245-row*110+Math.cos(row*4.9+col*11.1)*27;
+   if(parkSites.some(p=>Math.abs(x-p.x)<19&&Math.abs(z-p.z)<14))continue;
    if(z<-5300||Math.abs(x)<40||Math.abs(x+310)<50||Math.abs(x-320)<50||Math.abs(x-820)<50)continue;
    if(!roadClearAt(x,z,3.5,3.5,5)||!actionClearAt(x,z,40)||
       !landmarkClearAt(x,z,3.5,3.5)||occupiedAt(colliders,x,z,3.5,3.5,3))continue;
@@ -312,7 +339,7 @@ function decorate(group,colliders){
  // Include trunks as collision objects; crowns remain nonblocking.
  for(const t of treeSites)colliders.push(new THREE.Box3(
    new THREE.Vector3(t.x-.52,0,t.z-.52),new THREE.Vector3(t.x+.52,5,t.z+.52)));
- return {houses:frontage.homes,frontageLots:frontage.lots,frontageDistricts:frontage.districts,trees:placed,workingWharfCrates:gear,coastalRocks:rockCount,marinaFingerDocks:HARBOR_FINGER_DOCKS.length,...referenceSites};
+ return {houses:frontage.homes,frontageLots:frontage.lots,frontageDistricts:frontage.districts,trees:placed,pocketParks,workingWharfCrates:gear,coastalRocks:rockCount,marinaFingerDocks:HARBOR_FINGER_DOCKS.length,...referenceSites};
 }
 function harborPeople(group){
  // Pedestrians stay on the 27-meter-wide waterfront boardwalk. No collisions,
