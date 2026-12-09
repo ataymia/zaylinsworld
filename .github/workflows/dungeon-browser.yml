@@ -1,0 +1,45 @@
+name: Dungeon Outskirts Browser Playtest
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**/Dungeon*.js'
+      - 'src/dungeonOutskirtsPreview.js'
+      - 'src/config/dungeonOutskirtsPlan.js'
+      - 'dungeon-outskirts-preview.html'
+      - 'tools/check-dungeon-browser.mjs'
+      - '.github/workflows/dungeon-browser.yml'
+permissions:
+  contents: read
+concurrency:
+  group: dungeon-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise real Dungeon Outskirts preview
+        shell: bash
+        run: |
+          mkdir -p reports/dungeon-browser
+          npm run dev -- --host 127.0.0.1 --strictPort > reports/dungeon-browser/vite.log 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid || true' EXIT
+          for i in {1..40}; do curl -fsS http://127.0.0.1:5173/dungeon-outskirts-preview.html >/dev/null && break; sleep 1; done
+          node tools/check-dungeon-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dungeon-outskirts-visual-evidence
+          path: reports/dungeon-browser/
+          retention-days: 14
