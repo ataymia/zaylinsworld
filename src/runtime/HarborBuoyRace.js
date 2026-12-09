@@ -32,7 +32,7 @@ const eligibleBoat=(state,b)=>b.owned===true||b.rentalDay===raceDay(state);
 export function beginBuoyRace(state){
  const b=state.boating;
  if(!b?.riding)return {error:'not-aboard'};
- if(!canDockBoat(b))return {error:'start-at-marina'};
+ if((b.boatId&&b.boatId!=='marina')||!canDockBoat(b))return {error:'start-at-marina'};
  if(!eligibleBoat(state,b))return {error:'service-required'};
  if(!Number.isFinite(b.fuel)||!Number.isFinite(b.hull)||b.fuel<3||b.hull<15)return {error:'service-required'};
  ensureHarborRaceRecord(state);
