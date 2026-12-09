@@ -518,7 +518,9 @@ export function buildInteriors() {
       npcs: [{ name: 'Maya Brooks', storyId: 'maya-brooks', role: 'stylist',
         pos: new THREE.Vector3(o.x + 5, 0, o.z - 1.6), dialogue: 'stylist' }],
       stations: [
-        { id: 'wardrobe-store', type: 'wardrobe', pos: new THREE.Vector3(o.x, 0, o.z + 2), label: 'Try On Fits (Wardrobe)' },
+        { id: 'wardrobe-store', type: 'clothing-shop', category:'tops',pos: new THREE.Vector3(o.x, 0, o.z + 2), label: 'Shop Streetwear' },
+        { id: 'shop-bottoms', type: 'clothing-shop',category:'bottoms',pos:new THREE.Vector3(o.x-4,0,o.z+2),label:'Shop Jeans & Cargo Shorts' },
+        { id: 'shop-shoes', type: 'clothing-shop',category:'shoes',pos:new THREE.Vector3(o.x,0,o.z-4),label:'Shop Sneakers & Slides' },
       ],
     };
   }
