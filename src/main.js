@@ -2346,6 +2346,64 @@ function registerInteractables(entrances) {
 }
 
 // ── interiors enter/leave ───────────────────────────────────────────────────
+// Validate the exterior rather than trusting a stale doorway or an interior-space
+// coordinate. Keep the actual approach when it is near the mapped entrance.
+function validExteriorReturn(point) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return false;
+  if (inFishingHarbor(point)) {
+    const safe = harborSafePoint(point);
+    if (Math.hypot(safe.x-point.x,safe.z-point.z) > .01) return false;
+  } else if (!isHarborTravelCorridor(point) && !onFishingHighway(point)
+      && state.world?.largeWorldEnabled) {
+    const check = starterTownBoundaryGuard.evaluate(point,{allowGateway:true});
+    if (check.action !== 'allow' && check.action !== 'allow-gateway') return false;
+  } else if (!state.world?.largeWorldEnabled && !inFishingHarbor(point)
+      && !isHarborTravelCorridor(point) && !onFishingHighway(point)
+      && !starterTownBoundaryGuard.isInsideTerrain(point,0)) return false;
+  const boxes = inFishingHarbor(point) ? (harborWorld?.colliders || []) : cityColliders;
+  return !(boxes || []).some(bb => bb.max.y > .1
+    && point.x+.5 > bb.min.x && point.x-.5 < bb.max.x
+    && point.z+.5 > bb.min.z && point.z-.5 < bb.max.z);
+}
+function pickExteriorReturn(id,preferred) {
+  const door = entranceMap[id]?.doorPos;
+  const candidates = [];
+  if (preferred && (!door || Math.hypot(preferred.x-door.x,preferred.z-door.z) <= 4))
+    candidates.push(preferred);
+  if (door) {
+    candidates.push(door);
+    // If a remodeled storefront covers its old door anchor, find a nearby
+    // collision-free exterior without changing the stable location ID.
+    for (const radius of [1.5,3,5,8,12]) {
+      for (let i=0;i<8;i++) {
+        const angle=i*Math.PI/4;
+        candidates.push({x:door.x+Math.cos(angle)*radius,z:door.z+Math.sin(angle)*radius});
+      }
+    }
+  }
+  candidates.push(safeRespawn,starterTownBoundaryGuard.safeRecovery().position);
+  const safe=candidates.find(validExteriorReturn);
+  if (!safe) throw new Error('No validated exterior return for '+id);
+  return new THREE.Vector3(safe.x,0,safe.z);
+}
+function restoreExteriorAfterInterior(id,preferred) {
+  const target=pickExteriorReturn(id,preferred);
+  area='city';
+  interiors.deactivate?.();
+  setPreparedProductionWorldVisible(true);
+  controls.bounds=null;
+  controls.mode=CAM.THIRD;
+  controls.shoulder=0;
+  controls._shoulder=0;
+  player.group.visible=true;
+  player.group.position.copy(target);
+  returnPos.copy(target);
+  velY=0;onGround=true;
+  syncCurrentWorldTown(target);
+  controls.resetView(Math.PI,.25,6);
+  controls.snapTo(player.group.position,player.eyeHeight);
+  return target;
+}
 function enterInterior(id) {
   if (interiorTransitioning || area !== 'city') return;
   const intr = interiors?.byId?.[id];
@@ -2368,7 +2426,7 @@ function enterInterior(id) {
     if (!activated) throw new Error(`Interior room "${id}" was not attached`);
     if(id.startsWith('fh-'))void hydrateHarborInterior(intr,renderer).catch(error=>console.warn('[harbor-art]',error));
 
-    returnPos.copy(entranceMap[id]?.doorPos || player.group.position);
+    returnPos.copy(pickExteriorReturn(id,previousPosition));
     area = id;
     setPreparedProductionWorldVisible(false);
     player.group.visible = true;
@@ -2413,17 +2471,10 @@ function enterInterior(id) {
 function leaveInterior() {
   if (interiorTransitioning || area === 'city') return;
   const interiorId = area;
-  const expectedReturn = entranceMap[interiorId]?.doorPos || returnPos;
+  const expectedReturn = returnPos.clone();
   interiorTransitioning = true;
   try {
-    area = 'city';
-    interiors.deactivate?.();
-    setPreparedProductionWorldVisible(true);
-    controls.bounds = null;
-    player.group.visible = true;
-    player.group.position.copy(returnPos); player.group.position.y = 0;
-    controls.resetView(Math.PI, 0.25, 6);
-    controls.snapTo(player.group.position, player.eyeHeight);
+    restoreExteriorAfterInterior(interiorId,returnPos);
     showPrompt(null);
     updateInteriorDebug();
     acceptanceTelemetry.recordInteriorExit(interiorId, {
@@ -2434,11 +2485,20 @@ function leaveInterior() {
   } catch (error) {
     console.error('[interior] exit recovery:', error);
     acceptanceTelemetry.recordInteriorFailure(interiorId, 'exit', error);
-    area = 'city';
-    interiors.deactivate?.();
-    setPreparedProductionWorldVisible(true);
-    controls.bounds = null;
-    player.group.position.copy(returnPos);
+    // Do not repeat the same failing coordinates or camera state.
+    try {
+      restoreExteriorAfterInterior(interiorId,null);
+    } catch (recoveryError) {
+      console.error('[interior] local recovery failed:',recoveryError);
+      const home=starterTownBoundaryGuard.safeRecovery().position;
+      area='city';interiors.deactivate?.();setPreparedProductionWorldVisible(true);
+      controls.bounds=null;controls.mode=CAM.THIRD;controls.shoulder=0;controls._shoulder=0;
+      player.group.visible=true;player.group.position.set(home.x,0,home.z);
+      returnPos.copy(player.group.position);velY=0;onGround=true;
+      syncCurrentWorldTown(player.group.position);
+      controls.resetView(Math.PI,.25,6);controls.snapTo(player.group.position,player.eyeHeight);
+    }
+    saveNow();
     acceptanceTelemetry.recordInteriorExit(interiorId, {
       returnDistance: player.group.position.distanceTo(expectedReturn),
       recovered: true,
@@ -2486,7 +2546,8 @@ async function runInteriorAcceptance({ cycles = 1, holdMs = 320 } = {}) {
   try {
     for (let cycle = 1; cycle <= repeat; cycle++) {
       for (const id of ids) {
-        const exteriorPosition = player.group.position.clone();
+        const exteriorPosition = pickExteriorReturn(id,entranceMap[id]?.doorPos);
+        player.group.position.copy(exteriorPosition);
         enterInterior(id);
         await acceptanceDelay(delay);
 
