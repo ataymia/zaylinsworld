@@ -8,9 +8,9 @@ const material=(color,emissive=null)=>new THREE.MeshStandardMaterial({color,roug
 const mesh=(g,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o;};
 const box=(g,m,x,y,z,w,h,d)=>mesh(g,new THREE.BoxGeometry(w,h,d),m,x,y,z);
 export function createDungeonDecor(root,rooms,walkable,floor){
- const family=Math.floor((floor-1)/4)%6,wall=material(palette[family]),trim=material('#383337'),light=material(accent[family],accent[family]),wood=material('#654735');
+ const family=Math.floor((floor-1)/4)%6,wall=material(palette[family]),trim=material('#766b5b'),light=material(accent[family],accent[family]),wood=material('#654735');
  // Boundary walls follow the same walkability map used by movement and shots.
- wall.map=groundTexture('stone');const cells=[],step=2;
+ wall.map=groundTexture('stone');wall.emissive=new THREE.Color('#5f594f');wall.emissiveIntensity=.20;const cells=[],step=2;
  const minX=Math.floor((Math.min(...rooms.map(r=>r.x-r.w/2))-4)/step)*step,maxX=Math.max(...rooms.map(r=>r.x+r.w/2))+4,minZ=Math.floor((Math.min(...rooms.map(r=>r.z-r.d/2))-4)/step)*step,maxZ=Math.max(...rooms.map(r=>r.z+r.d/2))+4;
  for(let x=minX;x<maxX;x+=step)for(let z=minZ;z<maxZ;z+=step)if(walkable(x,z)){
  for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]])if(!walkable(x+dx,z+dz))cells.push([x+dx*.5,z+dz*.5,dx?0:Math.PI/2]);
@@ -47,10 +47,10 @@ export function creatureVisual(e,loader,cache){
 export function animateEnemy(state,e,dt,t,target){state.group.position.set(e.x,0,e.z);state.group.visible=e.hp>0;if(e.hp<=0)return;const dx=target.x-e.x,dz=target.z-e.z;state.group.rotation.y=Math.atan2(dx,dz);state.mixer?.update(dt);if(state.rig.group.visible)animateCreature(state.rig,t,{moving:Math.hypot(dx,dz)<26,running:true,attack:e.cd>1.1?.5:0});}
 export function petVisual(pet){
  const g=new THREE.Group(),form=pet.form,color=form==='ward'?'#918e82':form==='prism'?'#86cbd4':form==='ember'?'#c76b3f':pet.id==='mothcat'?'#9486aa':pet.id==='duneling'?'#a58463':'#d39b5e',m=material(color),dark=material('#46382e'),eyes=material('#d8fbf1','#77d6c8');
- const body=mesh(g,new THREE.IcosahedronGeometry(1,1),m,0,.63,0);body.scale.set(.38,.38,.69);
+ const body=mesh(g,new THREE.IcosahedronGeometry(1,1),m,0,.63,0);body.scale.set(pet.id==='duneling'?.52:.38,pet.id==='duneling'?.47:.38,.69);if(pet.id==='duneling'&&!form){const shell=mesh(g,new THREE.IcosahedronGeometry(.62,1),dark,0,.85,-.05);shell.scale.set(.9,.55,1.2);}if(pet.id==='mothcat'&&!form)for(const s of [-1,1]){const wing=mesh(g,new THREE.OctahedronGeometry(.43),m,s*.52,.88,-.13);wing.scale.set(1.35,.18,.8);wing.rotation.z=s*.35;}
  const head=mesh(g,new THREE.IcosahedronGeometry(.38,1),m,0,.94,.56);head.scale.set(1,1,1.13);for(const s of [-1,1]){const ear=mesh(g,new THREE.ConeGeometry(.14,.43,5),m,s*.22,1.27,.53);ear.rotation.z=-s*.25;mesh(g,new THREE.SphereGeometry(.045,8,6),eyes,s*.16,1.02,.87);}
  const legs=[];for(const s of [-1,1])for(const z of [-.38,.39]){const pivot=new THREE.Group();pivot.position.set(s*.24,.58,z);g.add(pivot);box(pivot,dark,0,-.28,0,.15,.56,.18);legs.push(pivot);}
- const tail=mesh(g,new THREE.ConeGeometry(.18,.8,7),m,0,.75,-.8);tail.rotation.x=-1.1;
+ const tail=mesh(g,new THREE.ConeGeometry(pet.id==='sandfox'?.29:.13,pet.id==='duneling'?.42:.9,7),m,0,.75,-.8);tail.rotation.x=-1.1;
  if(form==='ward')for(let i=0;i<4;i++)mesh(g,new THREE.DodecahedronGeometry(.22),dark,0,.95,-.39+i*.22);
  if(form==='prism')for(const s of [-1,1]){const wing=mesh(g,new THREE.OctahedronGeometry(.64),eyes,s*.55,.82,-.13);wing.scale.set(1.3,.2,.6);wing.rotation.z=s*.4;}
  if(form==='ember')for(const s of [-1,1]){const horn=mesh(g,new THREE.ConeGeometry(.13,.5,6),eyes,s*.22,1.35,.45);horn.rotation.z=s*.4;}
