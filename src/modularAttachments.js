@@ -220,7 +220,9 @@ function isTorsoSurfaceMesh(node) {
 function measuredBodySockets(instance, custom = instance?.custom || {}) {
   const key = socketMetricKey(custom);
   if (instance?.socketMetrics?.key === key) return instance.socketMetrics;
-  const body = instance?.model?.getObjectByName('ZW_Player_Body');
+  const bodyRoot=instance?.model?.getObjectByName('ZW_Player_Body');
+  let body=bodyRoot?.isMesh?bodyRoot:null;
+  bodyRoot?.traverse(n=>{if(n.isMesh&&n.geometry?.attributes?.position&&(!body||n.geometry.attributes.position.count>body.geometry.attributes.position.count))body=n;});
   const position = body?.geometry?.attributes?.position;
   if (!body || !position) return null;
 
