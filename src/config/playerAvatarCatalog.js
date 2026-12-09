@@ -19,6 +19,7 @@ const variant = (id, name, path, swatch = null) => Object.freeze({
 export const ORIGINAL_HAIR_IDS=Object.freeze(HAIRSTYLES.filter(h=>!HAIR_GLTF[h.id]).map(h=>h.id));
 const originalHair=HAIRSTYLES.filter(h=>ORIGINAL_HAIR_IDS.includes(h.id)).map(h=>item(h.id,h.name,{source:'original-head-mesh'}));
 const retailVariant=(id,name,path,swatch,price)=>Object.freeze({...variant(id,name,path,swatch),tint:swatch,price,retail:true});
+const tailoredVariant=(id,name,swatch,price)=>Object.freeze({id,name,swatch,price,retail:true,source:'original-skinned-mesh'});
 const LEGACY_ASSET_HAIR = Object.freeze(Object.entries(HAIR_GLTF).map(([id, cfg]) => item(id, cfg.name, {
   source: 'legacy-gltf',
   anchor: 'head',
@@ -55,14 +56,17 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
     top: Object.freeze([
       item('tshirt', 'T-Shirt', { node: 'ZW_Top_TShirt' }),
       item('hoodie', 'Hoodie', { node: 'ZW_Top_Hoodie' }),
+      item('suit-jacket','Tailored Suit Jacket',{source:'original-skinned-mesh',retail:true}),
     ]),
     bottom: Object.freeze([
       item('jeans', 'Jeans', { node: 'ZW_Bottom_Jeans' }),
       item('cargo-shorts', 'Cargo Shorts', { node: 'ZW_Bottom_CargoShorts' }),
+      item('tailored-slacks','Tailored Slacks',{source:'original-skinned-mesh',retail:true}),
     ]),
     shoes: Object.freeze([
       item('basketball', 'Basketball Shoes', { node: 'ZW_Shoes_Basketball' }),
       item('flipflops', 'Flip-Flops', { node: 'ZW_Shoes_FlipFlops' }),
+      item('dress-shoes','Dress Shoes',{source:'original-skinned-mesh',retail:true}),
     ]),
     hat: Object.freeze([
       item('none', 'No Hat'),
@@ -149,6 +153,9 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       variant('white', 'White', 'flipflops/flip-flops-white.webp', '#ededed'),
       retailVariant('retail-ocean','Ocean Slides','flipflops/flip-flops-white.webp','#327a94',25),
     ]),
+    'suit-jacket':Object.freeze([tailoredVariant('navy','Navy Suit Jacket','#26364b',180),tailoredVariant('charcoal','Charcoal Suit Jacket','#383a40',180)]),
+    'tailored-slacks':Object.freeze([tailoredVariant('navy','Navy Slacks','#26364b',95),tailoredVariant('charcoal','Charcoal Slacks','#383a40',95)]),
+    'dress-shoes':Object.freeze([tailoredVariant('black','Black Dress Shoes','#241e1b',90),tailoredVariant('brown','Brown Dress Shoes','#563b2a',90)]),
     beanie: Object.freeze([
       variant('black', 'Black', 'beanie/beanie-black.webp', '#151515'),
       variant('white', 'White', 'beanie/beanie-white.webp', '#ededed'),
@@ -269,7 +276,10 @@ export function ensurePlayerCustom(custom = {}) {
   out.retailUnlocks=Array.isArray(out.retailUnlocks)?[...new Set(out.retailUnlocks.filter(v=>typeof v==='string'))]:[];
   for(const [slot,texture] of [['modularTop','topTexture'],['modularBottom','bottomTexture'],['modularShoes','shoesTexture']]){
     const entry=variantFor(out[slot],out[texture]);
-    if(entry?.retail&&!out.retailUnlocks.includes(out[slot]+':'+entry.id))out[texture]=PLAYER_AVATAR_CATALOG.variants[out[slot]][0].id;
+    if(entry?.retail&&!out.retailUnlocks.includes(out[slot]+':'+entry.id)){
+      const unlocked=PLAYER_AVATAR_CATALOG.variants[out[slot]].find(v=>!v.retail||out.retailUnlocks.includes(out[slot]+':'+v.id));
+      if(unlocked)out[texture]=unlocked.id;else{out[slot]=PLAYER_CUSTOM_DEFAULTS[slot];out[texture]=PLAYER_CUSTOM_DEFAULTS[texture];}
+    }
   }
   if (!hasItem('hat', out.hat)) out.hat = PLAYER_CUSTOM_DEFAULTS.hat;
   if (out.hat !== 'none' && !hasVariant(out.hat, out.hatTexture)) out.hatTexture = PLAYER_CUSTOM_DEFAULTS.hatTexture;
@@ -311,7 +321,8 @@ export function clonePlayerAppearance(custom = {}) {
 
 export function applyPlayerAppearance(target, appearance) {
   if (!target || !appearance) return target;
-  Object.assign(target, appearance, { faceMorphs: { ...(appearance.faceMorphs || {}) } });
+  const unlocks=[...new Set([...(target.retailUnlocks||[]),...(appearance.retailUnlocks||[])])];
+  Object.assign(target, appearance, { retailUnlocks:unlocks,faceMorphs: { ...(appearance.faceMorphs || {}) } });
   return ensurePlayerCustom(target);
 }
 
