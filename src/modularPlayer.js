@@ -211,6 +211,11 @@ async function applyMaterials(instance, custom, renderer) {
   }
   await Promise.all(jobs);
 
+  const retailMaterials={tshirt:'ZW_TShirt',hoodie:'ZW_Hoodie',jeans:'ZW_Jeans','cargo-shorts':'ZW_CargoShorts',basketball:'ZW_BasketballShoes',flipflops:'ZW_FlipFlops'};
+  for(const [slot,texture] of [['modularTop','topTexture'],['modularBottom','bottomTexture'],['modularShoes','shoesTexture']]){
+    const entry=variantFor(custom[slot],custom[texture]);const material=instance.materials.get(retailMaterials[custom[slot]]);
+    if(material&&entry?.tint){material.color.set(entry.tint);material.needsUpdate=true;}
+  }
   const tones = PLAYER_AVATAR_CATALOG.skinTones;
   const tone = tones.find((entry) => entry.id === custom.skin)
     || tones.find((entry) => entry.id === 'umber')
