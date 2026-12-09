@@ -5,7 +5,7 @@
 // meshes/textures behind those ids, so a later Genies/full-pack migration does
 // not require rebuilding the wardrobe or invalidating saved outfits.
 // ─────────────────────────────────────────────────────────────────────────────
-import { JEWELRY, HAIR_GLTF, HAIR_COLORS } from '../avatar.js';
+import { JEWELRY, HAIR_GLTF, HAIR_COLORS, HAIRSTYLES } from '../avatar.js';
 import { PLAYER_SKIN_TONES } from './skinPalette.js';
 
 export const PLAYER_MODEL_URL = './assets/models/characters/player/sunbox-male-free.glb';
@@ -16,6 +16,9 @@ const variant = (id, name, path, swatch = null) => Object.freeze({
   id, name, path: PLAYER_TEXTURE_ROOT + path, swatch,
 });
 
+export const ORIGINAL_HAIR_IDS=Object.freeze(HAIRSTYLES.filter(h=>!HAIR_GLTF[h.id]).map(h=>h.id));
+const originalHair=HAIRSTYLES.filter(h=>ORIGINAL_HAIR_IDS.includes(h.id)).map(h=>item(h.id,h.name,{source:'original-head-mesh'}));
+const retailVariant=(id,name,path,swatch,price)=>Object.freeze({...variant(id,name,path,swatch),tint:swatch,price,retail:true});
 const LEGACY_ASSET_HAIR = Object.freeze(Object.entries(HAIR_GLTF).map(([id, cfg]) => item(id, cfg.name, {
   source: 'legacy-gltf',
   anchor: 'head',
@@ -42,6 +45,7 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       item('crew-cut', 'Crew Cut', { node: 'ZW_Hair_CrewCut', source: 'sunbox' }),
       item('close-crop', 'Close Crop', { node: 'ZW_Hair_CloseCrop', source: 'sunbox' }),
       ...LEGACY_ASSET_HAIR,
+      ...originalHair,
     ]),
     facialHair: Object.freeze([
       item('none', 'Clean Shave'),
@@ -106,31 +110,44 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       variant('black', 'Black', 'tshirt/tshirt-black.webp', '#161616'),
       variant('pink', 'Pink', 'tshirt/tshirt-pink.webp', '#db6b9a'),
       variant('logo', 'Graphic Logo', 'tshirt/tshirt-logo.webp'),
+      retailVariant('retail-sage','Sage Tee','tshirt/tshirt-white.webp','#789782',35),
+      retailVariant('retail-burgundy','Burgundy Tee','tshirt/tshirt-white.webp','#813449',35),
+      retailVariant('retail-navy','Navy Tee','tshirt/tshirt-white.webp','#34496a',35),
     ]),
     hoodie: Object.freeze([
       variant('grey', 'Grey', 'hoodie/hoodie-grey.webp', '#77777e'),
       variant('white', 'White', 'hoodie/hoodie-white.webp', '#f0f0f0'),
+      retailVariant('retail-forest','Forest Hoodie','hoodie/hoodie-white.webp','#345e48',75),
+      retailVariant('retail-plum','Plum Hoodie','hoodie/hoodie-white.webp','#69486d',75),
+      retailVariant('retail-sand','Sand Hoodie','hoodie/hoodie-white.webp','#c9b18c',75),
     ]),
     jeans: Object.freeze([
       variant('blue', 'Blue Denim', 'jeans/jeans-blue.webp', '#38527a'),
       variant('black', 'Black Denim', 'jeans/jeans-black.webp', '#202126'),
       variant('pink', 'Pink Denim', 'jeans/jeans-pink.webp', '#b65e82'),
       variant('white', 'White Denim', 'jeans/jeans-white.webp', '#e7e7e7'),
+      retailVariant('retail-olive','Olive Denim','jeans/jeans-white.webp','#6e7954',60),
+      retailVariant('retail-stone','Stone Denim','jeans/jeans-white.webp','#b6a99b',60),
     ]),
     'cargo-shorts': Object.freeze([
       variant('black', 'Black', 'shorts/cargo-shorts-black.webp', '#202020'),
       variant('blue', 'Blue', 'shorts/cargo-shorts-blue.webp', '#3d5b83'),
       variant('pink', 'Pink', 'shorts/cargo-shorts-pink.webp', '#bf6b8c'),
       variant('white', 'White', 'shorts/cargo-shorts-white.webp', '#ededed'),
+      retailVariant('retail-khaki','Khaki Cargo Shorts','shorts/cargo-shorts-white.webp','#bba47c',45),
+      retailVariant('retail-teal','Teal Cargo Shorts','shorts/cargo-shorts-white.webp','#367b80',45),
     ]),
     basketball: Object.freeze([
       variant('white', 'White', 'basketball-shoes/basketball-shoes-white.webp', '#f0f0f0'),
       variant('black', 'Black', 'basketball-shoes/basketball-shoes-black.webp', '#151515'),
       variant('pink', 'Pink', 'basketball-shoes/basketball-shoes-pink.webp', '#d85f93'),
       variant('blue', 'Blue', 'basketball-shoes/sneakers-blue.webp', '#416fc1'),
+      retailVariant('retail-red','Red Court Kicks','basketball-shoes/basketball-shoes-white.webp','#b43a40',95),
+      retailVariant('retail-tan','Tan Court Kicks','basketball-shoes/basketball-shoes-white.webp','#ba9061',95),
     ]),
     flipflops: Object.freeze([
       variant('white', 'White', 'flipflops/flip-flops-white.webp', '#ededed'),
+      retailVariant('retail-ocean','Ocean Slides','flipflops/flip-flops-white.webp','#327a94',25),
     ]),
     beanie: Object.freeze([
       variant('black', 'Black', 'beanie/beanie-black.webp', '#151515'),
@@ -249,6 +266,11 @@ export function ensurePlayerCustom(custom = {}) {
   if (!hasVariant(out.modularBottom, out.bottomTexture)) out.bottomTexture = PLAYER_CUSTOM_DEFAULTS.bottomTexture;
   if (!hasItem('shoes', out.modularShoes)) out.modularShoes = PLAYER_CUSTOM_DEFAULTS.modularShoes;
   if (!hasVariant(out.modularShoes, out.shoesTexture)) out.shoesTexture = PLAYER_CUSTOM_DEFAULTS.shoesTexture;
+  out.retailUnlocks=Array.isArray(out.retailUnlocks)?[...new Set(out.retailUnlocks.filter(v=>typeof v==='string'))]:[];
+  for(const [slot,texture] of [['modularTop','topTexture'],['modularBottom','bottomTexture'],['modularShoes','shoesTexture']]){
+    const entry=variantFor(out[slot],out[texture]);
+    if(entry?.retail&&!out.retailUnlocks.includes(out[slot]+':'+entry.id))out[texture]=PLAYER_AVATAR_CATALOG.variants[out[slot]][0].id;
+  }
   if (!hasItem('hat', out.hat)) out.hat = PLAYER_CUSTOM_DEFAULTS.hat;
   if (out.hat !== 'none' && !hasVariant(out.hat, out.hatTexture)) out.hatTexture = PLAYER_CUSTOM_DEFAULTS.hatTexture;
   if (!hasItem('glasses', out.glasses)) out.glasses = PLAYER_CUSTOM_DEFAULTS.glasses;
@@ -260,6 +282,7 @@ export function clonePlayerAppearance(custom = {}) {
   const c = ensurePlayerCustom({ ...custom, faceMorphs: { ...(custom.faceMorphs || {}) } });
   return {
     avatarBase: c.avatarBase,
+    retailUnlocks: [...c.retailUnlocks],
     skin: c.skin,
     hairColor: c.hairColor,
     jewelry: c.jewelry,
