@@ -4,10 +4,17 @@ import {HARBOR_BOAT_DOCK,HARBOR_BOAT_EXIT,HARBOR_WATER_BOUNDS,BOAT_RENT_DREAMBUC
  BOAT_BUY_DREAMBUCKS,normalizeBoatState,ensureBoatState,boatWaterPosition,boatObstructed,
  boardHarborBoat,dockHarborBoat,canDockBoat,serviceDockedBoat,stepHarborBoat,requestHarborBoatRescue}
  from '../src/runtime/HarborBoatLife.js';
-import {inFishingHarbor,harborSafePoint} from '../src/config/fishingHarborPlan.js';
+import {inFishingHarbor,harborSafePoint,HARBOR_MOORED_FLEET,HARBOR_FINGER_DOCKS,onHarborPier} from '../src/config/fishingHarborPlan.js';
 import {readFileSync,existsSync} from 'node:fs';
 assert(inFishingHarbor(HARBOR_BOAT_DOCK));
 assert(!boatObstructed(HARBOR_BOAT_DOCK));
+assert.equal(HARBOR_MOORED_FLEET.length,HARBOR_FINGER_DOCKS.length);
+for(const vessel of HARBOR_MOORED_FLEET){
+ assert(inFishingHarbor(vessel),'moored craft must remain in Harbor');
+ assert(!onHarborPier(vessel),'moored hull center must not occupy pedestrian deck');
+ assert(boatObstructed(vessel),'visible hull must have navigation collision');
+ assert(vessel.z>=HARBOR_WATER_BOUNDS.minZ&&vessel.z<=HARBOR_WATER_BOUNDS.maxZ);
+}
 assert.deepEqual(harborSafePoint(HARBOR_BOAT_EXIT),HARBOR_BOAT_EXIT);
 const state=defaultState(),startCash=state.money;
 assert.equal(ensureBoatState(state).fuel,100);
