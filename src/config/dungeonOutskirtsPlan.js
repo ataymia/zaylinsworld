@@ -35,6 +35,7 @@ export const SITES=[
  site('warden','Warden Station','building_warden_station_exterior_v01',850,-60,56,42,36,-Math.PI/2,'Warden Ellis','warden'),
  site('fuel','Wayfarer Fuel & Supply','building_wayfarer_fuel_supply_exterior_v01',710,430,52,40,25,-Math.PI/2,'Cal Stone','supply'),
  site('merchant','Outpost Trading Post','building_outpost_workshop_loft_exterior_v01',-125,-190,42,32,24,0,'Merchant Ada','trade'),
+ site('pet-keeper','Dustlight Companion Sanctuary','building_outpost_cabin_a_v01',535,-620,34,30,21,0,'Keeper Nia','pets'),
  site('gate','Dungeon Gate','building_dungeon_gate_exterior_v01',0,174,126,28,90,Math.PI,'Gatekeeper Sol','dive'),
 ];
 export function entrance(s){return {x:s.x+Math.sin(s.face)*(s.d/2+8),z:s.z+Math.cos(s.face)*(s.d/2+8)};}
