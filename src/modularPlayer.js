@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadModel } from './assets.js';
 import { loadingManager, trackLoadingFetch } from './loader.js';
+import {applyOriginalWearables,removeOriginalWearables} from './runtime/OriginalWearables.js';
 import {
   PLAYER_AVATAR_CATALOG,
   PLAYER_MODEL_URL,
@@ -434,6 +435,7 @@ export async function createModularPlayerVisual(customInput, renderer, options =
   await applyMaterials(instance, custom, renderer);
   instance.normalized = normalizeVisibleModel(model, custom);
   if (!instance.normalized) return null;
+  applyOriginalWearables(instance,custom);
   await updateModularAttachments(instance, custom, renderer);
   return instance;
 }
@@ -443,6 +445,7 @@ export async function updateModularPlayerVisual(instance, customInput, renderer)
   const token = ++instance.updateToken;
   const custom = ensurePlayerCustom(customInput || {});
   instance.custom = custom;
+  removeOriginalWearables(instance.model);
   setSlotVisibility(instance.model, custom);
   applyMorphs(instance.model, custom);
   await applyMaterials(instance, custom, renderer);
@@ -454,6 +457,7 @@ export async function updateModularPlayerVisual(instance, customInput, renderer)
     instance.externalHairKey = null;
     instance.jewelryKey = null;
   }
+  applyOriginalWearables(instance,custom);
   await updateModularAttachments(instance, custom, renderer);
   return token === instance.updateToken;
 }
