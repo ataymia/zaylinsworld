@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildAvatar, isGltfHair, HAIRSTYLES, HAIR_COLORS, JEWELRY, defaultCustom } from './avatar.js';
+import {PLAYER_AVATAR_CATALOG,ensurePlayerCustom} from './config/playerAvatarCatalog.js';
 import { attachGltfHair, attachedHairInfo } from './hairKit.js';
 import { buildDistrict } from './cityKit.js';
 import { placeStreetProps, loadTrashTemplates, makeTrashItem, trashTemplatesReady } from './props.js';
@@ -16,7 +17,7 @@ import { HARBOR_ROOMS, HARBOR_HOME_PRICE, buyHarborHome, restHarborHome } from '
 import {startHarborRescue,actHarborRescue,stepHarborRescue,cancelHarborRescue,rescueStatus,harborStoryStatus,advanceHarborStory} from './runtime/HarborRescueMission.js';
 import {createHarborRescueVisual} from './world/HarborRescueVisual.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
-import {HARBOR_BOAT_EXIT,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
+import {HARBOR_BOAT_EXIT,HARBOR_BOARDABLE_BOATS,boatHome,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
 import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, isHarborTravelCorridor, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
 import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishing, landFishingCatch, sellFishingCatch, buyFishingBait } from './runtime/FishingHarborLife.js';
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
@@ -333,6 +334,7 @@ const crossTownNavigation = new StarterTownNavigation({plan: {
 }});
 let harborWorld = null;
 let harborRentalBoat = null;
+let harborIdleMarinaBoat = null;
 let harborBuoyCourse = null;
 let harborWaterTraffic = null;
 let buoyRaceSession = null;
@@ -499,6 +501,7 @@ function enterWorld() {
     harborWorld = buildFishingHarbor(scene);
     parkedCivilianCars = createParkedTownCars(largeWorldActive);
     harborRentalBoat = createHarborRentalBoat(scene);
+    harborIdleMarinaBoat=createHarborRentalBoat(scene);harborIdleMarinaBoat.group.name='FH_idle_marina_boat';harborIdleMarinaBoat.group.visible=false;
     harborRescueVisual=createHarborRescueVisual(scene);
     harborBuoyCourse = createHarborBuoyCourse(scene);
     harborWaterTraffic = createHarborWaterTraffic(scene);
@@ -564,7 +567,7 @@ function enterWorld() {
   rebuildPlayer();
   const savedBoat=ensureBoatState(state);
   inBoat=savedBoat.riding;
-  harborRentalBoat?.update(savedBoat);
+  harborRentalBoat?.update(savedBoat);syncHarborFleetVisuals();
   player.group.visible=!inBoat;
   player.group.position.set(state.pos.x, 0, state.pos.z);
   player.group.rotation.y = state.facing || 0;
@@ -2202,6 +2205,12 @@ function registerInteractables(entrances) {
     },
   });
 
+  // Direct boarding from each walkable finger dock.
+  for(const vessel of HARBOR_BOARDABLE_BOATS){
+    manager.register({id:'board-'+vessel.id,area:'city',key:'e',radius:7,
+      getPosition:()=>new THREE.Vector3(vessel.exit.x,0,vessel.exit.z),enabled:()=>!inCar&&!inBoat,
+      getPrompt:()=> 'Board '+vessel.name+' (E: rent / Shift+E: buy)',onInteract:()=>boardDockVessel(vessel.id)});
+  }
   // building entrances (E)
   entrances.forEach(e => {
     manager.register({
@@ -2945,6 +2954,20 @@ function useHarborGateway(direction) {
    :'🛣️ Returned to the Starter Town highway.');
  showPrompt(null);saveNow();
 }
+function syncHarborFleetVisuals(){
+ const active=state.boating;
+ if(!active||!harborRentalBoat)return;
+ harborRentalBoat.group.visible=active.boatId==='marina'||active.riding;
+ if(harborIdleMarinaBoat)harborIdleMarinaBoat.group.visible=active.boatId!=='marina';
+ for(const vessel of HARBOR_BOARDABLE_BOATS){const model=harborWorld?.group.getObjectByName('FH_decorative_'+vessel.id);if(model)model.visible=!(active.riding&&active.boatId===vessel.id);}
+}
+function boardDockVessel(boatId='marina'){
+ const result=boardHarborBoat(state,{boatId,purchase:controls.keys.has('shift')});
+ if(!result.ok){notify(result.reason==='need-purchase-funds'?'Purchase costs 450 DreamBucks.':result.reason==='need-rental-funds'?'Rental costs 45 DreamBucks.':'Already aboard.');return false;}
+ const boat=ensureBoatState(state);harborRentalBoat?.update(boat);syncHarborFleetVisuals();
+ inBoat=true;player.group.visible=false;player.group.position.set(boat.x,0,boat.z);controls.bounds=null;controls.snapTo(player.group.position,1.7);
+ notify('W/S throttle, A/D steer. Return to this vessel’s berth and press F to dock.');saveNow();return true;
+}
 function harborInteractionAt(position) {
  return area==='city' && harborWorld && inFishingHarbor(position)
    ? harborWorld.nearestAction(position,9) : null;
@@ -3029,14 +3052,14 @@ function handleHarborAction(action) {
    notify('🍲 Fresh chowder restored energy and hunger.');
    break;
  case 'boats':{
-   const result=boardHarborBoat(state,{purchase:controls.keys.has('shift')});
+   const result=boardHarborBoat(state,{purchase:controls.keys.has('shift'),boatId:'marina'});
    if(!result.ok){
      notify(result.reason==='need-purchase-funds'?'⛵ Purchase costs 450 DreamBucks.'
        :result.reason==='need-rental-funds'?'⛵ Rental costs 45 DreamBucks for the day.':'⛵ Already aboard.');
      break;
    }
    const boat=ensureBoatState(state);
-   harborRentalBoat?.update(boat);
+   harborRentalBoat?.update(boat);syncHarborFleetVisuals();
    inBoat=true;player.group.visible=false;
    player.group.position.set(boat.x,0,boat.z);
    controls.bounds=null;controls.snapTo(player.group.position,1.7);
@@ -3166,9 +3189,10 @@ function disembarkHarborBoat(){
  if(!dockHarborBoat(state).ok){notify('⚓ Return to the marina slip and stop before docking.');return;}
  if(buoyRaceSession)stopHarborBuoyRace();
  inBoat=false;player.group.visible=true;
- player.group.position.set(HARBOR_BOAT_EXIT.x,0,HARBOR_BOAT_EXIT.z);
+ const exit=boatHome(state.boating.boatId).exit;player.group.position.set(exit.x,0,exit.z);
+ harborRentalBoat?.update(state.boating);syncHarborFleetVisuals();
  controls.snapTo(player.group.position,player.eyeHeight);
- notify('⚓ Docked at Bay Boat Rentals. Press E to board again.');
+ notify('⚓ Docked safely. Press E to board again.');
  saveNow();
 }
 function beginHarborMarketJob(){
@@ -5011,7 +5035,7 @@ function openRecurringNpcService(serviceId) {
       startWorkout();
       return false;
     case 'kicks-and-fits-shop':
-      openWardrobe();
+      openClothingShop();
       return 'keep';
     case 'police-desk':
       talkToPoliceDesk();
@@ -5124,7 +5148,7 @@ function talkToInterior(npc) {
     case 'stylist':
       openDialogue({ name: npc.name + ' · Kicks & Fits', text: 'Welcome to Kicks & Fits. Fresh fits, fresh kicks. Wanna try something on?',
         choices: [
-          { label: 'Try on fits', onPick: () => { openWardrobe(); return 'keep'; } },
+          { label: 'Browse clothing and shoes', onPick: () => { openClothingShop(); return 'keep'; } },
           { label: 'Nah, just lookin', onPick: () => {} },
         ] });
       break;
@@ -5231,6 +5255,7 @@ function runStation(intr, st) {
     case 'work-shift': workShift(); break;
     case 'rest': restAtHome(); break;
     case 'wardrobe': openWardrobe(); break;
+    case 'clothing-shop': openClothingShop(st.category); break;
     case 'safe': openSafe(); break;
     case 'mirror-cut': startLineupGame(); break;
     case 'workout': startWorkoutAt(st.equip); break;
@@ -5486,6 +5511,16 @@ function openSafe() {
     text: `Cash: $${Math.floor(state.money).toLocaleString()}\nCars owned: ${state.ownedCars.length}\nJewelry owned: ${state.ownedJewelry.length}\nGear owned: ${state.ownedGear.length}\nGems found: ${state.gems || 0}\nChicken in bag: ${state.chicken}`,
     choices: [{ label: 'Close', onPick: () => {} }],
   });
+}
+function openClothingShop(category='tops') {
+  const groups={tops:['tshirt','hoodie'],bottoms:['jeans','cargo-shorts'],shoes:['basketball','flipflops']};
+  const tabs=[{id:'tops',label:'Streetwear'},{id:'bottoms',label:'Bottoms'},{id:'shoes',label:'Shoes'}];
+  tabs.sort((a,b)=>Number(b.id===category)-Number(a.id===category));
+  const slots={tshirt:['modularTop','topTexture'],hoodie:['modularTop','topTexture'],jeans:['modularBottom','bottomTexture'],'cargo-shorts':['modularBottom','bottomTexture'],basketball:['modularShoes','shoesTexture'],flipflops:['modularShoes','shoesTexture']};
+  const owned=()=>ensurePlayerCustom(state.custom).retailUnlocks;
+  openShop({title:'Kicks & Fits',sub:'Buy once, wear anytime. Starter clothes remain free in your wardrobe.',tabs,getMoney:()=>state.money,
+    getItems:tab=>(groups[tab]||[]).flatMap(group=>PLAYER_AVATAR_CATALOG.variants[group].filter(v=>v.retail).map(v=>({id:group+':'+v.id,group,variant:v.id,name:v.name,price:v.price,swatch:v.swatch,info:'Avatar-compatible colorway',owned:owned().includes(group+':'+v.id),action:owned().includes(group+':'+v.id)?'Equip':'Buy & equip'}))),
+    onBuy:item=>{const unlocks=owned();if(!unlocks.includes(item.id)){if(state.money<item.price)return false;state.money-=item.price;unlocks.push(item.id);}const [slot,texture]=slots[item.group];state.custom[slot]=item.group;state.custom[texture]=item.variant;rebuildPlayer();saveNow();notify(item.name+' equipped.');return true;}});
 }
 function openWardrobe() {
   closeMenus();
@@ -6633,6 +6668,7 @@ function animate() {
      && Math.abs(worldObserver.x)<1400 && harborWorld){
     harborProductionRequested=true;
     void harborRentalBoat?.hydrate(renderer).then(ready=>debug.set('harborBoatGLB',ready));
+    void harborIdleMarinaBoat?.hydrate(renderer);
     void harborBuoyCourse?.hydrate(renderer).then(ready=>debug.set('harborBuoyGLB',ready));
     void harborWaterTraffic?.hydrate(renderer).then(ready=>debug.set('harborWaterTrafficGLB',{
       ready,loaded:harborWaterTraffic?.loadedCount||0,
