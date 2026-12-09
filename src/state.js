@@ -7,7 +7,7 @@ import { SPAWN } from './config/mapConfig.js';
 import { repairLegacyParkArrival, repairSchoolRoadPlacement } from './config/saveMigrations.js';
 import { ensureStarterTownLifeState } from './runtime/StarterTownLife.js';
 import { worldRegistry } from './runtime/WorldRegistry.js';
-import {normalizeBoatState} from './runtime/HarborBoatLife.js';
+import {normalizeBoatState,normalizeBoatFleet} from './runtime/HarborBoatLife.js';
 import {normalizeHarborJobsState} from './runtime/HarborMarketJob.js';
 import {normalizeMarineAcademyState} from './runtime/MarineAcademyLife.js';
 import {normalizeHarborRaceRecord} from './runtime/HarborBuoyRace.js';
@@ -117,6 +117,7 @@ export function defaultState() {
     vehicleState: { activeVehicleId: null, stored: {}, impounded: [] },
     fishing: {rod:'starter-rod',bait:8,xp:0,totalCaught:0,catches:[]},
     boating: normalizeBoatState(),
+    boatFleet: {},
     harborJobs: normalizeHarborJobsState(),
     marineAcademy: normalizeMarineAcademyState(),
     harborRace: normalizeHarborRaceRecord(),
@@ -210,6 +211,7 @@ function migrateAndNormalize(data = {}) {
       catches: Array.isArray(data.fishing?.catches) ? data.fishing.catches.slice(0,120) : [],
     },
     boating: normalizeBoatState(data.boating),
+    boatFleet: normalizeBoatFleet(data.boatFleet),
     harborJobs: normalizeHarborJobsState(data.harborJobs),
     marineAcademy: normalizeMarineAcademyState(data.marineAcademy),
     harborRace: normalizeHarborRaceRecord(data.harborRace),
