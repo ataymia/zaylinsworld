@@ -1,0 +1,81 @@
+// Original runtime tailored garments, fitted to the player's existing deform rig.
+// No external garment binaries, duplicate skeletons or unweighted body parts.
+// Garment topology follows the body fit template and retains only body morphs.
+import * as THREE from 'three';
+import {variantFor} from '../config/playerAvatarCatalog.js';
+
+export const ORIGINAL_GARMENTS=Object.freeze({'suit-jacket':'top','tailored-slacks':'bottom','dress-shoes':'shoes'});
+const isOriginal=id=>Object.hasOwn(ORIGINAL_GARMENTS,id);
+const matches=(name,re)=>re.test(name.toLowerCase());
+function weightScore(source,index,re){
+ const joints=source.geometry.getAttribute('skinIndex'),weights=source.geometry.getAttribute('skinWeight');
+ const keys=['getX','getY','getZ','getW'];let score=0;
+ for(let i=0;i<4;i++){const bone=source.skeleton.bones[joints[keys[i]](index)];if(bone&&matches(bone.name,re))score+=weights[keys[i]](index);}
+ return score;
+}
+function bodyTemplate(model){
+ const root=model.getObjectByName('ZW_Player_Body');if(!root)return null;
+ let best=null;root.traverse(n=>{if(n.isSkinnedMesh&&n.geometry?.getAttribute('skinIndex')&&(!best||n.geometry.attributes.position.count>best.geometry.attributes.position.count))best=n;});
+ return best;
+}
+export function removeOriginalWearables(model){
+ const old=[];model.traverse(n=>{if(n.userData.zwOriginalWearable)old.push(n);});
+ for(const n of old){n.removeFromParent();n.geometry.dispose();for(const m of Array.isArray(n.material)?n.material:[n.material])m.dispose();}
+}
+function makeGarment(source,style,color){
+ const original=source.geometry,pos=original.attributes.position,norm=original.attributes.normal;
+ if(!pos||!norm||!original.index||!source.skeleton)return null;
+ const count=pos.count,xyz=new Float32Array(count*3),box=new THREE.Box3(),point=new THREE.Vector3();
+ for(let i=0;i<count;i++){point.set(pos.getX(i),pos.getY(i),pos.getZ(i));box.expandByPoint(point);xyz.set(point.toArray(),i*3);}
+ const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+ if(!Number.isFinite(size.y)||size.y<=0)return null;
+ const torso=/spine|chest|hips|pelvis/,arm=/upperarm|lowerarm|forearm|shoulder|clavicle/,leg=/upperleg|lowerleg|thigh|calf|hips|pelvis/,foot=/foot|toe/,hand=/hand|finger|thumb|index|middle|ring|pinky|little/;
+ const scores=Array.from({length:count},(_,i)=>({y:(xyz[i*3+1]-box.min.y)/size.y,t:weightScore(source,i,torso),a:weightScore(source,i,arm),l:weightScore(source,i,leg),f:weightScore(source,i,foot),h:weightScore(source,i,hand)}));
+ const byMaterial=[[],[],[],[]],used=new Set(),index=original.index;
+ const accepts=v=>style==='suit-jacket'?((v.y>.43&&v.y<.79&&v.t>.32)||(v.a>.42&&v.h<.42)):style==='tailored-slacks'?(v.y>.075&&v.y<.53&&v.l>.35&&v.a<.3):(v.y<.12&&v.f>.30);
+ for(let i=0;i<index.count;i+=3){
+  const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)];if(!ids.every(j=>j<count)||ids.filter(j=>accepts(scores[j])).length<2)continue;
+  const x=ids.reduce((sum,j)=>sum+xyz[j*3],0)/3-center.x,z=ids.reduce((sum,j)=>sum+xyz[j*3+2],0)/3-center.z,y=ids.reduce((sum,j)=>sum+scores[j].y,0)/3;
+  let material=0;
+  if(style==='suit-jacket'&&z>size.z*.12&&Math.abs(x)<size.x*.105&&y>.52&&y<.77){
+   const opening=(y-.52)*size.x*.22;
+   if(Math.abs(x)<opening)material=Math.abs(x)<size.x*.012?2:1;
+   else if(Math.abs(x)<opening+size.x*.018)material=3;
+  }else if(style==='dress-shoes'&&y<.028)material=3;
+  byMaterial[material].push(...ids);ids.forEach(j=>used.add(j));
+ }
+ if(used.size<100)return null;
+ for(const i of used){
+  const y=scores[i].y;let thickness=size.y*(style==='suit-jacket'?.018:style==='tailored-slacks'?.012:.018);
+  if(style==='suit-jacket'&&scores[i].a>.45)thickness*=.75;
+  if(style==='dress-shoes')thickness*=1.1;
+  xyz[i*3]+=norm.getX(i)*thickness;
+  xyz[i*3+1]+=norm.getY(i)*thickness;
+  xyz[i*3+2]+=norm.getZ(i)*thickness;
+  if(style==='dress-shoes')xyz[i*3+1]=Math.max(box.min.y,xyz[i*3+1]);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(xyz,3));
+ for(const key of ['skinIndex','skinWeight','uv'])if(original.getAttribute(key))g.setAttribute(key,original.getAttribute(key).clone());
+ const idx=byMaterial.flat();g.setIndex(idx);let start=0;byMaterial.forEach((list,i)=>{if(list.length)g.addGroup(start,list.length,i);start+=list.length;});g.computeVertexNormals();
+ g.morphTargetsRelative=original.morphTargetsRelative;
+ const morphs=Object.entries(source.morphTargetDictionary||{}).filter(([name])=>/^Body_(Chubby|Skinny|Muscle)$/.test(name));
+ for(const [attribute,values] of Object.entries(original.morphAttributes||{})){
+  const chosen=morphs.map(([name,i])=>{if(!values[i])return null;const clone=values[i].clone();clone.name=name;return clone;}).filter(Boolean);
+  if(chosen.length===morphs.length&&chosen.length)g.morphAttributes[attribute]=chosen;
+ }
+ const cloth=new THREE.Color(color),dark=cloth.clone().multiplyScalar(.63);
+ const materials=[new THREE.MeshStandardMaterial({color:cloth,roughness:style==='dress-shoes'?.38:.8}),new THREE.MeshStandardMaterial({color:'#f5f2ea',roughness:.82}),new THREE.MeshStandardMaterial({color:'#733e49',roughness:.65}),new THREE.MeshStandardMaterial({color:dark,roughness:.7})];
+ const mesh=new THREE.SkinnedMesh(g,materials);mesh.name='ZW_OriginalGarment_'+style;mesh.userData.zwOriginalWearable=true;
+ mesh.position.copy(source.position);mesh.quaternion.copy(source.quaternion);mesh.scale.copy(source.scale);mesh.bindMode=source.bindMode;mesh.bind(source.skeleton,source.bindMatrix);
+ for(const [name,i] of Object.entries(mesh.morphTargetDictionary||{}))mesh.morphTargetInfluences[i]=source.morphTargetInfluences?.[source.morphTargetDictionary[name]]||0;
+ mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;source.parent.add(mesh);return mesh;
+}
+export function applyOriginalWearables(instance,custom){
+ const selected=[['modularTop','topTexture','ZW_Top_TShirt'],['modularBottom','bottomTexture','ZW_Bottom_Jeans'],['modularShoes','shoesTexture','ZW_Shoes_Basketball']];
+ const source=bodyTemplate(instance.model);
+ for(const [slot,texture,fallback] of selected){
+  const style=custom[slot];if(!isOriginal(style))continue;
+  let ok=false;try{if(source)ok=!!makeGarment(source,style,variantFor(style,custom[texture])?.swatch||'#303b4b');}catch(error){console.warn('[wearables] fit fallback',style,error);}
+  if(!ok){const node=instance.model.getObjectByName(fallback);if(node)node.visible=true;}
+ }
+}
