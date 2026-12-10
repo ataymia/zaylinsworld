@@ -3035,6 +3035,11 @@ function handleHarborAction(action) {
    break;
  }
  case 'master':{
+   if(controls.keys.has('shift')){
+     if(inCar||inBoat||!player||state.playerMonster){notify('Be on foot as your regular character to travel.');return;}
+     if(!saveNow()){notify('Unable to save before travel. Please try again.');return;}
+     location.href=new URL('./casino-strip.html',document.baseURI).href;return;
+   }
    const milestones=Math.floor(fishing.totalCaught/5);
    const newRewards=milestones-(fishing.masterRewards||0);
    if(newRewards>0){
@@ -6353,6 +6358,7 @@ function handleInteraction(clicked = false) {
   const harborAction=harborInteractionAt(player.group.position);
   if(harborAction){
     const harborPrompt=harborAction.kind==='fish'?'Cast at '+harborAction.name
+      :harborAction.kind==='master'?'Fishing rewards (E) · Casino Strip shuttle (Shift+E)'
       :harborAction.kind==='sell'?'Sell fish (E) · Work sorting shift (Shift+E)'
       :harborAction.kind==='bait'?'Buy bait (E) · Work restock shift (Shift+E)'
       :harborAction.kind==='academy'?'Academy options (tap) · Helm simulator (N) · Rod (E) · Lesson (Shift+E)'
