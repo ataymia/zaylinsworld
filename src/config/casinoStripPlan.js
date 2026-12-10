@@ -66,7 +66,7 @@ export function frontage(){
  const out=[];
  // Residential streets deliberately vary lot width, depth, setbacks and height.
  // No generation on Main Strip, whose landmarks are authored individually.
- for(const id of ['residential','park','lofts','staff','terrace','garden','show','service']){
+ for(const id of ['strip','gateway','civic','arcade','hotel','studio','backlot','residential','park','lofts','staff','terrace','garden','show','service']){
   const r=ROADS.find(r=>r.id===id);
   for(let i=1;i<r.points.length;i++){
    const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
@@ -74,8 +74,9 @@ export function frontage(){
     const w=20+(k%3)*5,d=22+(k%4)*4,off=r.width/2+Math.hypot(w,d)/2+10+(k%3)*4;
     const x=a[0]+dx*t/len-side*dz/len*off,z=a[1]+dz*t/len+side*dx/len*off;
     const face=Math.abs(dz)>Math.abs(dx)?(x>(a[0]+dx*t/len)?'west':'east'):(z>(a[1]+dz*t/len)?'north':'south');
-    const kind=id==='service'?'warehouse':id==='show'||id==='terrace'?'apartment':k%4===0?'apartment':'townhome';
-    const s={id:'lot-'+id+'-'+i+'-'+k+'-'+side,name:kind==='warehouse'?'Service workshop':kind==='apartment'?'City apartments':'Lantern townhome',district:id,kind,x,z,w,d,h:kind==='apartment'?15+(k%4)*5:kind==='warehouse'?9:8+(k%2)*3,face};
+    const commercial=['strip','gateway','civic','arcade','hotel','studio','backlot'].includes(id);
+    const kind=id==='service'||id==='backlot'?'warehouse':commercial?(k%3===0?'apartment':'retail'):id==='show'||id==='terrace'?'apartment':k%4===0?'apartment':'townhome';
+    const s={id:'lot-'+id+'-'+i+'-'+k+'-'+side,name:kind==='warehouse'?'Service workshop':kind==='apartment'?'City apartments':kind==='retail'?'Strip storefront':'Lantern townhome',district:id,kind,x,z,w,d,h:kind==='apartment'?15+(k%4)*5:kind==='warehouse'?9:kind==='retail'?8+(k%3)*3:8+(k%2)*3,face};
     if(Math.abs(x)+w/2>BOUNDS.x-30||Math.abs(z)+d/2>BOUNDS.z-30||!roadClear(s)||[...SITE_RESERVES,...out].some(v=>overlap(s,v,7)))continue;
     out.push(s);
    }
@@ -84,6 +85,11 @@ export function frontage(){
  return out;
 }
 export const LOTS=frontage();
+export function nearestRoadPoint(x,z){let best=null;for(const r of ROADS)for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),q={x:a[0]+dx*t,z:a[1]+dz*t},d=Math.hypot(q.x-x,q.z-z);if(!best||d<best.d)best={...q,d,width:r.width};}return best;}
+export function entryPath(s){const d=door(s),r=nearestRoadPoint(d.x,d.z);if(!r||r.d<r.width/2+4)return null;const dist=r.d-r.width/2-2.5,end={x:d.x+(r.x-d.x)*dist/r.d,z:d.z+(r.z-d.z)*dist/r.d};for(let t=0;t<=1;t+=.04)if(!walkable(d.x+(end.x-d.x)*t,d.z+(end.z-d.z)*t,1.5))return null;return {a:d,b:end};}
+export const TRAFFIC_ROUTES=ROADS.filter(r=>r.tier!=='service').map(r=>({id:r.id,points:r.points}));
+export function sidewalkSegments(){const out=[];for(const r of ROADS){if(r.tier==='service')continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<60)continue;for(const side of [-1,1]){const off=side*(r.width/2+2.7),p={x:a[0]+dx*15/l-dz/l*off,z:a[1]+dz*15/l+dx/l*off},q={x:b[0]-dx*15/l-dz/l*off,z:b[1]-dz*15/l+dx/l*off};let good=true;for(let t=0;t<=1;t+=.025){const x=p.x+(q.x-p.x)*t,z=p.z+(q.z-p.z)*t;if(onRoad(x,z,.6)||!walkable(x,z,.8)){good=false;break;}}if(good)out.push({id:r.id+'-'+i+'-'+side,a:p,b:q});}}}return out;}
+
 export const SITES=[...HERO_SITES,...LOTS];
 export function walkable(x,z,r=.45){return Math.abs(x)<BOUNDS.x-r&&Math.abs(z)<BOUNDS.z-r&&!SITES.some(s=>inside(x,z,s,r));}
 export function validatePlan(){const errors=[];for(const s of SITES){if(!roadClear(s))errors.push('road:'+s.id);const d=door(s);if(!walkable(d.x,d.z))errors.push('door:'+s.id);}for(let i=0;i<SITES.length;i++)for(let j=0;j<i;j++)if(overlap(SITES[i],SITES[j],2))errors.push('overlap:'+SITES[i].id+':'+SITES[j].id);return errors;}
