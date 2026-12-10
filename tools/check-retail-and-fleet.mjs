@@ -66,7 +66,7 @@ assert.equal(ensurePlayerCustom(JSON.parse(JSON.stringify(state.custom))).retail
 assert.equal(buyAndEquipRetail({money:0,custom:ensurePlayerCustom({})},items[0].id).ok,false);
 assert.equal(buyAndEquipRetail(state,'nonexistent').ok,false);
 const harbor={day:1,money:5000};
-assert.equal(HARBOR_BOARDABLE_BOATS.length,6);
+assert.equal(HARBOR_BOARDABLE_BOATS.length,9);
 for(const v of HARBOR_BOARDABLE_BOATS){
  assert.equal(boatObstructed(v,v.id),false);
  assert.equal(boardHarborBoat(harbor,{boatId:v.id,purchase:true}).ok,true);
