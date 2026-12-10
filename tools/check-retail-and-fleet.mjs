@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {ensurePlayerCustom,ORIGINAL_HAIR_IDS,ORIGINAL_HEADWEAR,PLAYER_AVATAR_CATALOG} from '../src/config/playerAvatarCatalog.js';
+import {ensurePlayerCustom,ORIGINAL_HAIR_IDS,ORIGINAL_HEADWEAR,PLAYER_AVATAR_CATALOG,applyPlayerAppearance} from '../src/config/playerAvatarCatalog.js';
 import {retailStock,buyAndEquipRetail,RETAIL_GROUPS,RETAIL_SLOTS} from '../src/runtime/ClothingRetail.js';
 import {HARBOR_BOARDABLE_BOATS,boardHarborBoat,dockHarborBoat,ensureBoatState,stepHarborBoat,requestHarborBoatRescue,boatObstructed} from '../src/runtime/HarborBoatLife.js';
 const items=[...new Map(Object.keys(RETAIL_GROUPS).flatMap(retailStock).map(v=>[v.id,v])).values()];
-assert(items.length>=49);assert(ORIGINAL_HAIR_IDS.length>=32);
+assert(items.length>=97);assert(ORIGINAL_HAIR_IDS.length>=32);
 assert(PLAYER_AVATAR_CATALOG.slots.hair.length>=40);
 assert(ORIGINAL_HEADWEAR.length>=8);
 for(const h of ORIGINAL_HEADWEAR)for(const v of PLAYER_AVATAR_CATALOG.variants[h.id]){
@@ -19,6 +19,17 @@ for(const item of items){
  const reload=ensurePlayerCustom(JSON.parse(JSON.stringify(player.custom)));
  assert.equal(reload[slot],item.group);assert.equal(reload[texture],item.variant);
  assert(buyAndEquipRetail({money:0,custom:reload},item.id).ok);
+}
+const starter=ensurePlayerCustom({});
+assert.equal(starter.retailUnlocks.length,0,'new players start with no paid items');
+for(const item of items){
+ const [slot,texture]=RETAIL_SLOTS[item.group];
+ const attempt=ensurePlayerCustom({[slot]:item.group,[texture]:item.variant});
+ assert(attempt[slot]!==item.group||attempt[texture]!==item.variant,'locked SKU must not equip for free: '+item.id);
+ const preset={...starter,[slot]:item.group,[texture]:item.variant,retailUnlocks:[item.id]};
+ const target=ensurePlayerCustom({});
+ applyPlayerAppearance(target,preset);
+ assert.equal(target.retailUnlocks.length,0,'outfit presets cannot grant entitlement');
 }
 const state={money:100000,custom:ensurePlayerCustom({})};
 for(const item of items){
