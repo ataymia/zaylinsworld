@@ -374,7 +374,7 @@ class CharacterStudio {
 
   render_hair = () => {
     this.slotCards('Hairstyle · All Textures', 'hair', 'modularHair');
-    if (isLegacyAssetHair(this.custom.modularHair)) this.colorCards('Hair Color', CATALOG.hairColors, 'hairColor');
+    if (this.custom.modularHair==='lineup'||isLegacyAssetHair(this.custom.modularHair)) this.colorCards('Hair Color', CATALOG.hairColors, 'hairColor');
     else this.variantCards('Hair Texture', 'hair', 'hairTexture');
     this.slotCards('Facial Hair', 'facialHair', 'facialHair');
   };

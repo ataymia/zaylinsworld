@@ -1,0 +1,29 @@
+name: Character Art Review 001
+on:
+  push:
+    branches: ['art/lineup-hair-review']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Render native and candidate views on the actual shipped rig
+        run: |
+          mkdir -p artifacts/character-art
+          npm run dev -- --host 127.0.0.1 > artifacts/character-art/vite.log 2>&1 &
+          node tools/render-lineup-review.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lineup-001-side-by-side
+          path: artifacts/character-art/

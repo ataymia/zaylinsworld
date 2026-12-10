@@ -27,7 +27,7 @@ const headwearColors=()=>Object.freeze([
 ].map(Object.freeze));
 export const ORIGINAL_HAIR_IDS=Object.freeze(HAIRSTYLES.filter(h=>!HAIR_GLTF[h.id]).map(h=>h.id));
 // Keep the IDs for migration and the art lab, not the live selectable catalog.
-export const QUARANTINED_HAIR_IDS=ORIGINAL_HAIR_IDS;
+export const QUARANTINED_HAIR_IDS=Object.freeze(ORIGINAL_HAIR_IDS.filter(id=>id!=='lineup'));
 export const QUARANTINED_HEADWEAR_IDS=Object.freeze(ORIGINAL_HEADWEAR.map(h=>h.id));
 const retailVariant=(id,name,path,swatch,price)=>Object.freeze({...variant(id,name,path,swatch),tint:swatch,price,retail:true});
 const tailoredVariant=(id,name,swatch,price)=>Object.freeze({id,name,swatch,price,retail:true,source:'original-skinned-mesh'});
@@ -135,6 +135,7 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       item('crew-cut', 'Crew Cut', { node: 'ZW_Hair_CrewCut', source: 'sunbox' }),
       item('close-crop', 'Close Crop', { node: 'ZW_Hair_CloseCrop', source: 'sunbox' }),
       ...LEGACY_ASSET_HAIR,
+      item('lineup','Lineup / Hairline',{source:'native-sculpt',status:'available'}),
       // Unreviewed generated hair remains archived; only fitted native/imported styles ship.
     ]),
     facialHair: Object.freeze([

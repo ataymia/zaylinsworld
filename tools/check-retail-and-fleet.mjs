@@ -6,10 +6,11 @@ const items=[...new Map(Object.keys(RETAIL_GROUPS).flatMap(retailStock).map(v=>[
 assert(items.length>=389);assert(ORIGINAL_HAIR_IDS.length>=32);
 // A count of selectable hairstyles is not evidence of visual quality.
 // Keep unreleased IDs and saved intent without exposing broken geometry.
-assert.equal(PLAYER_AVATAR_CATALOG.slots.hair.length,8);
+assert.equal(PLAYER_AVATAR_CATALOG.slots.hair.length,9);
+assert.equal(ensurePlayerCustom({modularHair:'lineup'}).modularHair,'lineup');
 assert.equal(PLAYER_AVATAR_CATALOG.slots.hat.length,3);
 assert(ORIGINAL_HEADWEAR.length>=8);
-for(const id of ORIGINAL_HAIR_IDS){
+for(const id of ORIGINAL_HAIR_IDS.filter(id=>id!=='lineup')){
  const c=ensurePlayerCustom({modularHair:id,retailUnlocks:['tshirt:retail-sage']});
  assert.equal(c.modularHair,'crew-cut');
  assert.equal(c.pendingHairReview,id);
