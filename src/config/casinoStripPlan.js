@@ -49,7 +49,7 @@ export const HERO_SITES=[
  site('dorms','BrightHouse Dorms','residential','apartment',320,495,84,72,30,'west','housing','Kai James'),
  site('cafe','Lantern Cafe','residential','retail',850,435,66,50,12,'west','cafe','Zoe Brooks'),
  site('boutique','Plaza Boutique','core','retail',155,-350,76,62,19,'west','fashion','Imani West'),
- site('stage','Neon Plaza Stage','core','pavilion',-155,-105,65,48,12,'east','cue','Nico Ray'),
+ site('stage','Neon Plaza Stage','core','pavilion',-275,-105,65,48,12,'east','cue','Nico Ray'),
 ];
 export const segmentDistance=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
 export const roadDistance=(x,z,r)=>Math.min(...r.points.slice(1).map((b,i)=>segmentDistance(x,z,r.points[i],b)));
