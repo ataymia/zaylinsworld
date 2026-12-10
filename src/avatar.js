@@ -412,7 +412,7 @@ export function buildHair(styleId, colorHex) {
       g.add(skullCap(0.6, 0.12));
       const n = 26;
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
+        const a = -Math.PI*(.03+.94*i/(n-1));
         const len = R * (2.4 + ((i*17%23)/23) * 1.6);
         const loc = new THREE.Mesh(
           new THREE.CylinderGeometry(R * 0.09, R * 0.07, len, 6), hm);
@@ -444,7 +444,7 @@ export function buildHair(styleId, colorHex) {
       g.add(skullCap(0.6, 0.12));
       const n = 18;
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
+        const a = -Math.PI*(.03+.94*i/(n-1));
         const len = R * 2.2;
         const strand = new THREE.Group();
         for (let s = 0; s < 5; s++) {
@@ -482,7 +482,7 @@ export function buildHair(styleId, colorHex) {
       g.add(skullCap(0.5, 0.08));
       const n = 12;
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
+        const a = -Math.PI*(.03+.94*i/(n-1));
         const len = R * 3.2;
         const braid = new THREE.Group();
         for (let s = 0; s < 8; s++) {
@@ -614,7 +614,7 @@ export function buildAvatar(custom,{civilian=false}={}) {
   root.add(pelvis);
 
   // neck
-  const neck = capsule(0.085, 0.1, skinM);
+  const neck = capsule(civilian?.055:.085, 0.1, skinM);
   neck.position.y = shoulderY + 0.08;
   root.add(neck);
 
@@ -641,13 +641,16 @@ export function buildAvatar(custom,{civilian=false}={}) {
 
   // simple face: eyes + nose + smile
   const eyeM = mat('#ffffff', { rough: 0.3 });
-  const pupM = mat('#1a120c', { rough: 0.2 });
+  const irisColor=c.eyeColor||'#493321';
+  const irisM=mat(irisColor,{rough:.32});
+  const pupM = mat('#171415', { rough: 0.2 });
   [-1, 1].forEach(sx => {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(headR * (civilian?.115:.18), 12, 10), eyeM);
     eye.position.set(sx * headR * 0.38, headR * 0.12, headR * 0.86);
     eye.scale.set(1, 1.2, 0.6);
     const pup = new THREE.Mesh(new THREE.SphereGeometry(headR * (civilian?.058:.09), 10, 8), pupM);
     pup.position.set(sx * headR * 0.38, headR * 0.12, headR * 0.96);
+    if(civilian){const iris=new THREE.Mesh(new THREE.SphereGeometry(headR*.083,10,8),irisM);iris.scale.z=.50;iris.position.set(sx*headR*.38,headR*.12,headR*.947);headGroup.add(iris);pup.scale.z=.65;}
     headGroup.add(eye, pup);
   });
   const browM = mat(hairColor, { rough: 0.9 });
@@ -656,11 +659,12 @@ export function buildAvatar(custom,{civilian=false}={}) {
     brow.position.set(sx * headR * 0.38, headR * 0.34, headR * 0.92);
     headGroup.add(brow);
   });
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.13, 8, 6), skinM);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(headR * (civilian?.16:.13), 12, 8), skinM);
   nose.position.set(0, -headR * 0.05, headR * 0.98);
-  nose.scale.set(0.9, 0.9, 0.9);
+  nose.scale.set(civilian?.70:.9,civilian?1.30:.9,civilian?1.05:.9);
   headGroup.add(nose);
-  const mouth = box(headR * 0.4, headR * 0.07, headR * 0.06, mat('#5a2d2d'));
+  const mouth = civilian?new THREE.Mesh(new THREE.SphereGeometry(headR,10,8),mat(new THREE.Color(skin).lerp(new THREE.Color('#824a48'),.28))):box(headR * 0.4, headR * 0.07, headR * 0.06, mat('#5a2d2d'));
+  if(civilian)mouth.scale.set(.22,.047,.045);
   mouth.position.set(0, -headR * 0.4, headR * 0.9);
   headGroup.add(mouth);
 
@@ -700,7 +704,7 @@ export function buildAvatar(custom,{civilian=false}={}) {
     upper.position.y = -0.18;
     const fore = capsule(0.062 * bodyW, 0.24, topDef.longSleeve||topDef.hood||topDef.puffer?topM:skinM);
     fore.position.y = -0.46;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), skinM);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(civilian?.048:.075, 12, 10), skinM);
     hand.scale.set(1, 1.2, 0.7);
     hand.position.y = -0.64;
     pivot.add(shoulder, upper, fore, hand);
