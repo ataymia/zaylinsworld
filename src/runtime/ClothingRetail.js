@@ -1,11 +1,12 @@
 import {PLAYER_AVATAR_CATALOG,ensurePlayerCustom} from '../config/playerAvatarCatalog.js';
 export const RETAIL_GROUPS=Object.freeze({
- tops:['tshirt','hoodie','polo','oxford-shirt','fleece-jacket','puffer-jacket','track-jacket','denim-jacket','bomber-jacket','crew-sweater'],
+ tops:['tshirt','graphic-tee','hoodie','polo','oxford-shirt','fleece-jacket','puffer-jacket','track-jacket','denim-jacket','bomber-jacket','crew-sweater'],
  bottoms:['jeans','cargo-shorts','chinos','track-pants','cargo-pants','wide-leg'],
  shoes:['basketball','flipflops','dress-shoes','work-boots','trail-boots','runner-shoes','court-low','court-high','air-retro','air-bubble','air-knit','skate-slipon','penny-loafer','oxford-shoes','chelsea-boots','ballet-flats','platform-sneakers'],
  formal:['suit-jacket','tailored-slacks','dress-shoes','oxford-shirt','chinos','penny-loafer','oxford-shoes','ballet-flats','wide-leg'],
  outdoor:['fleece-jacket','puffer-jacket','chinos','work-boots','trail-boots','cargo-pants','chelsea-boots'],
  athletic:['track-jacket','track-pants','runner-shoes','basketball','court-low','court-high','air-retro','air-bubble','air-knit','platform-sneakers'],
+ graphics:['graphic-tee'],
  sneakers:['basketball','runner-shoes','court-low','court-high','air-retro','air-bubble','air-knit','skate-slipon','platform-sneakers'],
 });
 export const RETAIL_SLOTS=Object.freeze(Object.fromEntries(
