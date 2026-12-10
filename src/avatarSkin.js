@@ -499,7 +499,10 @@ export async function applyNpcSkins(npcs, renderer) {
     return 0;
   }
   const limit = Math.min(policyMax, npcs.length);
-  const list = npcs.slice(0, limit);
+  const byTown=new Map();
+  for(const npc of npcs){const key=npc.townId||'starter-town';if(!byTown.has(key))byTown.set(key,[]);byTown.get(key).push(npc);}
+  const list=[];
+  for(let i=0;list.length<limit;i++)for(const population of byTown.values())if(population[i]&&list.length<limit)list.push(population[i]);
   let applied = 0;
   let failed = 0;
   Object.assign(SKIN_STATUS.npc, {

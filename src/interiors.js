@@ -492,18 +492,70 @@ export function buildInteriors() {
     // Removable PROCEDURAL decor (replaced by furniture assets when loaded).
     const decor = new THREE.Group(); r.group.add(decor);
     const decorColliders = [];
-    // sneaker wall (cubbies)
-    for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
-      const shoe = box(0.7, 0.4, 0.5, mat(['#f0f0f0', '#c02626', '#161616', '#2b4fb2'][(i + j) % 4]));
-      shoe.position.set(o.x - 4 + i * 2, 0.6 + j * 0.9, o.z - 5.6); decor.add(shoe);
+    // Permanent merchandise displays survive the optional furniture-kit swap.
+    const stock = new THREE.Group(); r.group.add(stock);
+    const metal=mat('#424a4c',{metal:.65}), oak=mat('#977755');
+    const piece=(w,h,d,m,x,y,z)=>{const p=box(w,h,d,m);p.position.set(o.x+x,y,o.z+z);stock.add(p);return p;};
+    const sign=(title,x)=>{const t=tag(title,'#d6f0e7');t.position.set(o.x+x,3.15,o.z-5.1);stock.add(t);};
+    function rack(x,formal,colors){
+      for(const side of [-1,1])piece(.09,2.3,.09,metal,x+side*1.55,1.15,-5.1);
+      piece(3.2,.09,.09,metal,x,2.3,-5.1);
+      piece(3.2,.13,.7,oak,x,.16,-5.1);
+      colors.forEach((color,i)=>{
+        const cx=x-1.08+i*.72;
+        const shape=new THREE.Shape();
+        shape.moveTo(-.17,.38);shape.lineTo(-.45,.26);shape.lineTo(-.56,-.03);shape.lineTo(-.35,-.13);shape.lineTo(-.27,.03);shape.lineTo(-.27,-.54);shape.lineTo(.27,-.54);shape.lineTo(.27,.03);shape.lineTo(.35,-.13);shape.lineTo(.56,-.03);shape.lineTo(.45,.26);shape.lineTo(.17,.38);shape.lineTo(.0,.23);shape.closePath();
+        const shirt=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.09,bevelEnabled:true,bevelSize:.025,bevelThickness:.02,bevelSegments:1,steps:1}),mat(color));
+        shirt.scale.setScalar(.68);shirt.position.set(o.x+cx,1.7,o.z-5.07);stock.add(shirt);
+        piece(.32,.035,.04,oak,cx,2.05,-5.06);
+        if(formal){piece(.13,.44,.035,mat('#f0ece4'),cx,1.67,-4.97);piece(.045,.31,.04,mat('#25303a'),cx,1.68,-4.94);}
+      });
     }
-    // clothing racks
-    for (let i = -1; i <= 1; i++) {
-      const rack = box(2.4, 0.1, 0.1, mat('#999')); rack.position.set(o.x + i * 3, 1.8, o.z + 1); decor.add(rack);
-      for (let k = 0; k < 4; k++) {
-        const shirt = box(0.5, 0.9, 0.2, mat(['#b22b2b', '#2b4fb2', '#1f8a4c', '#5a2b8a'][k]));
-        shirt.position.set(o.x + i * 3 - 0.9 + k * 0.6, 1.2, o.z + 1); decor.add(shirt);
+    rack(-4.7,false,['#f0e6d5','#31575f','#b44748','#273b59']);
+    rack(-.9,true,['#25384d','#434449','#25384d','#434449']);
+    sign('STREETWEAR',-4.7);sign('FORMALWEAR',-.9);
+    for(let j=0;j<3;j++){
+      piece(3.35,.1,.8,oak,3.35,.55+j*.76,-5.12);
+      for(let i=0;i<3;i++){
+        const x=2.35+i,y=.75+j*.76,color=['#e7e4db','#263746','#864b35','#686a6d','#b34747','#344d4b','#15191c','#725039','#d8c1a4'][j*3+i];
+        const sole=piece(.45,.085,.57,mat('#ddd8cc'),x,y,-5.03);
+        const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.24,4,8),mat(color));
+        upper.rotation.x=Math.PI/2;upper.scale.set(1,1,.65);upper.position.set(o.x+x,y+.13,o.z-5.03);stock.add(upper);
+        for(let k=0;k<3;k++)piece(.2,.022,.025,mat('#e8e1d5'),x,y+.25,-5.12+k*.075);
       }
+    }
+    for(const side of [-1,1])piece(.1,2.5,.7,metal,3.35+side*1.7,1.25,-5.12);
+    sign('SHOES',3.35);
+    for(const [x,w] of [[-4.7,3.2],[-.9,3.2],[3.35,3.5]])r.colliders.push(new THREE.Box3(new THREE.Vector3(o.x+x-w/2,0,o.z-5.65),new THREE.Vector3(o.x+x+w/2,2.5,o.z-4.65)));
+    // Side-wall departments leave the center aisle and the southern exit clear.
+    const sideSign=(title,x,z,angle)=>{const t=tag(title,'#d6f0e7');t.position.set(o.x+x,2.95,o.z+z);t.rotation.y=angle;stock.add(t);};
+    const sideRack=(side,z,title,colors,kind)=>{
+      const x=side*7.15,yaw=-side*Math.PI/2;
+      piece(.70,.14,3.10,oak,x,.16,z);piece(.08,.09,3.1,metal,x,2.32,z);
+      for(const end of [-1,1])piece(.08,2.22,.08,metal,x,1.20,z+end*1.50);
+      colors.forEach((color,i)=>{
+        const offset=(i-1.5)*.73;
+        const shape=new THREE.Shape();
+        if(kind==='pants'){
+          shape.moveTo(-.34,.53);shape.lineTo(.34,.53);shape.lineTo(.31,-.57);shape.lineTo(.055,-.57);shape.lineTo(0,.04);shape.lineTo(-.055,-.57);shape.lineTo(-.31,-.57);shape.closePath();
+        }else{
+          shape.moveTo(-.20,.47);shape.lineTo(-.45,.30);shape.lineTo(-.57,-.45);shape.lineTo(-.36,-.47);shape.lineTo(-.27,.0);shape.lineTo(-.27,-.55);shape.lineTo(.27,-.55);shape.lineTo(.27,0);shape.lineTo(.36,-.47);shape.lineTo(.57,-.45);shape.lineTo(.45,.30);shape.lineTo(.20,.47);shape.lineTo(0,.28);shape.closePath();
+        }
+        const geo=new THREE.ExtrudeGeometry(shape,{depth:kind==='outdoor'?.17:.09,bevelEnabled:true,bevelSize:.025,bevelThickness:.018,bevelSegments:1,steps:1});
+        const garment=new THREE.Mesh(geo,mat(color));garment.rotation.y=yaw;garment.scale.setScalar(.72);garment.position.set(o.x+x,1.64,o.z+z+offset);stock.add(garment);
+        if(kind==='outdoor'||kind==='athletic'){piece(.032,.57,.035,mat('#d7d5c9'),x-side*.11,1.64,z+offset);}
+      });
+      sideSign(title,x-side*.11,z,yaw);
+      r.colliders.push(new THREE.Box3(new THREE.Vector3(o.x+x-.40,0,o.z+z-1.65),new THREE.Vector3(o.x+x+.40,2.5,o.z+z+1.65)));
+    };
+    sideRack(-1,-.45,'OUTDOOR', ['#23262b','#ae4b32','#c1b29b','#345e48'],'outdoor');
+    sideRack(-1,3.05,'CHINOS & DENIM',['#b6a27e','#67755c','#283b53','#38527a'],'pants');
+    sideRack(1,2.7,'ATHLETIC',['#24262a','#a02c40','#293f66','#79aa9e'],'athletic');
+    // Visible high-top work boots on the upper shoe shelf.
+    for(let i=0;i<3;i++){
+      const x=2.35+i,col=['#c08a4a','#292a29','#60402d'][i];
+      piece(.30,.29,.31,mat(col),x,2.62,-5.13);
+      piece(.31,.075,.53,mat('#302c26'),x,2.31,-5.02);
     }
     const npc = staticNPC({ skin: 'honey', face: 'oval', body: 'slim', height: 'tall',
       hair: 'high-top-fade', hairColor: 'auburn', top: 'hoodie-blue', bottom: 'jeans-blue',
@@ -518,7 +570,13 @@ export function buildInteriors() {
       npcs: [{ name: 'Maya Brooks', storyId: 'maya-brooks', role: 'stylist',
         pos: new THREE.Vector3(o.x + 5, 0, o.z - 1.6), dialogue: 'stylist' }],
       stations: [
-        { id: 'wardrobe-store', type: 'wardrobe', pos: new THREE.Vector3(o.x, 0, o.z + 2), label: 'Try On Fits (Wardrobe)' },
+        { id: 'wardrobe-store', type: 'wardrobe', pos: new THREE.Vector3(o.x+2.8, 0, o.z+1.1), label: 'Fitting Room · Change Owned Clothes' },
+        { id: 'shop-streetwear', type: 'clothing-shop', category:'tops',pos: new THREE.Vector3(o.x-4.7, 0, o.z-3.5), label: 'Shop Streetwear' },
+        { id: 'shop-bottoms', type: 'clothing-shop',category:'bottoms',pos:new THREE.Vector3(o.x-5.5,0,o.z+3.05),label:'Shop Denim, Chinos & Pants' },
+        { id:'shop-outdoor',type:'clothing-shop',category:'outdoor',pos:new THREE.Vector3(o.x-5.5,0,o.z-.45),label:'Shop Outdoor & Workwear' },
+        { id:'shop-athletic',type:'clothing-shop',category:'athletic',pos:new THREE.Vector3(o.x+5.5,0,o.z+2.7),label:'Shop Athletic Wear' },
+        { id: 'shop-shoes', type: 'clothing-shop',category:'shoes',pos:new THREE.Vector3(o.x+3.35,0,o.z-3.5),label:'Shop Sneakers, Boots & Dress Shoes' },
+        { id:'shop-formal',type:'clothing-shop',category:'formal',pos:new THREE.Vector3(o.x-.9,0,o.z-3.5),label:'Shop Suits & Dress Shoes' },
       ],
     };
   }

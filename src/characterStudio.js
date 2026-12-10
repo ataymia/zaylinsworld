@@ -373,13 +373,20 @@ class CharacterStudio {
   };
 
   render_hair = () => {
-    this.slotCards('Hairstyle', 'hair', 'modularHair');
+    this.slotCards('Hairstyle · All Textures', 'hair', 'modularHair');
     if (isLegacyAssetHair(this.custom.modularHair)) this.colorCards('Hair Color', CATALOG.hairColors, 'hairColor');
     else this.variantCards('Hair Texture', 'hair', 'hairTexture');
     this.slotCards('Facial Hair', 'facialHair', 'facialHair');
   };
 
   render_clothes = () => {
+    const wardrobeGroups=['top','bottom','shoes'].flatMap(slot=>CATALOG.slots[slot]);
+    const paid=wardrobeGroups.flatMap(group=>(CATALOG.variants[group.id]||[]).filter(v=>v.retail).map(v=>group.id+':'+v.id));
+    const owned=paid.filter(id=>this.custom.retailUnlocks?.includes(id)).length;
+    const notice=section('Your Wardrobe',owned+' of '+paid.length+' retail pieces owned');
+    const hint=document.createElement('p');
+    hint.textContent='Starter basics are free. Shop at Kicks & Fits to unlock the rest of the collection. Purchased items can be worn again for free.';
+    notice.appendChild(hint);this.body.appendChild(notice);
     this.slotCards('Tops', 'top', 'modularTop');
     this.variantCards('Top Color / Print', this.custom.modularTop, 'topTexture');
     this.slotCards('Bottoms', 'bottom', 'modularBottom');
@@ -389,7 +396,7 @@ class CharacterStudio {
   };
 
   render_accessories = () => {
-    this.slotCards('Hats', 'hat', 'hat');
+    this.slotCards('Hats & Head Coverings', 'hat', 'hat');
     if (this.custom.hat !== 'none') this.variantCards('Hat Color', this.custom.hat, 'hatTexture');
     this.slotCards('Glasses', 'glasses', 'glasses');
     const root = section('Jewelry', 'Frostbox-compatible chest anchor');
@@ -478,6 +485,7 @@ class CharacterStudio {
     const grid = document.createElement('div');
     grid.className = 'zw-card-grid';
     for (const entry of CATALOG.slots[slot]) {
+      if(entry.retail&&!CATALOG.variants[entry.id]?.some(v=>this.custom.retailUnlocks?.includes(entry.id+':'+v.id)))continue;
       grid.appendChild(itemCard(entry, this.custom[key] === entry.id, () => this.commit((custom) => {
         custom[key] = entry.id;
         const textureKey = key === 'modularTop' ? 'topTexture'
@@ -485,7 +493,8 @@ class CharacterStudio {
             : key === 'modularShoes' ? 'shoesTexture'
               : key === 'hat' ? 'hatTexture' : null;
         if (textureKey && entry.id !== 'none') {
-          custom[textureKey] = variantFor(entry.id, custom[textureKey])?.id || CATALOG.variants[entry.id]?.[0]?.id;
+          const options=CATALOG.variants[entry.id]?.filter(v=>!v.retail||custom.retailUnlocks?.includes(entry.id+':'+v.id))||[];
+          custom[textureKey]=options.find(v=>v.id===custom[textureKey])?.id||options[0]?.id;
         }
       })));
     }
@@ -494,7 +503,7 @@ class CharacterStudio {
   }
 
   variantCards(title, group, key) {
-    const entries = CATALOG.variants[group] || [];
+    const entries = (CATALOG.variants[group] || []).filter(v=>!v.retail||this.custom.retailUnlocks?.includes(group+':'+v.id));
     if (!entries.length) return;
     const root = section(title, `${entries.length} choices`);
     const grid = document.createElement('div');
@@ -538,12 +547,12 @@ class CharacterStudio {
       custom.hairTexture = pick(CATALOG.variants.hair).id;
       custom.hairColor = pick(CATALOG.hairColors).id;
       custom.facialHair = pick(CATALOG.slots.facialHair).id;
-      custom.modularTop = pick(CATALOG.slots.top).id;
-      custom.topTexture = pick(CATALOG.variants[custom.modularTop]).id;
-      custom.modularBottom = pick(CATALOG.slots.bottom).id;
-      custom.bottomTexture = pick(CATALOG.variants[custom.modularBottom]).id;
-      custom.modularShoes = pick(CATALOG.slots.shoes).id;
-      custom.shoesTexture = pick(CATALOG.variants[custom.modularShoes]).id;
+      custom.modularTop = pick(CATALOG.slots.top.filter(e=>!e.retail||CATALOG.variants[e.id].some(v=>custom.retailUnlocks?.includes(e.id+':'+v.id)))).id;
+      custom.topTexture = pick(CATALOG.variants[custom.modularTop].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularTop+':'+v.id))).id;
+      custom.modularBottom = pick(CATALOG.slots.bottom.filter(e=>!e.retail||CATALOG.variants[e.id].some(v=>custom.retailUnlocks?.includes(e.id+':'+v.id)))).id;
+      custom.bottomTexture = pick(CATALOG.variants[custom.modularBottom].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularBottom+':'+v.id))).id;
+      custom.modularShoes = pick(CATALOG.slots.shoes.filter(e=>!e.retail||CATALOG.variants[e.id].some(v=>custom.retailUnlocks?.includes(e.id+':'+v.id)))).id;
+      custom.shoesTexture = pick(CATALOG.variants[custom.modularShoes].filter(v=>!v.retail||custom.retailUnlocks?.includes(custom.modularShoes+':'+v.id))).id;
       custom.hat = pick(CATALOG.slots.hat).id;
       if (custom.hat !== 'none') custom.hatTexture = pick(CATALOG.variants[custom.hat]).id;
       custom.glasses = pick(CATALOG.slots.glasses).id;

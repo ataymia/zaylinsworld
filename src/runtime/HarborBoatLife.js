@@ -1,5 +1,5 @@
 // One save-safe Harbor watercraft. No automobile road rules are used at sea.
-import {onHarborFingerDock,headlandContains} from '../config/fishingHarborPlan.js';
+import {onHarborFingerDock,headlandContains,HARBOR_MOORED_FLEET,HARBOR_FINGER_DOCKS} from '../config/fishingHarborPlan.js';
 export const HARBOR_BOAT_DOCK=Object.freeze({x:690,z:-2840});
 export const HARBOR_BOAT_EXIT=Object.freeze({x:610,z:-2657});
 export const HARBOR_WATER_BOUNDS=Object.freeze({minX:-1120,maxX:1120,minZ:-3470,maxZ:-2814});
@@ -16,31 +16,37 @@ export const boatWaterPosition=p=>({
  x:clamp(num(p?.x,HARBOR_BOAT_DOCK.x),HARBOR_WATER_BOUNDS.minX,HARBOR_WATER_BOUNDS.maxX),
  z:clamp(num(p?.z,HARBOR_BOAT_DOCK.z),HARBOR_WATER_BOUNDS.minZ,HARBOR_WATER_BOUNDS.maxZ),
 });
-export function boatObstructed({x,z}){
+export function boatObstructed({x,z},ignoreId=null){
  if(onHarborFingerDock({x,z},10)||headlandContains({x,z},10))return true;
  if([-330,120,490].some(p=>Math.abs(x-p)<21&&z>=-3150&&z<=-2810))return true;
- return moored.some(p=>Math.hypot(x-p.x,z-p.z)<p.r);
+ return moored.some(p=>Math.hypot(x-p.x,z-p.z)<p.r)
+   ||HARBOR_MOORED_FLEET.some(p=>p.id!==ignoreId&&Math.hypot(x-p.x,z-p.z)<p.r);
 }
+export const HARBOR_BOARDABLE_BOATS=Object.freeze(HARBOR_MOORED_FLEET.map((v,i)=>Object.freeze({...v,name:['Netmaker Skiff','Trawler Tender','Market Launch','Landing Skiff','Patrol Tender','Charter Launch'][i],exit:{x:v.x,z:HARBOR_FINGER_DOCKS[i].z},yaw:v.z<HARBOR_FINGER_DOCKS[i].z?Math.PI:0})));
+export function boatHome(id){return HARBOR_BOARDABLE_BOATS.find(v=>v.id===id)||{id:'marina',...HARBOR_BOAT_DOCK,yaw:Math.PI,exit:HARBOR_BOAT_EXIT};}
 export function normalizeBoatState(src={}){
- const p=src&&typeof src==='object'?src:{},pos=boatWaterPosition(p);
- const valid=!boatObstructed(pos);
+ const p=src&&typeof src==='object'?src:{},home=boatHome(p.boatId),pos=boatWaterPosition({x:p.x??home.x,z:p.z??home.z});
+ const valid=!boatObstructed(pos,home.id);
  const outside=!Number.isFinite(p.x)||!Number.isFinite(p.z)||
    p.x!==pos.x||p.z!==pos.z;
  const rentalDay=Number.isInteger(p.rentalDay)&&p.rentalDay>=1?p.rentalDay:null;
  const owned=p.owned===true;
  return {
-   owned,rentalDay,fuel:clamp(num(p.fuel,100),0,100),hull:clamp(num(p.hull,100),0,100),
-   x:valid?pos.x:HARBOR_BOAT_DOCK.x,z:valid?pos.z:HARBOR_BOAT_DOCK.z,
-   yaw:wrapYaw(num(p.yaw,Math.PI)),
+   boatId:home.id,owned,rentalDay,fuel:clamp(num(p.fuel,100),0,100),hull:clamp(num(p.hull,100),0,100),
+   x:valid?pos.x:home.x,z:valid?pos.z:home.z,
+   yaw:wrapYaw(num(p.yaw,home.yaw)),
    speed:valid&&!outside?clamp(num(p.speed,0),-5,18):0,
    riding:p.riding===true&&(owned||rentalDay!==null),
  };
 }
 export function ensureBoatState(state){state.boating=normalizeBoatState(state.boating);return state.boating;}
-export function canDockBoat(b){return Math.hypot(b.x-HARBOR_BOAT_DOCK.x,b.z-HARBOR_BOAT_DOCK.z)<=44&&Math.abs(b.speed)<2;}
-export function boardHarborBoat(state,{purchase=false}={}){
- const b=ensureBoatState(state),day=Math.max(1,Math.floor(num(state.day,1)));
- if(b.riding)return {ok:false,reason:'already-aboard'};
+export function canDockBoat(b){const home=boatHome(b.boatId);return Math.hypot(b.x-home.x,b.z-home.z)<=44&&Math.abs(b.speed)<2;}
+export function normalizeBoatFleet(raw={}){const result={};for(const id of ['marina',...HARBOR_BOARDABLE_BOATS.map(v=>v.id)])if(raw?.[id])result[id]=normalizeBoatState({...raw[id],boatId:id,riding:false});return result;}
+export function boardHarborBoat(state,{purchase=false,boatId='marina'}={}){
+ const previous=ensureBoatState(state),day=Math.max(1,Math.floor(num(state.day,1))),home=boatHome(boatId);
+ if(previous.riding)return {ok:false,reason:'already-aboard'};
+ const fleet=normalizeBoatFleet(state.boatFleet);
+ const b=previous.boatId===home.id?{...previous}:normalizeBoatState({...fleet[home.id],boatId:home.id});
  let cost=0;
  if(purchase&&!b.owned){
    if((state.money||0)<BOAT_BUY_DREAMBUCKS)return {ok:false,reason:'need-purchase-funds'};
@@ -51,13 +57,14 @@ export function boardHarborBoat(state,{purchase=false}={}){
    cost+=BOAT_RENT_DREAMBUCKS;state.money-=BOAT_RENT_DREAMBUCKS;
    b.rentalDay=day;b.fuel=100;b.hull=100;
  }
- Object.assign(b,{x:HARBOR_BOAT_DOCK.x,z:HARBOR_BOAT_DOCK.z,yaw:Math.PI,speed:0,riding:true});
+ Object.assign(b,{x:home.x,z:home.z,yaw:home.yaw,speed:0,riding:true});
+ fleet[previous.boatId]={...previous,riding:false};state.boatFleet=fleet;state.boating=b;
  return {ok:true,cost,owned:b.owned};
 }
 export function dockHarborBoat(state){
  const b=ensureBoatState(state);
  if(!b.riding||!canDockBoat(b))return {ok:false,reason:'return-to-marina'};
- Object.assign(b,{x:HARBOR_BOAT_DOCK.x,z:HARBOR_BOAT_DOCK.z,yaw:Math.PI,speed:0,riding:false});return {ok:true};
+ const home=boatHome(b.boatId);Object.assign(b,{x:home.x,z:home.z,yaw:home.yaw,speed:0,riding:false});return {ok:true};
 }
 export function serviceDockedBoat(state){
  const b=ensureBoatState(state);
@@ -74,19 +81,19 @@ export function serviceDockedBoat(state){
 // A no-softlock Harbor Patrol tow: even a player with zero DreamBucks can
 // return safely when low fuel, disabled hull or an unfamiliar coastline traps them.
 export function requestHarborBoatRescue(state){
- const b=ensureBoatState(state);
+ const b=ensureBoatState(state),home=boatHome(b.boatId);
  if(!b.riding)return {ok:false,reason:'not-aboard'};
  // An already safe, serviceable boat does not need another paid tow.
  if(canDockBoat(b)&&b.fuel>=25&&b.hull>=35){
    // A free safe-zone rescue still completes the return: canonicalize the
    // slip and cancel residual drift without disembarking the player.
-   Object.assign(b,{x:HARBOR_BOAT_DOCK.x,z:HARBOR_BOAT_DOCK.z,yaw:Math.PI,speed:0});
+   Object.assign(b,{x:home.x,z:home.z,yaw:home.yaw,speed:0});
    return {ok:true,fee:0};
  }
  const fee=(state.money||0)>=25?25:0;
  if(fee>0)state.money-=fee;
- Object.assign(b,{x:HARBOR_BOAT_DOCK.x,z:HARBOR_BOAT_DOCK.z,
-   yaw:Math.PI,speed:0,fuel:Math.max(25,b.fuel),hull:Math.max(35,b.hull)});
+ Object.assign(b,{x:home.x,z:home.z,
+   yaw:home.yaw,speed:0,fuel:Math.max(25,b.fuel),hull:Math.max(35,b.hull)});
  return {ok:true,fee};
 }
 export function stepHarborBoat(boat,input={},dt=0){
@@ -106,7 +113,7 @@ export function stepHarborBoat(boat,input={},dt=0){
  if(usable&&s&&Math.abs(boat.speed)>.2)boat.yaw=wrapYaw(boat.yaw-s*1.25*t*Math.sign(boat.speed));
  const from={x:boat.x,z:boat.z};
  const proposed={x:boat.x+Math.sin(boat.yaw)*boat.speed*t,z:boat.z+Math.cos(boat.yaw)*boat.speed*t};
- const safe=boatWaterPosition(proposed),collision=boatObstructed(safe),
+ const safe=boatWaterPosition(proposed),collision=boatObstructed(safe,boat.boatId),
    boundary=proposed.x!==safe.x||proposed.z!==safe.z;
  if(collision||boundary){
    if(collision){

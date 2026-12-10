@@ -1,9 +1,12 @@
+import {retailStock,buyAndEquipRetail,RETAIL_SLOTS} from './runtime/ClothingRetail.js';
 // ───────────────────────────────────────────────────────────────────────────
 //  main.js — Zaylin's World 3D : bootstrap, game loop, full interaction wiring
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildAvatar, isGltfHair, HAIRSTYLES, HAIR_COLORS, JEWELRY, defaultCustom } from './avatar.js';
+import {PLAYER_AVATAR_CATALOG,ensurePlayerCustom} from './config/playerAvatarCatalog.js';
+import {createClothingPreview} from './ui/ClothingPreview.js';
 import { attachGltfHair, attachedHairInfo } from './hairKit.js';
 import { buildDistrict } from './cityKit.js';
 import { placeStreetProps, loadTrashTemplates, makeTrashItem, trashTemplatesReady } from './props.js';
@@ -16,7 +19,7 @@ import { HARBOR_ROOMS, HARBOR_HOME_PRICE, buyHarborHome, restHarborHome } from '
 import {startHarborRescue,actHarborRescue,stepHarborRescue,cancelHarborRescue,rescueStatus,harborStoryStatus,advanceHarborStory} from './runtime/HarborRescueMission.js';
 import {createHarborRescueVisual} from './world/HarborRescueVisual.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
-import {HARBOR_BOAT_EXIT,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
+import {HARBOR_BOAT_EXIT,HARBOR_BOARDABLE_BOATS,boatHome,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
 import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, isHarborTravelCorridor, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
 import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishing, landFishingCatch, sellFishingCatch, buyFishingBait } from './runtime/FishingHarborLife.js';
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
@@ -333,6 +336,7 @@ const crossTownNavigation = new StarterTownNavigation({plan: {
 }});
 let harborWorld = null;
 let harborRentalBoat = null;
+let harborIdleMarinaBoat = null;
 let harborBuoyCourse = null;
 let harborWaterTraffic = null;
 let buoyRaceSession = null;
@@ -499,6 +503,7 @@ function enterWorld() {
     harborWorld = buildFishingHarbor(scene);
     parkedCivilianCars = createParkedTownCars(largeWorldActive);
     harborRentalBoat = createHarborRentalBoat(scene);
+    harborIdleMarinaBoat=createHarborRentalBoat(scene);harborIdleMarinaBoat.group.name='FH_idle_marina_boat';harborIdleMarinaBoat.group.visible=false;
     harborRescueVisual=createHarborRescueVisual(scene);
     harborBuoyCourse = createHarborBuoyCourse(scene);
     harborWaterTraffic = createHarborWaterTraffic(scene);
@@ -564,7 +569,7 @@ function enterWorld() {
   rebuildPlayer();
   const savedBoat=ensureBoatState(state);
   inBoat=savedBoat.riding;
-  harborRentalBoat?.update(savedBoat);
+  harborRentalBoat?.update(savedBoat);syncHarborFleetVisuals();
   player.group.visible=!inBoat;
   player.group.position.set(state.pos.x, 0, state.pos.z);
   player.group.rotation.y = state.facing || 0;
@@ -2202,6 +2207,12 @@ function registerInteractables(entrances) {
     },
   });
 
+  // Direct boarding from each walkable finger dock.
+  for(const vessel of HARBOR_BOARDABLE_BOATS){
+    manager.register({id:'board-'+vessel.id,area:'city',key:'e',radius:7,
+      getPosition:()=>new THREE.Vector3(vessel.exit.x,0,vessel.exit.z),enabled:()=>!inCar&&!inBoat,
+      getPrompt:()=> 'Board '+vessel.name+' (E: rent / Shift+E: buy)',onInteract:()=>boardDockVessel(vessel.id)});
+  }
   // building entrances (E)
   entrances.forEach(e => {
     manager.register({
@@ -2346,6 +2357,64 @@ function registerInteractables(entrances) {
 }
 
 // ── interiors enter/leave ───────────────────────────────────────────────────
+// Validate the exterior rather than trusting a stale doorway or an interior-space
+// coordinate. Keep the actual approach when it is near the mapped entrance.
+function validExteriorReturn(point) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return false;
+  if (inFishingHarbor(point)) {
+    const safe = harborSafePoint(point);
+    if (Math.hypot(safe.x-point.x,safe.z-point.z) > .01) return false;
+  } else if (!isHarborTravelCorridor(point) && !onFishingHighway(point)
+      && state.world?.largeWorldEnabled) {
+    const check = starterTownBoundaryGuard.evaluate(point,{allowGateway:true});
+    if (check.action !== 'allow' && check.action !== 'allow-gateway') return false;
+  } else if (!state.world?.largeWorldEnabled && !inFishingHarbor(point)
+      && !isHarborTravelCorridor(point) && !onFishingHighway(point)
+      && !starterTownBoundaryGuard.isInsideTerrain(point,0)) return false;
+  const boxes = inFishingHarbor(point) ? (harborWorld?.colliders || []) : cityColliders;
+  return !(boxes || []).some(bb => bb.max.y > .1
+    && point.x+.5 > bb.min.x && point.x-.5 < bb.max.x
+    && point.z+.5 > bb.min.z && point.z-.5 < bb.max.z);
+}
+function pickExteriorReturn(id,preferred) {
+  const door = entranceMap[id]?.doorPos;
+  const candidates = [];
+  if (preferred && (!door || Math.hypot(preferred.x-door.x,preferred.z-door.z) <= 4))
+    candidates.push(preferred);
+  if (door) {
+    candidates.push(door);
+    // If a remodeled storefront covers its old door anchor, find a nearby
+    // collision-free exterior without changing the stable location ID.
+    for (const radius of [1.5,3,5,8,12]) {
+      for (let i=0;i<8;i++) {
+        const angle=i*Math.PI/4;
+        candidates.push({x:door.x+Math.cos(angle)*radius,z:door.z+Math.sin(angle)*radius});
+      }
+    }
+  }
+  candidates.push(safeRespawn,starterTownBoundaryGuard.safeRecovery().position);
+  const safe=candidates.find(validExteriorReturn);
+  if (!safe) throw new Error('No validated exterior return for '+id);
+  return new THREE.Vector3(safe.x,0,safe.z);
+}
+function restoreExteriorAfterInterior(id,preferred) {
+  const target=pickExteriorReturn(id,preferred);
+  area='city';
+  interiors.deactivate?.();
+  setPreparedProductionWorldVisible(true);
+  controls.bounds=null;
+  controls.mode=CAM.THIRD;
+  controls.shoulder=0;
+  controls._shoulder=0;
+  player.group.visible=true;
+  player.group.position.copy(target);
+  returnPos.copy(target);
+  velY=0;onGround=true;
+  syncCurrentWorldTown(target);
+  controls.resetView(Math.PI,.25,6);
+  controls.snapTo(player.group.position,player.eyeHeight);
+  return target;
+}
 function enterInterior(id) {
   if (interiorTransitioning || area !== 'city') return;
   const intr = interiors?.byId?.[id];
@@ -2368,7 +2437,7 @@ function enterInterior(id) {
     if (!activated) throw new Error(`Interior room "${id}" was not attached`);
     if(id.startsWith('fh-'))void hydrateHarborInterior(intr,renderer).catch(error=>console.warn('[harbor-art]',error));
 
-    returnPos.copy(entranceMap[id]?.doorPos || player.group.position);
+    returnPos.copy(pickExteriorReturn(id,previousPosition));
     area = id;
     setPreparedProductionWorldVisible(false);
     player.group.visible = true;
@@ -2413,17 +2482,10 @@ function enterInterior(id) {
 function leaveInterior() {
   if (interiorTransitioning || area === 'city') return;
   const interiorId = area;
-  const expectedReturn = entranceMap[interiorId]?.doorPos || returnPos;
+  const expectedReturn = returnPos.clone();
   interiorTransitioning = true;
   try {
-    area = 'city';
-    interiors.deactivate?.();
-    setPreparedProductionWorldVisible(true);
-    controls.bounds = null;
-    player.group.visible = true;
-    player.group.position.copy(returnPos); player.group.position.y = 0;
-    controls.resetView(Math.PI, 0.25, 6);
-    controls.snapTo(player.group.position, player.eyeHeight);
+    restoreExteriorAfterInterior(interiorId,returnPos);
     showPrompt(null);
     updateInteriorDebug();
     acceptanceTelemetry.recordInteriorExit(interiorId, {
@@ -2434,11 +2496,20 @@ function leaveInterior() {
   } catch (error) {
     console.error('[interior] exit recovery:', error);
     acceptanceTelemetry.recordInteriorFailure(interiorId, 'exit', error);
-    area = 'city';
-    interiors.deactivate?.();
-    setPreparedProductionWorldVisible(true);
-    controls.bounds = null;
-    player.group.position.copy(returnPos);
+    // Do not repeat the same failing coordinates or camera state.
+    try {
+      restoreExteriorAfterInterior(interiorId,null);
+    } catch (recoveryError) {
+      console.error('[interior] local recovery failed:',recoveryError);
+      const home=starterTownBoundaryGuard.safeRecovery().position;
+      area='city';interiors.deactivate?.();setPreparedProductionWorldVisible(true);
+      controls.bounds=null;controls.mode=CAM.THIRD;controls.shoulder=0;controls._shoulder=0;
+      player.group.visible=true;player.group.position.set(home.x,0,home.z);
+      returnPos.copy(player.group.position);velY=0;onGround=true;
+      syncCurrentWorldTown(player.group.position);
+      controls.resetView(Math.PI,.25,6);controls.snapTo(player.group.position,player.eyeHeight);
+    }
+    saveNow();
     acceptanceTelemetry.recordInteriorExit(interiorId, {
       returnDistance: player.group.position.distanceTo(expectedReturn),
       recovered: true,
@@ -2486,7 +2557,8 @@ async function runInteriorAcceptance({ cycles = 1, holdMs = 320 } = {}) {
   try {
     for (let cycle = 1; cycle <= repeat; cycle++) {
       for (const id of ids) {
-        const exteriorPosition = player.group.position.clone();
+        const exteriorPosition = pickExteriorReturn(id,entranceMap[id]?.doorPos);
+        player.group.position.copy(exteriorPosition);
         enterInterior(id);
         await acceptanceDelay(delay);
 
@@ -2884,6 +2956,20 @@ function useHarborGateway(direction) {
    :'🛣️ Returned to the Starter Town highway.');
  showPrompt(null);saveNow();
 }
+function syncHarborFleetVisuals(){
+ const active=state.boating;
+ if(!active||!harborRentalBoat)return;
+ harborRentalBoat.group.visible=active.boatId==='marina'||active.riding;
+ if(harborIdleMarinaBoat)harborIdleMarinaBoat.group.visible=active.boatId!=='marina';
+ for(const vessel of HARBOR_BOARDABLE_BOATS){const model=harborWorld?.group.getObjectByName('FH_decorative_'+vessel.id);if(model)model.visible=!(active.riding&&active.boatId===vessel.id);}
+}
+function boardDockVessel(boatId='marina'){
+ const result=boardHarborBoat(state,{boatId,purchase:controls.keys.has('shift')});
+ if(!result.ok){notify(result.reason==='need-purchase-funds'?'Purchase costs 450 DreamBucks.':result.reason==='need-rental-funds'?'Rental costs 45 DreamBucks.':'Already aboard.');return false;}
+ const boat=ensureBoatState(state);harborRentalBoat?.update(boat);syncHarborFleetVisuals();
+ inBoat=true;player.group.visible=false;player.group.position.set(boat.x,0,boat.z);controls.bounds=null;controls.snapTo(player.group.position,1.7);
+ notify('W/S throttle, A/D steer. Return to this vessel’s berth and press F to dock.');saveNow();return true;
+}
 function harborInteractionAt(position) {
  return area==='city' && harborWorld && inFishingHarbor(position)
    ? harborWorld.nearestAction(position,9) : null;
@@ -2968,14 +3054,14 @@ function handleHarborAction(action) {
    notify('🍲 Fresh chowder restored energy and hunger.');
    break;
  case 'boats':{
-   const result=boardHarborBoat(state,{purchase:controls.keys.has('shift')});
+   const result=boardHarborBoat(state,{purchase:controls.keys.has('shift'),boatId:'marina'});
    if(!result.ok){
      notify(result.reason==='need-purchase-funds'?'⛵ Purchase costs 450 DreamBucks.'
        :result.reason==='need-rental-funds'?'⛵ Rental costs 45 DreamBucks for the day.':'⛵ Already aboard.');
      break;
    }
    const boat=ensureBoatState(state);
-   harborRentalBoat?.update(boat);
+   harborRentalBoat?.update(boat);syncHarborFleetVisuals();
    inBoat=true;player.group.visible=false;
    player.group.position.set(boat.x,0,boat.z);
    controls.bounds=null;controls.snapTo(player.group.position,1.7);
@@ -3105,9 +3191,10 @@ function disembarkHarborBoat(){
  if(!dockHarborBoat(state).ok){notify('⚓ Return to the marina slip and stop before docking.');return;}
  if(buoyRaceSession)stopHarborBuoyRace();
  inBoat=false;player.group.visible=true;
- player.group.position.set(HARBOR_BOAT_EXIT.x,0,HARBOR_BOAT_EXIT.z);
+ const exit=boatHome(state.boating.boatId).exit;player.group.position.set(exit.x,0,exit.z);
+ harborRentalBoat?.update(state.boating);syncHarborFleetVisuals();
  controls.snapTo(player.group.position,player.eyeHeight);
- notify('⚓ Docked at Bay Boat Rentals. Press E to board again.');
+ notify('⚓ Docked safely. Press E to board again.');
  saveNow();
 }
 function beginHarborMarketJob(){
@@ -4950,7 +5037,7 @@ function openRecurringNpcService(serviceId) {
       startWorkout();
       return false;
     case 'kicks-and-fits-shop':
-      openWardrobe();
+      openClothingShop();
       return 'keep';
     case 'police-desk':
       talkToPoliceDesk();
@@ -5063,7 +5150,7 @@ function talkToInterior(npc) {
     case 'stylist':
       openDialogue({ name: npc.name + ' · Kicks & Fits', text: 'Welcome to Kicks & Fits. Fresh fits, fresh kicks. Wanna try something on?',
         choices: [
-          { label: 'Try on fits', onPick: () => { openWardrobe(); return 'keep'; } },
+          { label: 'Browse clothing and shoes', onPick: () => { openClothingShop(); return 'keep'; } },
           { label: 'Nah, just lookin', onPick: () => {} },
         ] });
       break;
@@ -5170,6 +5257,7 @@ function runStation(intr, st) {
     case 'work-shift': workShift(); break;
     case 'rest': restAtHome(); break;
     case 'wardrobe': openWardrobe(); break;
+    case 'clothing-shop': openClothingShop(st.category); break;
     case 'safe': openSafe(); break;
     case 'mirror-cut': startLineupGame(); break;
     case 'workout': startWorkoutAt(st.equip); break;
@@ -5425,6 +5513,19 @@ function openSafe() {
     text: `Cash: $${Math.floor(state.money).toLocaleString()}\nCars owned: ${state.ownedCars.length}\nJewelry owned: ${state.ownedJewelry.length}\nGear owned: ${state.ownedGear.length}\nGems found: ${state.gems || 0}\nChicken in bag: ${state.chicken}`,
     choices: [{ label: 'Close', onPick: () => {} }],
   });
+}
+function openClothingShop(category='tops') {
+  const tabs=[{id:'tops',label:'Streetwear'},{id:'bottoms',label:'Bottoms'},{id:'shoes',label:'Shoes'},{id:'formal',label:'Formalwear'},{id:'outdoor',label:'Outdoor'},{id:'athletic',label:'Athletic'},{id:'sneakers',label:'Sneaker Wall'},{id:'graphics',label:'Graphic Tees'}];
+  tabs.sort((a,b)=>Number(b.id===category)-Number(a.id===category));
+  const slots=RETAIL_SLOTS;
+  const owned=()=>ensurePlayerCustom(state.custom).retailUnlocks;
+  const preview=createClothingPreview();
+  openShop({title:'Kicks & Fits',sub:'Buy once, wear anytime. Starter clothes remain free in your wardrobe.',tabs,getMoney:()=>state.money,
+    getItems:tab=>retailStock(tab).map(v=>({...v,info:(v.collection&&v.collection!=='legacy-match'?'Matching collection · '+v.collection+' · ':'')+(v.print?'Original graphic · ':'')+v.price+' DreamBucks',owned:owned().includes(v.id),action:owned().includes(v.id)?'Equip':'Buy & equip'})),
+    onClose:preview.clear,onPreviewReset:preview.clear,
+    onPreview:(item,host)=>{const [slot,texture]=slots[item.group];const look={...state.custom,faceMorphs:{...state.custom.faceMorphs},retailUnlocks:[...owned(),item.id],[slot]:item.group,[texture]:item.variant};void preview.show(host,look);},
+    onBuy:item=>{const result=buyAndEquipRetail(state,item.id);if(!result.ok)return false;rebuildPlayer();saveNow();notify(result.item.name+' equipped.');return true;}});
+
 }
 function openWardrobe() {
   closeMenus();
@@ -6572,6 +6673,7 @@ function animate() {
      && Math.abs(worldObserver.x)<1400 && harborWorld){
     harborProductionRequested=true;
     void harborRentalBoat?.hydrate(renderer).then(ready=>debug.set('harborBoatGLB',ready));
+    void harborIdleMarinaBoat?.hydrate(renderer);
     void harborBuoyCourse?.hydrate(renderer).then(ready=>debug.set('harborBuoyGLB',ready));
     void harborWaterTraffic?.hydrate(renderer).then(ready=>debug.set('harborWaterTrafficGLB',{
       ready,loaded:harborWaterTraffic?.loadedCount||0,

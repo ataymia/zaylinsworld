@@ -12,6 +12,11 @@ export function planHarborFrontage({roads,highway,reserved=[],pedestrians=[],shi
   'seaglass-crescent':{district:'seaglass-homes',type:'townhouse',step:27,setback:18,w:18,d:15,h:12},
   'oyster-court':{district:'oyster-court-homes',type:'cottage',step:25,setback:17,w:16,d:13,h:10},
   'driftwood-court':{district:'driftwood-court-homes',type:'cottage',step:25,setback:17,w:16,d:13,h:10},
+  'gull-court':{district:'gull-court-homes',type:'cottage',step:24,setback:17,w:17,d:13,h:10},
+  'cedar-bend':{district:'cedar-bend-homes',type:'cottage',step:24,setback:16,w:16,d:13,h:10},
+  'saltmarsh-lane':{district:'saltmarsh-village',type:'townhouse',step:25,setback:17,w:18,d:15,h:13},
+  'quayside-court':{district:'quayside-homes',type:'townhouse',step:26,setback:18,w:19,d:15,h:13},
+  'netmakers-court':{district:'netmakers-court-homes',type:'cottage',step:25,setback:17,w:16,d:13,h:10},
  };
  const distance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z;const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a.x-dx*t,z-a.z-dz*t);};
  const roadList=[highway,...roads].filter(Boolean);
@@ -25,16 +30,21 @@ export function planHarborFrontage({roads,highway,reserved=[],pedestrians=[],shi
    const a=r.points[j-1],b=r.points[j],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
    if(len<32)continue;
    const nx=-dz/len,nz=dx/len;
-   for(let t=22;t<len-18;t+=p.step)for(const side of [-1,1]){
-    const curb=r.width/2+p.setback,x=a.x+dx*t/len+nx*side*curb,z=a.z+dz*t/len+nz*side*curb-shift;
+   for(const side of [-1,1])for(let t=18+(side===1?9:0),slot=0;t<len-13;t+=p.step+(slot++%3===1?5:-2)){
+    // Each side has its own rhythm, varied lot sizes and frontage depth.
+    const seed=(j*7+slot*3+(side===1?5:0)+Object.keys(policies).indexOf(id)*11)%17;
+    const residential=p.type!=='mixed',sizeScale=residential?.85+(seed%5)*.075:1;
+    const w=p.w*sizeScale,d=p.d*(residential?.87+(seed%4)*.08:1),h=p.h*(residential?.85+(seed%6)*.06:1);
+    const setback=p.setback+(residential?(seed%4)*3:0);
+    const curb=r.width/2+setback,x=a.x+dx*t/len+nx*side*curb,z=a.z+dz*t/len+nz*side*curb-shift;
     if(x<-1100||x>1120||z<-5310||z>-4140)continue;
-    const yaw=Math.atan2(-nx*side,-nz*side),hw=Math.abs(Math.cos(yaw))*p.w/2+Math.abs(Math.sin(yaw))*p.d/2,hd=Math.abs(Math.sin(yaw))*p.w/2+Math.abs(Math.cos(yaw))*p.d/2;
-    const radius=Math.hypot(p.w,p.d)/2;
+    const yaw=Math.atan2(-nx*side,-nz*side),hw=Math.abs(Math.cos(yaw))*w/2+Math.abs(Math.sin(yaw))*d/2,hd=Math.abs(Math.sin(yaw))*w/2+Math.abs(Math.cos(yaw))*d/2;
+    const radius=Math.hypot(w,d)/2;
     if(roadList.some(o=>o.points.slice(1).some((q,k)=>distance(x,z+shift,o.points[k],q)<o.width/2+radius+3)))continue;
     if(footpaths.some(([a,b])=>distance(x,z+shift,a,b)<radius+4))continue;
     if([...reserved,...lots].some(q=>Math.abs(x-q.x)<hw+(q.hw??q.w/2)+5&&Math.abs(z-q.z)<hd+(q.hd??q.d/2)+5))continue;
     const variant=(sequence+Object.keys(policies).indexOf(id)*2)%6;
-    lots.push({id:id+'-'+(++sequence),district:p.district,type:p.type,variant,x,z,yaw,w:p.w,d:p.d,h:p.h,hw,hd,frontX:-nx*side,frontZ:-nz*side,curb:p.setback});
+    lots.push({id:id+'-'+(++sequence),district:p.district,type:p.type,variant,x,z,yaw,w,d,h,hw,hd,frontX:-nx*side,frontZ:-nz*side,curb:setback});
    }
   }
  }

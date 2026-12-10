@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadModel } from './assets.js';
 import { loadingManager, trackLoadingFetch } from './loader.js';
+import {applyOriginalWearables,removeOriginalWearables} from './runtime/OriginalWearables.js';
 import {
   PLAYER_AVATAR_CATALOG,
   PLAYER_MODEL_URL,
@@ -142,7 +143,7 @@ function materialsByName(root) {
 
 function setSlotVisibility(root, custom) {
   const selected = {
-    hair: custom.modularHair,
+    hair: custom.hat&&custom.hat!=='none'?'none':custom.modularHair,
     facialHair: custom.facialHair,
     top: custom.modularTop,
     bottom: custom.modularBottom,
@@ -156,9 +157,9 @@ function setSlotVisibility(root, custom) {
       if (node) node.visible = selected[slot] === id;
     }
   }
+  // Toggle the slot root only. Hiding its children permanently breaks switching back to native hair.
   if (isLegacyAssetHair(custom.modularHair)) {
-    root.getObjectByName('ZW_Hair_CrewCut')?.traverse((node) => { node.visible = false; });
-    root.getObjectByName('ZW_Hair_CloseCrop')?.traverse((node) => { node.visible = false; });
+    for(const name of ['ZW_Hair_CrewCut','ZW_Hair_CloseCrop']){const node=root.getObjectByName(name);if(node)node.visible=false;}
   }
   const body = root.getObjectByName('ZW_Player_Body');
   if (body) body.visible = true;
@@ -211,6 +212,11 @@ async function applyMaterials(instance, custom, renderer) {
   }
   await Promise.all(jobs);
 
+  const retailMaterials={tshirt:'ZW_TShirt',hoodie:'ZW_Hoodie',jeans:'ZW_Jeans','cargo-shorts':'ZW_CargoShorts',basketball:'ZW_BasketballShoes',flipflops:'ZW_FlipFlops'};
+  for(const [slot,texture] of [['modularTop','topTexture'],['modularBottom','bottomTexture'],['modularShoes','shoesTexture']]){
+    const entry=variantFor(custom[slot],custom[texture]);const material=instance.materials.get(retailMaterials[custom[slot]]);
+    if(material&&entry?.tint){material.color.set(entry.tint);material.needsUpdate=true;}
+  }
   const tones = PLAYER_AVATAR_CATALOG.skinTones;
   const tone = tones.find((entry) => entry.id === custom.skin)
     || tones.find((entry) => entry.id === 'umber')
@@ -429,6 +435,7 @@ export async function createModularPlayerVisual(customInput, renderer, options =
   await applyMaterials(instance, custom, renderer);
   instance.normalized = normalizeVisibleModel(model, custom);
   if (!instance.normalized) return null;
+  applyOriginalWearables(instance,custom);
   await updateModularAttachments(instance, custom, renderer);
   return instance;
 }
@@ -438,6 +445,7 @@ export async function updateModularPlayerVisual(instance, customInput, renderer)
   const token = ++instance.updateToken;
   const custom = ensurePlayerCustom(customInput || {});
   instance.custom = custom;
+  removeOriginalWearables(instance.model);
   setSlotVisibility(instance.model, custom);
   applyMorphs(instance.model, custom);
   await applyMaterials(instance, custom, renderer);
@@ -449,6 +457,7 @@ export async function updateModularPlayerVisual(instance, customInput, renderer)
     instance.externalHairKey = null;
     instance.jewelryKey = null;
   }
+  applyOriginalWearables(instance,custom);
   await updateModularAttachments(instance, custom, renderer);
   return token === instance.updateToken;
 }
@@ -465,6 +474,7 @@ export function tickModularPlayerVisual(instance, elapsed) {
 export function disposeModularPlayerVisual(instance) {
   if (!instance?.group) return;
   disposeModularAttachments(instance);
+  removeOriginalWearables(instance.model);
   instance.group.traverse((node) => {
     if (!node.isMesh) return;
     const materials = Array.isArray(node.material) ? node.material : [node.material];

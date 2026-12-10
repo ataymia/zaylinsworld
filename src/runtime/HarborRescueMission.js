@@ -20,7 +20,7 @@ export function rescueRecord(state){
 export function startHarborRescue(state){
  const b=state.boating,rec=rescueRecord(state);
  if(!state.marineAcademy?.certified)return {error:'certificate'};
- if(!validBoat(state,b)||!canDockBoat(b)||b.fuel<25||b.hull<35)return {error:'marina'};
+ if(!validBoat(state,b)||(b.boatId&&b.boatId!=='marina')||!canDockBoat(b)||b.fuel<25||b.hull<35)return {error:'marina'};
  if(rec.lastDay!==null&&rec.lastDay>=day(state))return {error:'already-worked'};
  const target=RESCUE_SITES[(day(state)-1)%RESCUE_SITES.length];
  return {day:day(state),target,tow:{x:target.x,z:target.z},phase:'approach',remaining:RESCUE_LIMIT,quality:100,collisions:0,finished:false};

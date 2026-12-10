@@ -25,19 +25,22 @@ export function createCityNPCs(scene, count = 8, routeDefinitions = PEDESTRIAN_R
     : PEDESTRIAN_ROUTES;
   const routeSlots = Math.max(1, Math.ceil(count / routes.length));
   for (let i = 0; i < count; i++) {
+    const routeDef = routes[i % routes.length];
+    const work=routeDef.activity==='industrial', civic=routeDef.activity==='civic', retail=routeDef.activity==='retail';
     const custom = {
-      skin: pick(SKIN_TONES).id, face: 'oval',
+      skin: pick(SKIN_TONES).id, face: pick(['oval','round','square']),
       body: pick(['slim', 'average', 'athletic', 'heavy']),
       height: pick(['short', 'average', 'tall']),
-      hair: pick(HAIRSTYLES).id,
-      hairColor: pick(['jet', 'black', 'darkbr', 'brown', 'auburn']),
-      top: pick(OUTFIT_TOPS).id, bottom: pick(OUTFIT_BOTTOMS).id,
-      shoes: pick(SHOES).id, accessory: pick(['none', 'none', 'shades']),
+      hair: pick(HAIRSTYLES.filter(h=>!h.id.startsWith('gltf-'))).id,
+      hairColor: pick(['jet','black','darkbr','brown','auburn','honey','blonde','gray']),
+      eyeColor:pick(['#493321','#4d3b24','#745b32','#60765a','#52758c','#777c83']),
+      top: work?pick(['workwear','raincoat']):civic?'suit-navy':retail?pick(['sweater-cream','suit-charcoal','tee-black']):pick(OUTFIT_TOPS).id,
+      bottom: work?'work-pants':civic?'slacks-navy':retail?'slacks-charcoal':pick(OUTFIT_BOTTOMS).id,
+      shoes: work?'boots-tan':civic||retail?'dress-black':pick(SHOES).id, accessory: pick(['none', 'none', 'shades']),
       jewelry: pick(['none', 'none', 'chain']),
     };
     const av = buildAvatar(custom,{civilian:true});
     // assign each pedestrian to a sidewalk/park route and start at a waypoint
-    const routeDef = routes[i % routes.length];
     const activityProfile = pedestrianActivityProfile(routeDef.activity);
     const route = toWaypoints(routeDef.loop);
     // Deterministic staggering keeps every district populated immediately and

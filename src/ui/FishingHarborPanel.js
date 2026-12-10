@@ -56,7 +56,7 @@ function makePanel(){
  function moveAim(e){
    const r=canvas.getBoundingClientRect();
    if(r.width<=0)return;
-   aimX=clamp(((e.clientX-r.left)/r.width-.5)*2,-1,1);
+   aimX=clamp((((e.clientX-r.left)/r.width)*620-35)/275-1,-1,1);
    aimActive=true;
  }
  canvas.addEventListener('pointerdown',e=>{e.preventDefault();moveAim(e);canvas.setPointerCapture?.(e.pointerId);});
@@ -100,12 +100,13 @@ function draw(session){
  }
  const toX=v=>(v+1)*.5*(w-70)+35;
  const rodX=toX(session.rodX||0),fishX=toX(session.fishX||0);
+ const band=(session.aimTolerance??.48)*(w-70)*.5;
  // Dynamic alignment band around the target. This is not a static green timer.
  if(session.phase==='reeling'){
    c.fillStyle='rgba(131,255,194,.13)';
-   c.fillRect(fishX-60,0,120,h-15);
+   c.fillRect(fishX-band,0,band*2,h-15);
    c.setLineDash([7,5]);c.strokeStyle='#8cf2cb';c.lineWidth=1.7;
-   c.strokeRect(fishX-60,8,120,h-45);c.setLineDash([]);
+   c.strokeRect(fishX-band,8,band*2,h-45);c.setLineDash([]);
  }
  c.strokeStyle=session.tension>80?'#ff7376':'#f9e4a6';c.lineWidth=2.5;
  c.beginPath();c.moveTo(rodX,0);c.quadraticCurveTo((rodX+fishX)*.5,88,fishX,128);c.stroke();
@@ -150,7 +151,7 @@ export function showFishingPanel(session,fishing,{hook,cancel}={}){
  const phase=session.phase;
  els.status.textContent=phase==='waiting'?'The float is drifting. Watch for the bite.':
   phase==='bite'?'Fish on! Set the hook before it swims away.':
-  phase==='reeling'?'Track the fish with your rod. Reel when aligned, release before tension snaps.':'Cast complete.';
+  phase==='reeling'?(session.relaxed?'Keep the rod in the wide green zone. Hold to reel; release when tension turns orange. Your progress stays while you rest.':'Track the fish with your rod. Reel when aligned, release before tension snaps.'):'Cast complete.';
  const left=Math.max(0,session.reelRemaining||0);
  els.text.textContent=phase==='reeling'
    ?'A/D or drag the water to aim · Hold SPACE or HOLD TO REEL · Release to cool tension · '+

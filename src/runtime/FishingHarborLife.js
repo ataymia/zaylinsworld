@@ -55,9 +55,10 @@ export function startFishing(state,{random=Math.random,spotId='western-pier'}={}
  const pool=FISH_SPECIES.reduce((sum,f)=>sum+(weights[f.id]||0),0);
  let roll=bounded(Number(random())||0,0,0.999999)*pool;
  const species=FISH_SPECIES.find(f=>((roll-=(weights[f.id]||0))<0))||FISH_SPECIES[0];
- return {phase:'waiting',spotId,species,elapsed:0,wait:1.4+bounded(Number(random())||0,0,1)*2.5,
-   hooked:0,hookWindow:fishing.rod==='composite-rod'?3:2.1,
-   reelRemaining:24+species.difficulty*1.65,progress:0,tension:18,
+ const relaxed=spotId!=='eastern-pier';
+ return {phase:'waiting',spotId,species,relaxed,aimTolerance:relaxed?.70:.48,elapsed:0,wait:relaxed?.8+bounded(Number(random())||0,0,1)*1.5:1.4+bounded(Number(random())||0,0,1)*2.5,
+   hooked:0,hookWindow:relaxed?(fishing.rod==='composite-rod'?6:5):(fishing.rod==='composite-rod'?3:2.1),
+   reelRemaining:relaxed?40:24+species.difficulty*1.65,progress:0,tension:18,
    rodX:0,fishX:0,swimTime:0,swimSeed:bounded(Number(random())||0,0,1)*Math.PI*2,
    peakTension:18,precision:0,reelSeconds:0,releaseSeconds:0,escapedReason:null};
 }
@@ -81,29 +82,30 @@ export function tickFishing(session,dt,input={}){
  session.reelRemaining=Math.max(0,session.reelRemaining-step);
  session.swimTime+=step;
  const difficulty=session.species.difficulty;
- const wave=session.swimTime*(.68+difficulty*.105)*(session.species.swim||1);
+ const relaxed=session.relaxed===true;
+ const wave=session.swimTime*(.68+difficulty*.105)*(session.species.swim||1)*(relaxed?.67:1);
  // Two overlapping swimming patterns avoid static one-direction target movement.
  session.fishX=bounded(Math.sin(wave+session.swimSeed)*.6+
-   Math.sin(wave*2.13+session.swimSeed*.7)*(session.species.burst||.28),-.91,.91);
+   Math.sin(wave*2.13+session.swimSeed*.7)*(session.species.burst||.28),-.91,.91)*(relaxed?.72:1);
  session.rodX=bounded(Number.isFinite(Number(input.rodX))?Number(input.rodX):session.rodX,-1,1);
  const offset=Math.abs(session.rodX-session.fishX);
- const aligned=offset<.48;
+ const aligned=offset<(session.aimTolerance??.48);
  const pulling=input.reel===true;
  if(pulling){
    session.reelSeconds+=step;
    // Wrong angle pulls on the line and increases snap risk dramatically.
-   session.tension=bounded(session.tension+(15+difficulty*1.35+offset*65)*step,0,110);
+   session.tension=bounded(session.tension+(relaxed?17+difficulty*.4+offset*35:15+difficulty*1.35+offset*65)*step,0,110);
    if(aligned&&session.tension<94){
      session.progress=bounded(session.progress+
-       (24-difficulty*1.35)*(1-offset*.62)*step,0,100);
+       (relaxed?27-difficulty*.4:24-difficulty*1.35)*(1-offset*(relaxed?.35:.62))*step,0,100);
      session.precision+=step;
    }else if(!aligned){
-     session.progress=Math.max(0,session.progress-2.3*step);
+     session.progress=Math.max(0,session.progress-(relaxed?.4:2.3)*step);
    }
  }else{
    session.releaseSeconds+=step;
-   session.tension=Math.max(4,session.tension-(26+(aligned?8:0))*step);
-   session.progress=Math.max(0,session.progress-1.2*step);
+   session.tension=Math.max(4,session.tension-((relaxed?42:26)+(aligned?8:0))*step);
+   session.progress=Math.max(0,session.progress-(relaxed?0:1.2)*step);
  }
  session.peakTension=Math.max(session.peakTension,session.tension);
  if(session.tension>=100){

@@ -21,7 +21,7 @@ export function startHarborCourierShift(state) {
   if (record.lastDay !== null && record.lastDay >= day) return { error: 'already-worked' };
   const boat = state?.boating;
   if (!boat?.riding) return { error: 'not-aboard' };
-  if (!canDockBoat(boat)) return { error: 'start-at-marina' };
+  if ((boat.boatId&&boat.boatId!=='marina')||!canDockBoat(boat)) return { error: 'start-at-marina' };
   // A saved occupied rental can survive midnight; require renewal before paid work.
   if (!boat.owned && boat.rentalDay !== day) return { error: 'service-required' };
   if (!Number.isFinite(boat.fuel) || !Number.isFinite(boat.hull) || boat.fuel < 18 || boat.hull < 30) {
