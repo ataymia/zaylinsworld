@@ -527,6 +527,36 @@ export function buildInteriors() {
     for(const side of [-1,1])piece(.1,2.5,.7,metal,3.35+side*1.7,1.25,-5.12);
     sign('SHOES',3.35);
     for(const [x,w] of [[-4.7,3.2],[-.9,3.2],[3.35,3.5]])r.colliders.push(new THREE.Box3(new THREE.Vector3(o.x+x-w/2,0,o.z-5.65),new THREE.Vector3(o.x+x+w/2,2.5,o.z-4.65)));
+    // Side-wall departments leave the center aisle and the southern exit clear.
+    const sideSign=(title,x,z,angle)=>{const t=tag(title,'#d6f0e7');t.position.set(o.x+x,2.95,o.z+z);t.rotation.y=angle;stock.add(t);};
+    const sideRack=(side,z,title,colors,kind)=>{
+      const x=side*7.15,yaw=-side*Math.PI/2;
+      piece(.70,.14,3.10,oak,x,.16,z);piece(.08,.09,3.1,metal,x,2.32,z);
+      for(const end of [-1,1])piece(.08,2.22,.08,metal,x,1.20,z+end*1.50);
+      colors.forEach((color,i)=>{
+        const offset=(i-1.5)*.73;
+        const shape=new THREE.Shape();
+        if(kind==='pants'){
+          shape.moveTo(-.34,.53);shape.lineTo(.34,.53);shape.lineTo(.31,-.57);shape.lineTo(.055,-.57);shape.lineTo(0,.04);shape.lineTo(-.055,-.57);shape.lineTo(-.31,-.57);shape.closePath();
+        }else{
+          shape.moveTo(-.20,.47);shape.lineTo(-.45,.30);shape.lineTo(-.57,-.45);shape.lineTo(-.36,-.47);shape.lineTo(-.27,.0);shape.lineTo(-.27,-.55);shape.lineTo(.27,-.55);shape.lineTo(.27,0);shape.lineTo(.36,-.47);shape.lineTo(.57,-.45);shape.lineTo(.45,.30);shape.lineTo(.20,.47);shape.lineTo(0,.28);shape.closePath();
+        }
+        const geo=new THREE.ExtrudeGeometry(shape,{depth:kind==='outdoor'?.17:.09,bevelEnabled:true,bevelSize:.025,bevelThickness:.018,bevelSegments:1,steps:1});
+        const garment=new THREE.Mesh(geo,mat(color));garment.rotation.y=yaw;garment.scale.setScalar(.72);garment.position.set(o.x+x,1.64,o.z+z+offset);stock.add(garment);
+        if(kind==='outdoor'||kind==='athletic'){piece(.032,.57,.035,mat('#d7d5c9'),x-side*.11,1.64,z+offset);}
+      });
+      sideSign(title,x-side*.11,z,yaw);
+      r.colliders.push(new THREE.Box3(new THREE.Vector3(o.x+x-.40,0,o.z+z-1.65),new THREE.Vector3(o.x+x+.40,2.5,o.z+z+1.65)));
+    };
+    sideRack(-1,-.45,'OUTDOOR', ['#23262b','#ae4b32','#c1b29b','#345e48'],'outdoor');
+    sideRack(-1,3.05,'CHINOS & DENIM',['#b6a27e','#67755c','#283b53','#38527a'],'pants');
+    sideRack(1,2.7,'ATHLETIC',['#24262a','#a02c40','#293f66','#79aa9e'],'athletic');
+    // Visible high-top work boots on the upper shoe shelf.
+    for(let i=0;i<3;i++){
+      const x=2.35+i,col=['#c08a4a','#292a29','#60402d'][i];
+      piece(.30,.29,.31,mat(col),x,2.62,-5.13);
+      piece(.31,.075,.53,mat('#302c26'),x,2.31,-5.02);
+    }
     const npc = staticNPC({ skin: 'honey', face: 'oval', body: 'slim', height: 'tall',
       hair: 'high-top-fade', hairColor: 'auburn', top: 'hoodie-blue', bottom: 'jeans-blue',
       shoes: 'sneak-red', accessory: 'shades', jewelry: 'cuban' }, o.x + 5, o.z - 2, Math.PI * 0.8);
@@ -541,8 +571,10 @@ export function buildInteriors() {
         pos: new THREE.Vector3(o.x + 5, 0, o.z - 1.6), dialogue: 'stylist' }],
       stations: [
         { id: 'wardrobe-store', type: 'clothing-shop', category:'tops',pos: new THREE.Vector3(o.x-4.7, 0, o.z-3.5), label: 'Shop Streetwear' },
-        { id: 'shop-bottoms', type: 'clothing-shop',category:'bottoms',pos:new THREE.Vector3(o.x-4,0,o.z+2),label:'Shop Jeans & Cargo Shorts' },
-        { id: 'shop-shoes', type: 'clothing-shop',category:'shoes',pos:new THREE.Vector3(o.x+3.35,0,o.z-3.5),label:'Shop Sneakers & Slides' },
+        { id: 'shop-bottoms', type: 'clothing-shop',category:'bottoms',pos:new THREE.Vector3(o.x-5.5,0,o.z+3.05),label:'Shop Denim, Chinos & Pants' },
+        { id:'shop-outdoor',type:'clothing-shop',category:'outdoor',pos:new THREE.Vector3(o.x-5.5,0,o.z-.45),label:'Shop Outdoor & Workwear' },
+        { id:'shop-athletic',type:'clothing-shop',category:'athletic',pos:new THREE.Vector3(o.x+5.5,0,o.z+2.7),label:'Shop Athletic Wear' },
+        { id: 'shop-shoes', type: 'clothing-shop',category:'shoes',pos:new THREE.Vector3(o.x+3.35,0,o.z-3.5),label:'Shop Sneakers, Boots & Dress Shoes' },
         { id:'shop-formal',type:'clothing-shop',category:'formal',pos:new THREE.Vector3(o.x-.9,0,o.z-3.5),label:'Shop Suits & Dress Shoes' },
       ],
     };
