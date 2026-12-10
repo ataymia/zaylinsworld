@@ -30,6 +30,11 @@ export const HARBOR_ROUTES=Object.freeze([
   route('seaglass-crescent','Seaglass Crescent','local',[[0,-4380],[70,-4350],[120,-4330],[220,-4350],[320,-4380]]),
   route('oyster-court','Oyster Court','local',[[-250,-4300],[-280,-4240],[-250,-4180]],{culDeSac:true}),
   route('driftwood-court','Driftwood Court','local',[[120,-4330],[155,-4270],[155,-4200]],{culDeSac:true}),
+  route('gull-court','Gull Court','local',[[-1030,-4710],[-1050,-4640],[-1090,-4540],[-1030,-4450]],{culDeSac:true}),
+  route('cedar-bend','Cedar Bend','local',[[-520,-4350],[-555,-4290],[-620,-4230],[-720,-4210]],{culDeSac:true}),
+  route('saltmarsh-lane','Saltmarsh Lane','local',[[320,-4380],[390,-4345],[480,-4380],[550,-4440]],{culDeSac:true}),
+  route('quayside-court','Quayside Court','local',[[820,-4560],[865,-4510],[970,-4490],[1045,-4510]],{culDeSac:true}),
+  route('netmakers-court','Netmakers Court','local',[[-550,-4950],[-565,-4880],[-500,-4840],[-430,-4840]],{culDeSac:true}),
 ]);
 export const ALL_FISHING_ROUTES=Object.freeze([FISHING_HIGHWAY,...HARBOR_ROUTES]);
 
