@@ -50,5 +50,25 @@ try{
  if(!candidate.reviewedHair||candidate.custom.modularHair!=='lineup')throw Error('Lineup failed to restore after hat or save reload');
  let count=0;candidate.model.traverse(n=>{if(n.name==='ZW_Lineup_ArtReview_001')count++;});
  if(count!==1)throw Error('Duplicate lineup geometry');
- window.ZW_ART_REVIEW={ready:true,evidence,views:views.children.length,runtimeSwitchesPassed:true};
+ const chainChecks=[];
+ function checkChain(instance,kind,top){
+  const chain=instance.attachmentLayer?.getObjectByName('ZW_ModularJewelryMount');
+  if(kind==='none'){if(chain)throw Error('Unequipped chain still renders');return;}
+  if(!chain||chain.userData.zwItemId!==kind||!chain.visible)throw Error('Selected chain not mounted: '+kind);
+  const links=chain.children.filter(n=>n.name.startsWith('ZW_ChainLink_'));
+  const clear=chain.userData.zwFrontClearance.filter(Number.isFinite);
+  if(links.length<68||!clear.length||Math.min(...clear)<.008)throw Error('Chain front is buried or missing surface evidence: '+top);
+  chainChecks.push({kind,top,links:links.length,surfaceSamples:clear.length,minClearance:Math.min(...clear),fallbackSocket:chain.userData.zwFallbackSocket});
+ }
+ checkChain(candidate,'cuban','tshirt');
+ for(const [top,texture,unlocks] of [['hoodie','white',[]],['graphic-tee','graphic-electric-dark',['graphic-tee:graphic-electric-dark']]]){
+  await updateModularPlayerVisual(candidate,{...selected,modularTop:top,topTexture:texture,retailUnlocks:unlocks},renderer);
+  checkChain(candidate,'cuban',candidate.custom.modularTop);
+ }
+ await updateModularPlayerVisual(candidate,{...selected,jewelry:'none'},renderer);checkChain(candidate,'none','tshirt');
+ await updateModularPlayerVisual(candidate,{...selected,jewelry:'chain'},renderer);checkChain(candidate,'chain','tshirt');
+ await updateModularPlayerVisual(candidate,{...selected,jewelry:'iced'},renderer);checkChain(candidate,'iced','tshirt');
+ if(evidence.trimmedTriangles/evidence.sourceTriangles<.05||evidence.edgeLift<.012)throw Error('Lineup silhouette is too close to native crop');
+ document.querySelector('#metrics').textContent=JSON.stringify({hair:evidence,chainChecks},null,2);
+ window.ZW_ART_REVIEW={ready:true,evidence,views:views.children.length,runtimeSwitchesPassed:true,chainChecks};
 }catch(e){status.textContent='Review failed: '+e.message;window.ZW_ART_REVIEW={ready:false,error:e.message};console.error(e);}
