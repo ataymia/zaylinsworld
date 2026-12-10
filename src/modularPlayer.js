@@ -143,7 +143,7 @@ function materialsByName(root) {
 
 function setSlotVisibility(root, custom) {
   const selected = {
-    hair: custom.modularHair,
+    hair: custom.hat&&custom.hat!=='none'?'none':custom.modularHair,
     facialHair: custom.facialHair,
     top: custom.modularTop,
     bottom: custom.modularBottom,
@@ -157,9 +157,9 @@ function setSlotVisibility(root, custom) {
       if (node) node.visible = selected[slot] === id;
     }
   }
+  // Toggle the slot root only. Hiding its children permanently breaks switching back to native hair.
   if (isLegacyAssetHair(custom.modularHair)) {
-    root.getObjectByName('ZW_Hair_CrewCut')?.traverse((node) => { node.visible = false; });
-    root.getObjectByName('ZW_Hair_CloseCrop')?.traverse((node) => { node.visible = false; });
+    for(const name of ['ZW_Hair_CrewCut','ZW_Hair_CloseCrop']){const node=root.getObjectByName(name);if(node)node.visible=false;}
   }
   const body = root.getObjectByName('ZW_Player_Body');
   if (body) body.visible = true;
