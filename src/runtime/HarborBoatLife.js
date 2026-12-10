@@ -23,7 +23,7 @@ export function boatObstructed({x,z},ignoreId=null){
    ||HARBOR_BOARDABLE_BOATS.some(p=>p.id!==ignoreId&&Math.hypot(x-p.x,z-p.z)<p.r);
 }
 export const HARBOR_BOARDABLE_BOATS=Object.freeze([
- ...HARBOR_MOORED_FLEET.map((v,i)=>Object.freeze({...v,name:['Netmaker Skiff','Trawler Tender','Market Launch','Landing Skiff','Patrol Tender','Charter Launch'][i],exit:{x:v.x,z:HARBOR_FINGER_DOCKS[i].z},yaw:v.z<HARBOR_FINGER_DOCKS[i].z?Math.PI:0})),
+ ...HARBOR_MOORED_FLEET.map((v,i)=>Object.freeze({...v,name:['Netmaker Skiff','Trawler Tender','Market Launch','Landing Skiff','Patrol Tender','Charter Launch'][i],exit:{x:v.x,z:HARBOR_FINGER_DOCKS[i].z},yaw:i===2?Math.PI*1.5:v.z<HARBOR_FINGER_DOCKS[i].z?Math.PI:0})),
  ...[
   {id:'rental-skiff',name:'West Pier Skiff',x:-356,z:-2980,exit:{x:-330,z:-2980},color:'#e8e2cd'},
   {id:'rental-boat',name:'Central Pier Launch',x:146,z:-2930,exit:{x:120,z:-2930},color:'#d6af61'},
