@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {buildCasinoStrip} from './world/CasinoStripArt.js';
 import {ROADS,HERO_SITES,SITES,ARRIVAL,door,walkable,BOUNDS,sidewalkSegments,TRAFFIC_ROUTES,onRoad} from './config/casinoStripPlan.js';
 import {loadState,saveState} from './state.js';
@@ -12,21 +16,33 @@ const progress=L.ensureCasino(game),say=s=>$('notice').textContent=s;
 const persist=()=>shared?saveState(game):true;
 let panel=false,tracked=null,yaw=0,session=null,epoch=0;
 const position={...ARRIVAL},keys=new Set();
-const scene=new THREE.Scene();scene.background=new THREE.Color('#2b2540');scene.fog=new THREE.FogExp2('#2b2540',.0015);
-scene.add(new THREE.HemisphereLight('#d8d9fc','#736254',2.0));const sun=new THREE.DirectionalLight('#ffd9a2',2.0);sun.position.set(-180,220,100);scene.add(sun);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#101022');scene.fog=new THREE.FogExp2('#101022',.00085);
+const hemi=new THREE.HemisphereLight('#929bff','#61536d',1.15);scene.add(hemi);
+const sun=new THREE.DirectionalLight('#bccaff',.85);sun.position.set(-180,220,100);scene.add(sun);
+const fill=new THREE.PointLight('#c8b6ff',140,48,2);fill.position.set(0,8,0);scene.add(fill);
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let night=true,streetView=true,bloom=null,composer=null;
+function setNight(value){night=value;const color=value?'#101022':'#8ca3bd';scene.background.set(color);scene.fog.color.set(color);scene.fog.density=value?.00085:.00065;hemi.color.set(value?'#929bff':'#d8e6ff');hemi.intensity=value?1.15:2;sun.color.set(value?'#bccaff':'#ffe0b0');sun.intensity=value?.85:2;fill.intensity=value?140:0;if(bloom)bloom.strength=value?.46:.12;const b=$('lighting');if(b)b.textContent=value?'Day view':'Night view';}
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(renderer.domElement);
-const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,2200);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,2400);
+// Cap post-process resolution on high-DPI screens. Fall back to standard
+// rendering if the device cannot construct the bloom pipeline.
+try{composer=new EffectComposer(renderer);composer.setPixelRatio(Math.min(devicePixelRatio,1));composer.addPass(new RenderPass(scene,camera));bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.46,.42,.86);composer.addPass(bloom);composer.addPass(new OutputPass());}catch(e){console.warn('Casino bloom unavailable',e);composer=null;bloom=null;}
+setNight(true);
 const player=buildAvatar(game.custom||defaultCustom());scene.add(player.group);window.__ZW_ACTIVE_CUSTOM__=game.custom;
 applyPlayerSkin(player,renderer).catch(()=>{});
 const npcs=[],skinNames=['honey','umber','fair','tan','ebony','sand'],hairNames=['low-fade','lineup','taper-fade','bald-fade'];
 for(let i=0;i<HERO_SITES.length;i++){const s=HERO_SITES[i],p=door(s),custom={...defaultCustom(),skin:skinNames[i%skinNames.length],hair:hairNames[i%hairNames.length],top:s.kind==='hotel'||s.kind==='gamehall'?'suit-navy':s.kind==='warehouse'?'workwear':s.kind==='civic'?'suit-charcoal':['hoodie-red','tee-white','jacket-tan','hoodie-blue'][i%4],bottom:s.kind==='hotel'||s.kind==='civic'?'slacks-navy':s.kind==='warehouse'?'work-pants':'jeans-blue',jewelry:'none',accessory:'none'};const av=buildAvatar(custom,{civilian:true});const offset=s.face==='east'||s.face==='west'?{x:0,z:2.8}:{x:2.8,z:0};av.group.position.set(p.x+offset.x,0,p.z+offset.z);av.group.rotation.y=s.face==='east'?Math.PI/2:s.face==='west'?-Math.PI/2:s.face==='north'?Math.PI:0;scene.add(av.group);npcs.push({id:'casino-'+s.id,name:s.npc,role:s.kind,av,site:s});}
-const walkers=[];const routes=sidewalkSegments();for(let i=0;i<Math.min(48,routes.length);i++){
- const route=routes[Math.floor(i*routes.length/48)],custom={...defaultCustom(),skin:skinNames[i%skinNames.length],hair:hairNames[i%hairNames.length],hairColor:['jet','brown','honey'][i%3],top:['tee-black','hoodie-blue','jacket-tan','tee-white','suit-charcoal','workwear'][i%6],bottom:['jeans-blue','jeans-black','slacks-navy','cargo-tan'][i%4],jewelry:'none'};
+const walkers=[];const routes=sidewalkSegments();const coreRoutes=routes.filter(r=>/^(strip|hotel|arcade|studio)-/.test(r.id));const crowdRoutes=[...coreRoutes,...routes.filter(r=>!coreRoutes.includes(r))];const crowdCount=Math.min(56,crowdRoutes.length+Math.min(coreRoutes.length,16));
+for(let i=0;i<crowdCount;i++){
+ const route=i<crowdRoutes.length?crowdRoutes[i]:coreRoutes[(i-crowdRoutes.length)%coreRoutes.length],custom={...defaultCustom(),skin:skinNames[i%skinNames.length],hair:hairNames[i%hairNames.length],hairColor:['jet','brown','honey'][i%3],top:['tee-black','hoodie-blue','jacket-tan','tee-white','suit-charcoal','workwear'][i%6],bottom:['jeans-blue','jeans-black','slacks-navy','cargo-tan'][i%4],jewelry:'none'};
  const av=buildAvatar(custom,{civilian:true}),npc={id:'strip-walker-'+i,townId:'casino-strip',name:['Jaden','Ari','Kai','Lena','Noel','Rae','Sage','Robin'][i%8],av,route,t:(i*.173)%1,dir:i%2?1:-1};scene.add(av.group);walkers.push(npc);npcs.push(npc);
 }
 const traffic=[];for(let i=0;i<TRAFFIC_ROUTES.length;i++){
- const r=TRAFFIC_ROUTES[i],a=r.points[0],b=r.points[1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<40)continue;
- const c=createDrivableCar(scene,a[0],a[1],['#3c6387','#b86358','#e4d8c8','#4c5364'][i%4]);traffic.push({c,r,segment:0,t:.25+i%3*.17,dir:1,speed:5+i%3});
+ const r=TRAFFIC_ROUTES[i],count=r.id==='strip'?5:['hotel','arcade','studio'].includes(r.id)?2:1;
+ for(let j=0;j<count;j++){const segment=Math.min(r.points.length-2,Math.floor((j+.5)*(r.points.length-1)/count)),a=r.points[segment],b=r.points[segment+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<40)continue;
+ const t=.26+(j%2)*.39,dir=j%2?-1:1,x=a[0]+dx*t-dz/len*2.3*dir,z=a[1]+dz*t+dx/len*2.3*dir;
+ if(!onRoad(x,z,-1))continue;const c=createDrivableCar(scene,x,z,['#3c6387','#b86358','#e4d8c8','#4c5364','#d4ae5a','#1f2232'][ (i+j)%6]);c.g.rotation.y=Math.atan2(dx*dir,dz*dir);traffic.push({c,r,segment,t,dir,speed:5+i%3});}
 }
 const cart=createDrivableCar(scene,6,1210,'#d4ae5a');let driving=false;
 const animate=(av,gait)=>{if(!av.parts?.leftLeg)return;av.parts.leftLeg.rotation.x=gait;av.parts.rightLeg.rotation.x=-gait;av.parts.leftArm.rotation.x=-gait;av.parts.rightArm.rotation.x=gait;};
@@ -64,14 +80,16 @@ function interact(){if(panel){close();return;}const s=near();if(!s){say('Approac
 }
 function destinations(){open('Strip destinations','Choose a landmark to mark on the map.');for(const s of HERO_SITES)button(s.name,()=>{tracked={...door(s),name:s.name};close();});}
 const k=s=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}[s]||s.toLowerCase());
-addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement||e.ctrlKey||e.metaKey||e.altKey)return;const v=k(e.key);keys.add(v);if(e.repeat)return;if(v==='e'&&!driving)interact();if(v==='f')toggleCart();if(v==='m')destinations();if(v==='v')yaw+=Math.PI/2;if(v==='escape')close();});
+addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement||e.ctrlKey||e.metaKey||e.altKey)return;const v=k(e.key);keys.add(v);if(e.repeat)return;if(v==='e'&&!driving)interact();if(v==='f')toggleCart();if(v==='m')destinations();if(v==='v')yaw+=Math.PI/2;if(v==='n')setNight(!night);if(v==='c')streetView=!streetView;if(v==='escape')close();});
 addEventListener('keyup',e=>keys.delete(k(e.key)));addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{keys.add(b.dataset.key);b.setPointerCapture(e.pointerId);};for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(b.dataset.key));}
-$('interact').onclick=interact;$('destinations').onclick=destinations;$('view').onclick=()=>yaw+=Math.PI/2;$('return').onclick=()=>{open('Harbor shuttle','Return to your saved Harbor position.');button('Travel',harbor);};
+$('interact').onclick=interact;$('destinations').onclick=destinations;$('view').onclick=()=>yaw+=Math.PI/2;const lighting=$('lighting'),cameraMode=$('camera-mode');if(lighting)lighting.onclick=()=>setNight(!night);if(cameraMode)cameraMode.onclick=()=>{streetView=!streetView;cameraMode.textContent=streetView?'Overview':'Street view';};$('return').onclick=()=>{open('Harbor shuttle','Return to your saved Harbor position.');button('Travel',harbor);};
 function radar(){const c=$('radar'),ctx=c.getContext('2d'),scale=0.067,X=x=>80+(x-position.x)*scale,Z=z=>80+(z-position.z)*scale;ctx.fillStyle='#211b32';ctx.fillRect(0,0,160,160);ctx.strokeStyle='#a5a0aa';ctx.lineWidth=1.5;for(const r of ROADS){ctx.beginPath();r.points.forEach(([x,z],i)=>i?ctx.lineTo(X(x),Z(z)):ctx.moveTo(X(x),Z(z)));ctx.stroke();}for(const s of HERO_SITES){ctx.fillStyle='#d6b675';ctx.fillRect(X(s.x)-1.5,Z(s.z)-1.5,3,3);}if(tracked){ctx.fillStyle='#36c6d8';ctx.fillRect(X(tracked.x)-3,Z(tracked.z)-3,6,6);$('target').textContent=tracked.name+' · '+Math.round(Math.hypot(tracked.x-position.x,tracked.z-position.z))+'m';}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(80,80,3,0,Math.PI*2);ctx.fill();}
 let last=performance.now(),time=0,frames=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;let x=0,z=0;if(!panel){x=(keys.has('d')?1:0)-(keys.has('a')?1:0);z=(keys.has('s')?1:0)-(keys.has('w')?1:0);const l=Math.hypot(x,z);if(l){const speed=driving?36:keys.has('shift')?28:12,dx=x/l*speed*dt,dz=z/l*speed*dt,valid=(x,z)=>walkable(x,z,driving?2:.45)&&(!driving||onRoad(x,z,-1.8));if(valid(position.x+dx,position.z))position.x+=dx;if(valid(position.x,position.z+dz))position.z+=dz;player.group.rotation.y=Math.atan2(x,z);if(driving)cart.g.rotation.y=player.group.rotation.y;}}
  stepPopulation(dt,time);if(driving)cart.g.position.set(position.x,0,position.z);player.group.position.set(position.x,0,position.z);const gait=x||z?Math.sin(time*9)*.55:0;if(player.parts?.leftLeg){player.parts.leftLeg.rotation.x=gait;player.parts.rightLeg.rotation.x=-gait;player.parts.leftArm.rotation.x=-gait;player.parts.rightArm.rotation.x=gait;}
- const target=new THREE.Vector3(position.x,3,position.z);camera.position.set(position.x+Math.sin(yaw)*26,17,position.z+Math.cos(yaw)*26);camera.lookAt(target);
- if(frames++%8===0){radar();$('stats').textContent=Math.floor(game.money)+' DB · '+progress.tickets+' tickets · '+(shared?'Shared save':'Preview');$('hint').textContent=driving?'WASD · F exit visitor car':Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8?'F · Drive visitor car':near()?'E · '+near().name:'Follow the streets or choose a destination on the map.';}renderer.render(scene,camera);}
-requestAnimationFrame(frame);addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+ const distance=streetView?23:30,height=streetView?8:24;
+ const target=new THREE.Vector3(position.x,streetView?8:3,position.z);camera.position.set(position.x+Math.sin(yaw)*distance,height,position.z+Math.cos(yaw)*distance);camera.lookAt(target);
+ fill.position.set(position.x,8,position.z);assets?.updateSpectacle(time,reducedMotion.matches);
+ if(frames++%8===0){radar();$('stats').textContent=Math.floor(game.money)+' DB · '+progress.tickets+' tickets · '+(shared?'Shared save':'Preview');$('hint').textContent=driving?'WASD · F exit visitor car':Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8?'F · Drive visitor car':near()?'E · '+near().name:'Follow the streets or choose a destination on the map.';}if(composer)composer.render();else renderer.render(scene,camera);}
+requestAnimationFrame(frame);addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 window.__casinoStrip={get report(){return assets?{...assets.assetReport,sites:assets.sites,roads:assets.roads,npcs:npcs.length,walkers:walkers.length,traffic:traffic.length}:null;},get position(){return {...position}},get shared(){return shared},get progress(){return {...progress}},get driving(){return driving;},get money(){return game.money;},...(import.meta.env.DEV?{testVisit(id){const site=HERO_SITES.find(s=>s.id===id);if(!site||driving)return false;const d=door(site);if(!walkable(d.x,d.z))return false;Object.assign(position,d);return true;}}:{})};
