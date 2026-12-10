@@ -206,7 +206,7 @@ assert.match(main,/crossTownNavigation\.routePoints/);
 assert.match(scene,/FH_pier_deck_/);
 assert.match(scene,/FH_ocean/);
 assert.match(scene,/FH_approach_verge/);
-assert.match(main,/boardHarborBoat\(state,\{purchase:/,
+assert.match(main,/boardHarborBoat\(state,\{boatId,purchase\}/,
  'Harbor boat terminal must board the player on real owned or rented craft');
 assert.match(main,/createHarborRentalBoat\(scene\)/,
  'the active Harbor scene must create a controllable boat');
