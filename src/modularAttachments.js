@@ -496,22 +496,25 @@ export async function updateLegacyHair(instance, custom, renderer) {
   instance.externalHairKey = null;
 
   try {
-    if(!HAIR_GLTF[styleId]){
+    const mountOriginal=(originalId)=>{
+      if(instance.externalHairRequest!==request)return false;
       const metrics=bodySockets(instance,custom);
       const mount=new THREE.Group();mount.name='ZW_ExternalHairMount';mount.userData.zwAttachment='hair';mount.userData.zwItemId=styleId;
-      const mesh=buildHair(styleId,tint);
-      if(styleId==='kippah')mesh.add(buildHair('buzz-cut','#'+colorForHair(custom).getHexString()));
+      const mesh=buildHair(originalId,tint);
+      if(originalId==='kippah')mesh.add(buildHair('buzz-cut','#'+colorForHair(custom).getHexString()));
       const scale=Math.max(.08,Math.min(3,metrics.headSize.x/.52));
       mesh.scale.set(scale,Math.max(scale*.82,Math.min(scale*1.22,metrics.headSize.y/.60)),Math.max(scale*.85,Math.min(scale*1.25,metrics.headSize.z/.52)));
       captureAnchorRest(instance,mount,headBone,'head');
       mount.userData.zwAnchorOffset=metrics.headCenter.clone().sub(mount.position).toArray();
       mount.add(mesh);layer.add(mount);instance.externalHairKey=desiredKey;updateAttachmentTransforms(instance);return true;
-    }
+    };
+    if(!HAIR_GLTF[styleId])return mountOriginal(styleId);
     const [prototype, canonical] = await Promise.all([
       hairPrototype(styleId, renderer),
       hairPrototype(SOURCE_CANONICAL_HAIR_STYLE, renderer),
     ]);
-    if (!prototype || !canonical || instance.externalHairRequest !== request) return false;
+    if(instance.externalHairRequest!==request)return false;
+    if(!prototype||!canonical)return mountOriginal(HAIR_GLTF[styleId].fallback||'buzz-cut');
     const metrics = bodySockets(instance, custom);
     const profile = hairFitProfile(styleId);
     const mount = new THREE.Group();
@@ -541,8 +544,7 @@ export async function updateLegacyHair(instance, custom, renderer) {
     return true;
   } catch (error) {
     console.warn('[modular-attachments] rig-space hair mount failed', styleId, error);
-    removeNamed(layer, 'ZW_ExternalHairMount');
-    instance.externalHairKey = null;
+    if(instance.externalHairRequest===request){removeNamed(layer, 'ZW_ExternalHairMount');instance.externalHairKey=null;}
     return false;
   }
 }
