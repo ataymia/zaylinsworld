@@ -3,6 +3,14 @@ import {ROADS,SITES,HERO_SITES,PARKS,validatePlan,walkable,onRoad,door,sidewalkS
 import * as L from '../src/runtime/CasinoStripLife.js';
 assert.equal(ROADS.length,15);assert.equal(HERO_SITES.length,24);assert(SITES.length>=450);assert.deepEqual(validatePlan(),[]);
 assert.equal(new Set(SITES.map(s=>s.id)).size,SITES.length);
+// The entertainment corridors must remain metropolitan, not low-rise sprawl.
+const skyline=SITES.filter(s=>s.skyline);
+assert(skyline.length>=120,'missing metropolitan frontage');
+assert(skyline.filter(s=>s.h>=38).length>=80,'missing skyline towers');
+assert(new Set(skyline.map(s=>s.h)).size>=15,'repetitive skyline heights');
+assert(HERO_SITES.find(s=>s.id==='grand-aurora').h>=150);
+assert(HERO_SITES.find(s=>s.id==='starlight-hotel').h>=120);
+assert(skyline.every(s=>['strip','hotel','arcade','studio'].includes(s.district)),'quiet districts should retain their character');
 for(const site of SITES){const d=door(site);assert(walkable(d.x,d.z),'blocked entrance '+site.id);}
 for(const p of PARKS){assert(!SITES.some(s=>Math.abs(s.x-p.x)<(s.w+p.w)/2&&Math.abs(s.z-p.z)<(s.d+p.d)/2),'park overlap');}
 for(const s of sidewalkSegments())for(let t=0;t<=1;t+=.025){const x=s.a.x+(s.b.x-s.a.x)*t,z=s.a.z+(s.b.z-s.a.z)*t;assert(walkable(x,z,.8)&&!onRoad(x,z,.6),'sidewalk encroachment '+s.id);}
