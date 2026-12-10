@@ -31,7 +31,7 @@ export function createCityNPCs(scene, count = 8, routeDefinitions = PEDESTRIAN_R
       skin: pick(SKIN_TONES).id, face: pick(['oval','round','square']),
       body: pick(['slim', 'average', 'athletic', 'heavy']),
       height: pick(['short', 'average', 'tall']),
-      hair: pick(HAIRSTYLES.filter(h=>!h.id.startsWith('gltf-'))).id,
+      hair: pick(HAIRSTYLES.filter(h=>['low-fade','taper-fade','bald-fade','lineup','gltf-buzzed','gltf-parted','gltf-buzzed-f'].includes(h.id))).id,
       hairColor: pick(['jet','black','darkbr','brown','auburn','honey','blonde','gray']),
       eyeColor:pick(['#493321','#4d3b24','#745b32','#60765a','#52758c','#777c83']),
       top: work?pick(['workwear','raincoat']):civic?'suit-navy':retail?pick(['sweater-cream','suit-charcoal','tee-black']):pick(OUTFIT_TOPS).id,
