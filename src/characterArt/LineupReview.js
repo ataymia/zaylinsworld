@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {createModularPlayerVisual} from '../modularPlayer.js';
+import {createModularPlayerVisual,updateModularPlayerVisual,disposeModularPlayerVisual} from '../modularPlayer.js';
 import {buildLineupHair} from './LineupHair.js';
 const status=document.querySelector('#status'),views=document.querySelector('#views');
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -25,10 +25,12 @@ function add(label,src){
 try{
  const custom={skin:'umber',hairColor:'jet',modularHair:'close-crop',hairTexture:'natural',modularTop:'tshirt',topTexture:'black',modularBottom:'jeans',bottomTexture:'blue',modularShoes:'basketball',shoesTexture:'white',jewelry:'cuban'};
  const reference=await createModularPlayerVisual({...custom},renderer);
- const candidate=await createModularPlayerVisual({...custom},renderer);
+ const selected={...custom,modularHair:'lineup'};
+ const candidate=await createModularPlayerVisual(selected,renderer);
  if(!reference||!candidate)throw Error('Actual modular rig unavailable');
  const oldScene=setupScene(reference),newScene=setupScene(candidate);
- const art=buildLineupHair(candidate,'#20140d'),evidence=art.userData.fitEvidence;
+ const art=candidate.reviewedHair;if(!art)throw Error('Shared runtime failed to mount lineup');
+ const evidence=art.userData.fitEvidence;
  const center=new THREE.Vector3(...evidence.referenceCenter);
  const target=center.clone();target.y-=.11;
  for(const [label,angle] of [['Front',0],['Right profile',Math.PI/2],['Back',Math.PI],['Left profile',-Math.PI/2]]){
@@ -40,5 +42,13 @@ try{
  add('Full body · Lineup candidate',capture(newScene,0,fullTarget,true));
  document.querySelector('#metrics').textContent=JSON.stringify(evidence,null,2);
  status.textContent='Rendered both real rigs. Human visual approval required.';
- window.ZW_ART_REVIEW={ready:true,evidence,views:views.children.length};
+ await updateModularPlayerVisual(candidate,{...selected,modularHair:'close-crop'},renderer);
+ if(candidate.reviewedHair||!candidate.model.getObjectByName('ZW_Hair_CloseCrop').visible)throw Error('Native crop did not return');
+ await updateModularPlayerVisual(candidate,{...selected,hat:'beanie'},renderer);
+ if(candidate.reviewedHair)throw Error('Lineup overlaps fitted hat');
+ await updateModularPlayerVisual(candidate,JSON.parse(JSON.stringify(selected)),renderer);
+ if(!candidate.reviewedHair||candidate.custom.modularHair!=='lineup')throw Error('Lineup failed to restore after hat or save reload');
+ let count=0;candidate.model.traverse(n=>{if(n.name==='ZW_Lineup_ArtReview_001')count++;});
+ if(count!==1)throw Error('Duplicate lineup geometry');
+ window.ZW_ART_REVIEW={ready:true,evidence,views:views.children.length,runtimeSwitchesPassed:true};
 }catch(e){status.textContent='Review failed: '+e.message;window.ZW_ART_REVIEW={ready:false,error:e.message};console.error(e);}
