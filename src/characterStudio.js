@@ -373,7 +373,7 @@ class CharacterStudio {
   };
 
   render_hair = () => {
-    this.slotCards('Hairstyle', 'hair', 'modularHair');
+    this.slotCards('Hairstyle · All Textures', 'hair', 'modularHair');
     if (isLegacyAssetHair(this.custom.modularHair)) this.colorCards('Hair Color', CATALOG.hairColors, 'hairColor');
     else this.variantCards('Hair Texture', 'hair', 'hairTexture');
     this.slotCards('Facial Hair', 'facialHair', 'facialHair');
@@ -389,7 +389,7 @@ class CharacterStudio {
   };
 
   render_accessories = () => {
-    this.slotCards('Hats', 'hat', 'hat');
+    this.slotCards('Hats & Head Coverings', 'hat', 'hat');
     if (this.custom.hat !== 'none') this.variantCards('Hat Color', this.custom.hat, 'hatTexture');
     this.slotCards('Glasses', 'glasses', 'glasses');
     const root = section('Jewelry', 'Frostbox-compatible chest anchor');
