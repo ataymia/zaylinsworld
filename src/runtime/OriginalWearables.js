@@ -41,8 +41,8 @@ export function removeOriginalWearables(model){
 // DataTexture works both in browser and in the headless rig regression.
 function makeGraphicTexture(variant){
  const n=128,data=new Uint8Array(n*n*4),base=new THREE.Color(variant.swatch),ink=new THREE.Color(variant.accent||'#ffffff');
- const bg=[base.r,base.g,base.b].map(x=>Math.round(THREE.ColorManagement.convert(new THREE.Color(x,x,x),THREE.LinearSRGBColorSpace,THREE.SRGBColorSpace).r*255));
- const fg=[ink.r,ink.g,ink.b].map(x=>Math.round(THREE.ColorManagement.convert(new THREE.Color(x,x,x),THREE.LinearSRGBColorSpace,THREE.SRGBColorSpace).r*255));
+ const bg=base.clone().convertLinearToSRGB().toArray().map(x=>Math.round(Math.max(0,Math.min(1,x))*255));
+ const fg=ink.clone().convertLinearToSRGB().toArray().map(x=>Math.round(Math.max(0,Math.min(1,x))*255));
  const stroke=(x,y,ax,ay,bx,by,w)=>{const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)<w;};
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const x=(i+.5)/n*2-1,y=(j+.5)/n*2-1,d=Math.hypot(x,y);
