@@ -405,10 +405,10 @@ export function ensurePlayerCustom(custom = {}) {
   // Carry the five previously uploaded glTF hairstyles into the modular creator.
   // Reset the old procedural `hair` field afterwards so main.js does not load a
   // second hidden copy onto the fallback head before the modular body arrives.
-  if (!hasItem('hair', out.modularHair) && hasItem('hair', out.hair)) out.modularHair = out.hair;
   if (QUARANTINED_HAIR_IDS.includes(out.modularHair)&&!hasItem('hair',out.modularHair)) {
     out.pendingHairReview=out.modularHair;
   }
+  if (!hasItem('hair', out.modularHair) && hasItem('hair', out.hair)) out.modularHair = out.hair;
   if (!hasItem('hair', out.modularHair)) out.modularHair = PLAYER_CUSTOM_DEFAULTS.modularHair;
   if (HAIR_GLTF[out.hair]) out.hair = 'low-fade';
   if (!hasVariant('hair', out.hairTexture)) out.hairTexture = PLAYER_CUSTOM_DEFAULTS.hairTexture;
@@ -455,6 +455,8 @@ export function clonePlayerAppearance(custom = {}) {
     eyeTexture: c.eyeTexture,
     eyelashTexture: c.eyelashTexture,
     modularHair: c.modularHair,
+    ...(c.pendingHairReview?{pendingHairReview:c.pendingHairReview}:{}),
+    ...(c.pendingHeadwearReview?{pendingHeadwearReview:{...c.pendingHeadwearReview}}:{}),
     hairTexture: c.hairTexture,
     facialHair: c.facialHair,
     modularTop: c.modularTop,
