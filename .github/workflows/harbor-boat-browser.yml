@@ -1,0 +1,31 @@
+name: Harbor Boat Browser Playtest
+on:
+  push:
+    branches: ['fix/harbor-real-boat-boarding']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  playtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check:harbor-boats
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Board and drive each vessel using real keyboard events
+        run: |
+          mkdir -p artifacts/harbor-boats
+          npm run dev -- --host 127.0.0.1 > artifacts/harbor-boats/vite.log 2>&1 &
+          node tools/playtest-harbor-boats.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harbor-boat-browser-results
+          path: artifacts/harbor-boats/

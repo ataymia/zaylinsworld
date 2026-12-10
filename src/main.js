@@ -19,7 +19,7 @@ import { HARBOR_ROOMS, HARBOR_HOME_PRICE, buyHarborHome, restHarborHome } from '
 import {startHarborRescue,actHarborRescue,stepHarborRescue,cancelHarborRescue,rescueStatus,harborStoryStatus,advanceHarborStory} from './runtime/HarborRescueMission.js';
 import {createHarborRescueVisual} from './world/HarborRescueVisual.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
-import {HARBOR_BOAT_EXIT,HARBOR_BOARDABLE_BOATS,boatHome,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
+import {HARBOR_BOAT_EXIT,HARBOR_BOARDABLE_BOATS,HARBOR_ALL_BOARDABLE,nearestHarborBoarding,boatHome,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
 import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, isHarborTravelCorridor, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
 import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishing, landFishingCatch, sellFishingCatch, buyFishingBait } from './runtime/FishingHarborLife.js';
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
@@ -571,7 +571,8 @@ function enterWorld() {
   inBoat=savedBoat.riding;
   harborRentalBoat?.update(savedBoat);syncHarborFleetVisuals();
   player.group.visible=!inBoat;
-  player.group.position.set(state.pos.x, 0, state.pos.z);
+  player.group.position.set(inBoat?savedBoat.x:state.pos.x, 0, inBoat?savedBoat.z:state.pos.z);
+  if(inBoat){controls.mode=CAM.THIRD;controls.distance=22;controls.pitch=.40;controls.yaw=savedBoat.yaw+Math.PI;}
   player.group.rotation.y = state.facing || 0;
   returnPos.set(state.pos.x, 0, state.pos.z);
   area = 'city';
@@ -2208,10 +2209,10 @@ function registerInteractables(entrances) {
   });
 
   // Direct boarding from each walkable finger dock.
-  for(const vessel of HARBOR_BOARDABLE_BOATS){
-    manager.register({id:'board-'+vessel.id,area:'city',key:'e',radius:7,
+  for(const vessel of HARBOR_ALL_BOARDABLE){
+    manager.register({id:'board-'+vessel.id,area:'city',key:'f',radius:14,
       getPosition:()=>new THREE.Vector3(vessel.exit.x,0,vessel.exit.z),enabled:()=>!inCar&&!inBoat,
-      getPrompt:()=> 'Board '+vessel.name+' (E: rent / Shift+E: buy)',onInteract:()=>boardDockVessel(vessel.id)});
+      getPrompt:()=> 'Board '+vessel.name+' (F/E: rent / Shift+F: buy)',onInteract:()=>boardDockVessel(vessel.id)});
   }
   // building entrances (E)
   entrances.forEach(e => {
@@ -2963,11 +2964,14 @@ function syncHarborFleetVisuals(){
  if(harborIdleMarinaBoat)harborIdleMarinaBoat.group.visible=active.boatId!=='marina';
  for(const vessel of HARBOR_BOARDABLE_BOATS){const model=harborWorld?.group.getObjectByName('FH_decorative_'+vessel.id);if(model)model.visible=!(active.riding&&active.boatId===vessel.id);}
 }
-function boardDockVessel(boatId='marina'){
- const result=boardHarborBoat(state,{boatId,purchase:controls.keys.has('shift')});
+let boatPreviousCamera=null;
+function boardDockVessel(boatId='marina',purchase=controls.keys.has('shift')){
+ if(inBoat||inCar||area!=='city'||!harborRentalBoat)return false;
+ const result=boardHarborBoat(state,{boatId,purchase});
  if(!result.ok){notify(result.reason==='need-purchase-funds'?'Purchase costs 450 DreamBucks.':result.reason==='need-rental-funds'?'Rental costs 45 DreamBucks.':'Already aboard.');return false;}
  const boat=ensureBoatState(state);harborRentalBoat?.update(boat);syncHarborFleetVisuals();
- inBoat=true;player.group.visible=false;player.group.position.set(boat.x,0,boat.z);controls.bounds=null;controls.snapTo(player.group.position,1.7);
+ boatPreviousCamera={mode:controls.mode,distance:controls.distance,pitch:controls.pitch};
+ inBoat=true;player.group.visible=false;player.group.position.set(boat.x,0,boat.z);controls.bounds=null;controls.mode=CAM.THIRD;controls.distance=22;controls.pitch=.40;controls.yaw=boat.yaw+Math.PI;controls.snapTo(harborRentalBoat.group.position.clone().setY(.9),1.7);
  notify('W/S throttle, A/D steer. Return to this vessel’s berth and press F to dock.');saveNow();return true;
 }
 function harborInteractionAt(position) {
@@ -3054,18 +3058,7 @@ function handleHarborAction(action) {
    notify('🍲 Fresh chowder restored energy and hunger.');
    break;
  case 'boats':{
-   const result=boardHarborBoat(state,{purchase:controls.keys.has('shift'),boatId:'marina'});
-   if(!result.ok){
-     notify(result.reason==='need-purchase-funds'?'⛵ Purchase costs 450 DreamBucks.'
-       :result.reason==='need-rental-funds'?'⛵ Rental costs 45 DreamBucks for the day.':'⛵ Already aboard.');
-     break;
-   }
-   const boat=ensureBoatState(state);
-   harborRentalBoat?.update(boat);syncHarborFleetVisuals();
-   inBoat=true;player.group.visible=false;
-   player.group.position.set(boat.x,0,boat.z);
-   controls.bounds=null;controls.snapTo(player.group.position,1.7);
-   notify('⛵ W/S throttle, A/D steer. Return to the marina and press F to dock.');
+   boardDockVessel('marina');
    break;
  }
  case 'patrol':
@@ -3128,7 +3121,7 @@ function openHarborStory(){
 function updateHarborBoat(dt){
  const boat=ensureBoatState(state);
  const input=controls.moveInput();
- const result=stepHarborBoat(boat,controls.moveInput(),dt);
+ const result=stepHarborBoat(boat,input,dt);
  harborRentalBoat?.update(boat,performance.now()*.001);
  player.group.position.set(boat.x,0,boat.z);
  if(result.collision&&input.f)notify('⛵ Slow down near piers and moored boats.');
@@ -3193,8 +3186,9 @@ function disembarkHarborBoat(){
  inBoat=false;player.group.visible=true;
  const exit=boatHome(state.boating.boatId).exit;player.group.position.set(exit.x,0,exit.z);
  harborRentalBoat?.update(state.boating);syncHarborFleetVisuals();
+ if(boatPreviousCamera){Object.assign(controls,boatPreviousCamera);boatPreviousCamera=null;}else controls.distance=6;
  controls.snapTo(player.group.position,player.eyeHeight);
- notify('⚓ Docked safely. Press E to board again.');
+ notify('⚓ Docked safely. Press F or E to board again.');
  saveNow();
 }
 function beginHarborMarketJob(){
@@ -6332,6 +6326,21 @@ function handleInteraction(clicked = false) {
     if (controls.consumePress('f')) exitCar();
     return;
   }
+  // A berth is a vehicle interaction, not a fishing or NPC interaction.
+  if(area==='city'&&harborWorld){
+    const berth=nearestHarborBoarding(player.group.position);
+    if(berth){
+      const saved=state.boating?.boatId===berth.id?state.boating:state.boatFleet?.[berth.id];
+      const free=saved?.owned||saved?.rentalDay===state.day;
+      const label=free?'Board '+berth.name:'Rent '+berth.name+' · 45 DreamBucks';
+      showPrompt(label+' (F/E) · Buy (Shift+F/E)','f',[
+        {label:free?'Board':'Rent · 45',onClick:()=>boardDockVessel(berth.id,false)},
+        {label:'Buy · 450',onClick:()=>boardDockVessel(berth.id,true)}
+      ]);
+      if(controls.consumePress('f')||controls.consumePress('e')||clicked)boardDockVessel(berth.id);
+      return;
+    }
+  }
   // A real building entrance takes precedence over the outdoor quick service.
   if(area==='city' && inFishingHarbor(player.group.position)){
     const door=HARBOR_ROOMS.find(room=>Math.hypot(room.x-player.group.position.x,room.z-player.group.position.z)<3.4);
@@ -7077,6 +7086,7 @@ window.ZW = Object.assign(window.ZW || {}, {
     x: +c.g.position.x.toFixed(2),
     z: +c.g.position.z.toFixed(2),
   })),
+  harborBoatStatus:()=>({inBoat,boat:state.boating?{...state.boating}:null,visible:harborRentalBoat?.group.visible,visualPosition:harborRentalBoat?.group.position.toArray(),playerVisible:player?.group.visible,berths:HARBOR_ALL_BOARDABLE.map(v=>({id:v.id,exit:v.exit,name:v.name}))}),
   fishingHarbor: () => ({scene:harborWorld?.report||null,fishing:ensureFishingState(state),townId:state.world?.townId}),
   scheduleSnapshot: () => ({
     timeMin: state.timeMin,

@@ -1,7 +1,7 @@
 // One save-safe Harbor watercraft. No automobile road rules are used at sea.
-import {onHarborFingerDock,headlandContains,HARBOR_MOORED_FLEET,HARBOR_FINGER_DOCKS} from '../config/fishingHarborPlan.js';
+import {onHarborFingerDock,headlandContains,HARBOR_MOORED_FLEET,HARBOR_FINGER_DOCKS,onHarborPier} from '../config/fishingHarborPlan.js';
 export const HARBOR_BOAT_DOCK=Object.freeze({x:690,z:-2840});
-export const HARBOR_BOAT_EXIT=Object.freeze({x:610,z:-2657});
+export const HARBOR_BOAT_EXIT=Object.freeze({x:690,z:-2818});
 export const HARBOR_WATER_BOUNDS=Object.freeze({minX:-1120,maxX:1120,minZ:-3470,maxZ:-2814});
 export const BOAT_RENT_DREAMBUCKS=45,BOAT_BUY_DREAMBUCKS=450;
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
@@ -17,13 +17,33 @@ export const boatWaterPosition=p=>({
  z:clamp(num(p?.z,HARBOR_BOAT_DOCK.z),HARBOR_WATER_BOUNDS.minZ,HARBOR_WATER_BOUNDS.maxZ),
 });
 export function boatObstructed({x,z},ignoreId=null){
- if(onHarborFingerDock({x,z},10)||headlandContains({x,z},10))return true;
+ if(onHarborFingerDock({x,z},10)||headlandContains({x,z},10)||(Math.abs(x-690)<=19&&z>=-2834&&z<=-2750))return true;
  if([-330,120,490].some(p=>Math.abs(x-p)<21&&z>=-3150&&z<=-2810))return true;
  return moored.some(p=>Math.hypot(x-p.x,z-p.z)<p.r)
-   ||HARBOR_MOORED_FLEET.some(p=>p.id!==ignoreId&&Math.hypot(x-p.x,z-p.z)<p.r);
+   ||HARBOR_BOARDABLE_BOATS.some(p=>p.id!==ignoreId&&Math.hypot(x-p.x,z-p.z)<p.r);
 }
-export const HARBOR_BOARDABLE_BOATS=Object.freeze(HARBOR_MOORED_FLEET.map((v,i)=>Object.freeze({...v,name:['Netmaker Skiff','Trawler Tender','Market Launch','Landing Skiff','Patrol Tender','Charter Launch'][i],exit:{x:v.x,z:HARBOR_FINGER_DOCKS[i].z},yaw:v.z<HARBOR_FINGER_DOCKS[i].z?Math.PI:0})));
-export function boatHome(id){return HARBOR_BOARDABLE_BOATS.find(v=>v.id===id)||{id:'marina',...HARBOR_BOAT_DOCK,yaw:Math.PI,exit:HARBOR_BOAT_EXIT};}
+export const HARBOR_BOARDABLE_BOATS=Object.freeze([
+ ...HARBOR_MOORED_FLEET.map((v,i)=>Object.freeze({...v,name:['Netmaker Skiff','Trawler Tender','Market Launch','Landing Skiff','Patrol Tender','Charter Launch'][i],exit:{x:v.x,z:HARBOR_FINGER_DOCKS[i].z},yaw:i===2?Math.PI*1.5:v.z<HARBOR_FINGER_DOCKS[i].z?Math.PI:0})),
+ ...[
+  {id:'rental-skiff',name:'West Pier Skiff',x:-356,z:-2980,exit:{x:-330,z:-2980},color:'#e8e2cd'},
+  {id:'rental-boat',name:'Central Pier Launch',x:146,z:-2930,exit:{x:120,z:-2930},color:'#d6af61'},
+  {id:'patrol-boat',name:'East Pier Launch',x:516,z:-2955,exit:{x:490,z:-2955},color:'#637e94'},
+ ].map(v=>Object.freeze({...v,yaw:Math.PI,r:12})),
+]);
+export const HARBOR_MARINA_BOARDING=Object.freeze({id:'marina',name:'Marina Rental',...HARBOR_BOAT_DOCK,exit:HARBOR_BOAT_EXIT,yaw:Math.PI});
+export const HARBOR_ALL_BOARDABLE=Object.freeze([HARBOR_MARINA_BOARDING,...HARBOR_BOARDABLE_BOATS]);
+// A player standing on the corresponding deck can board by the normal F key
+// or E. Do not select through water or from the road on a distant berth.
+export function nearestHarborBoarding(point,radius=14){
+ if(!point||!onHarborPier(point))return null;
+ let nearest=null,distance=radius;
+ for(const vessel of HARBOR_ALL_BOARDABLE){
+  const d=Math.hypot(point.x-vessel.exit.x,point.z-vessel.exit.z);
+  if(d<=distance){nearest=vessel;distance=d;}
+ }
+ return nearest;
+}
+export function boatHome(id){return HARBOR_ALL_BOARDABLE.find(v=>v.id===id)||HARBOR_MARINA_BOARDING;}
 export function normalizeBoatState(src={}){
  const p=src&&typeof src==='object'?src:{},home=boatHome(p.boatId),pos=boatWaterPosition({x:p.x??home.x,z:p.z??home.z});
  const valid=!boatObstructed(pos,home.id);
@@ -43,6 +63,7 @@ export function ensureBoatState(state){state.boating=normalizeBoatState(state.bo
 export function canDockBoat(b){const home=boatHome(b.boatId);return Math.hypot(b.x-home.x,b.z-home.z)<=44&&Math.abs(b.speed)<2;}
 export function normalizeBoatFleet(raw={}){const result={};for(const id of ['marina',...HARBOR_BOARDABLE_BOATS.map(v=>v.id)])if(raw?.[id])result[id]=normalizeBoatState({...raw[id],boatId:id,riding:false});return result;}
 export function boardHarborBoat(state,{purchase=false,boatId='marina'}={}){
+ if(!HARBOR_ALL_BOARDABLE.some(v=>v.id===boatId))return {ok:false,reason:'unknown-boat'};
  const previous=ensureBoatState(state),day=Math.max(1,Math.floor(num(state.day,1))),home=boatHome(boatId);
  if(previous.riding)return {ok:false,reason:'already-aboard'};
  const fleet=normalizeBoatFleet(state.boatFleet);

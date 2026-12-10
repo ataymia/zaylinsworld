@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {defaultState} from '../src/state.js';
 import {HARBOR_BOAT_DOCK,HARBOR_BOAT_EXIT,HARBOR_WATER_BOUNDS,BOAT_RENT_DREAMBUCKS,
- BOAT_BUY_DREAMBUCKS,normalizeBoatState,ensureBoatState,boatWaterPosition,boatObstructed,
+ HARBOR_ALL_BOARDABLE,nearestHarborBoarding,BOAT_BUY_DREAMBUCKS,normalizeBoatState,ensureBoatState,boatWaterPosition,boatObstructed,
  boardHarborBoat,dockHarborBoat,canDockBoat,serviceDockedBoat,stepHarborBoat,requestHarborBoatRescue}
  from '../src/runtime/HarborBoatLife.js';
 import {inFishingHarbor,harborSafePoint,HARBOR_MOORED_FLEET,HARBOR_FINGER_DOCKS,onHarborPier} from '../src/config/fishingHarborPlan.js';
@@ -208,7 +208,8 @@ stepHarborBoat(turning,{f:1,s:1},.05);
 assert(turning.yaw>6&&turning.yaw<2*Math.PI);
 assert(Math.abs(normalizeBoatState(JSON.parse(JSON.stringify(turning))).yaw-turning.yaw)<1e-10);
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-assert.match(main,/stepHarborBoat\(boat,controls\.moveInput\(\),dt\)/);
+assert.match(main,/stepHarborBoat\(boat,input,dt\)/);
+assert.match(main,/nearestHarborBoarding\(player.group.position\)/);
 assert.match(main,/if\(inBoat\) updateHarborBoat\(dt\)/);
 assert.match(main,/const savedPosition=inBoat\?/);
 assert.match(main,/case 'boats':/);
@@ -243,3 +244,19 @@ for(const f of [-1,1]){
  stepHarborBoat(b,{f},.05);
  assert(b.speed*f>0,'next frame must engage requested direction');
 }
+
+assert.equal(HARBOR_ALL_BOARDABLE.length,10);
+for(const vessel of HARBOR_ALL_BOARDABLE){
+ assert.equal(nearestHarborBoarding(vessel.exit)?.id,vessel.id);
+ assert.deepEqual(harborSafePoint(vessel.exit),vessel.exit);
+ assert(!boatObstructed(vessel,vessel.id),'clear spawn '+vessel.id);
+ const state={day:1,money:500};
+ assert(boardHarborBoat(state,{boatId:vessel.id}).ok);
+ let hits=0;
+ for(let i=0;i<100;i++)if(stepHarborBoat(ensureBoatState(state),{f:1,s:0},.05).collision)hits++;
+ assert.equal(hits,0,'straight departure '+vessel.id);
+ assert(Math.hypot(state.boating.x-vessel.x,state.boating.z-vessel.z)>60);
+ assert(requestHarborBoatRescue(state).ok);
+ assert(dockHarborBoat(state).ok);
+}
+console.log('[harbor-boats] ten reachable, clear, drivable berths');
