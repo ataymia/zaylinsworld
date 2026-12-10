@@ -26,7 +26,9 @@ const headwearColors=()=>Object.freeze([
  {id:'burgundy',name:'Burgundy',swatch:'#73364b'}, {id:'white',name:'White',swatch:'#f3f0e8'},
 ].map(Object.freeze));
 export const ORIGINAL_HAIR_IDS=Object.freeze(HAIRSTYLES.filter(h=>!HAIR_GLTF[h.id]).map(h=>h.id));
-const originalHair=HAIRSTYLES.filter(h=>ORIGINAL_HAIR_IDS.includes(h.id)).map(h=>item(h.id,h.name,{source:'original-head-mesh'}));
+// Keep the IDs for migration and the art lab, not the live selectable catalog.
+export const QUARANTINED_HAIR_IDS=ORIGINAL_HAIR_IDS;
+export const QUARANTINED_HEADWEAR_IDS=Object.freeze(ORIGINAL_HEADWEAR.map(h=>h.id));
 const retailVariant=(id,name,path,swatch,price)=>Object.freeze({...variant(id,name,path,swatch),tint:swatch,price,retail:true});
 const tailoredVariant=(id,name,swatch,price)=>Object.freeze({id,name,swatch,price,retail:true,source:'original-skinned-mesh'});
 const coordinated=(id,name,swatch,price,accent,collection,print=null)=>Object.freeze({
@@ -133,7 +135,7 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       item('crew-cut', 'Crew Cut', { node: 'ZW_Hair_CrewCut', source: 'sunbox' }),
       item('close-crop', 'Close Crop', { node: 'ZW_Hair_CloseCrop', source: 'sunbox' }),
       ...LEGACY_ASSET_HAIR,
-      ...originalHair,
+      // Unreviewed generated hair remains archived; only fitted native/imported styles ship.
     ]),
     facialHair: Object.freeze([
       item('none', 'Clean Shave'),
@@ -186,7 +188,7 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       item('none', 'No Hat'),
       item('beanie', 'Beanie', { node: 'ZW_Hat_Beanie' }),
       item('baseball-cap', 'Baseball Cap', { node: 'ZW_Hat_BaseballCap' }),
-      ...ORIGINAL_HEADWEAR.map(h=>item(h.id,h.name,{source:h.source})),
+      // Generated headwear remains archived until individual fit review.
     ]),
     glasses: Object.freeze([
       item('none', 'No Glasses'),
@@ -404,6 +406,9 @@ export function ensurePlayerCustom(custom = {}) {
   // Reset the old procedural `hair` field afterwards so main.js does not load a
   // second hidden copy onto the fallback head before the modular body arrives.
   if (!hasItem('hair', out.modularHair) && hasItem('hair', out.hair)) out.modularHair = out.hair;
+  if (QUARANTINED_HAIR_IDS.includes(out.modularHair)&&!hasItem('hair',out.modularHair)) {
+    out.pendingHairReview=out.modularHair;
+  }
   if (!hasItem('hair', out.modularHair)) out.modularHair = PLAYER_CUSTOM_DEFAULTS.modularHair;
   if (HAIR_GLTF[out.hair]) out.hair = 'low-fade';
   if (!hasVariant('hair', out.hairTexture)) out.hairTexture = PLAYER_CUSTOM_DEFAULTS.hairTexture;
@@ -423,6 +428,9 @@ export function ensurePlayerCustom(custom = {}) {
       const unlocked=PLAYER_AVATAR_CATALOG.variants[out[slot]].find(v=>!v.retail||out.retailUnlocks.includes(out[slot]+':'+v.id));
       if(unlocked)out[texture]=unlocked.id;else{out[slot]=PLAYER_CUSTOM_DEFAULTS[slot];out[texture]=PLAYER_CUSTOM_DEFAULTS[texture];}
     }
+  }
+  if (QUARANTINED_HEADWEAR_IDS.includes(out.hat)&&!hasItem('hat',out.hat)){
+    out.pendingHeadwearReview={id:out.hat,color:out.hatTexture};
   }
   if (!hasItem('hat', out.hat)) out.hat = PLAYER_CUSTOM_DEFAULTS.hat;
   if (out.hat !== 'none' && !hasVariant(out.hat, out.hatTexture)) out.hatTexture = PLAYER_CUSTOM_DEFAULTS.hatTexture;
