@@ -1,9 +1,25 @@
 import assert from 'node:assert/strict';
-import {ensurePlayerCustom,ORIGINAL_HAIR_IDS} from '../src/config/playerAvatarCatalog.js';
-import {retailStock,buyAndEquipRetail,RETAIL_GROUPS} from '../src/runtime/ClothingRetail.js';
+import {ensurePlayerCustom,ORIGINAL_HAIR_IDS,ORIGINAL_HEADWEAR,PLAYER_AVATAR_CATALOG} from '../src/config/playerAvatarCatalog.js';
+import {retailStock,buyAndEquipRetail,RETAIL_GROUPS,RETAIL_SLOTS} from '../src/runtime/ClothingRetail.js';
 import {HARBOR_BOARDABLE_BOATS,boardHarborBoat,dockHarborBoat,ensureBoatState,stepHarborBoat,requestHarborBoatRescue,boatObstructed} from '../src/runtime/HarborBoatLife.js';
 const items=[...new Map(Object.keys(RETAIL_GROUPS).flatMap(retailStock).map(v=>[v.id,v])).values()];
-assert.equal(items.length,19);assert.equal(ORIGINAL_HAIR_IDS.length,16);
+assert(items.length>=49);assert(ORIGINAL_HAIR_IDS.length>=32);
+assert(PLAYER_AVATAR_CATALOG.slots.hair.length>=40);
+assert(ORIGINAL_HEADWEAR.length>=8);
+for(const h of ORIGINAL_HEADWEAR)for(const v of PLAYER_AVATAR_CATALOG.variants[h.id]){
+ const c=ensurePlayerCustom({hat:h.id,hatTexture:v.id});
+ assert.equal(c.hat,h.id);assert.equal(c.hatTexture,v.id);
+ assert.equal(ensurePlayerCustom(JSON.parse(JSON.stringify(c))).hatTexture,v.id);
+}
+for(const item of items){
+ const [slot,texture]=RETAIL_SLOTS[item.group];
+ const player={money:item.price,custom:ensurePlayerCustom({})};
+ assert(buyAndEquipRetail(player,item.id).ok);
+ assert.equal(player.money,0);
+ const reload=ensurePlayerCustom(JSON.parse(JSON.stringify(player.custom)));
+ assert.equal(reload[slot],item.group);assert.equal(reload[texture],item.variant);
+ assert(buyAndEquipRetail({money:0,custom:reload},item.id).ok);
+}
 const state={money:100000,custom:ensurePlayerCustom({})};
 for(const item of items){
  const before=state.money;
