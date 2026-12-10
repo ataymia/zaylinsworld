@@ -33,7 +33,7 @@ setNight(true);
 const player=buildAvatar(game.custom||defaultCustom());scene.add(player.group);window.__ZW_ACTIVE_CUSTOM__=game.custom;
 applyPlayerSkin(player,renderer).catch(()=>{});
 const npcs=[],skinNames=['honey','umber','fair','tan','ebony','sand'],hairNames=['low-fade','lineup','taper-fade','bald-fade'];
-for(let i=0;i<HERO_SITES.length;i++){const s=HERO_SITES[i],p=door(s),custom={...defaultCustom(),skin:skinNames[i%skinNames.length],hair:hairNames[i%hairNames.length],top:s.kind==='hotel'||s.kind==='gamehall'?'suit-navy':s.kind==='warehouse'?'workwear':s.kind==='civic'?'suit-charcoal':['hoodie-red','tee-white','jacket-tan','hoodie-blue'][i%4],bottom:s.kind==='hotel'||s.kind==='civic'?'slacks-navy':s.kind==='warehouse'?'work-pants':'jeans-blue',jewelry:'none',accessory:'none'};const av=buildAvatar(custom,{civilian:true});const offset=s.face==='east'||s.face==='west'?{x:0,z:2.8}:{x:2.8,z:0};av.group.position.set(p.x+offset.x,0,p.z+offset.z);av.group.rotation.y=s.face==='east'?Math.PI/2:s.face==='west'?-Math.PI/2:s.face==='north'?Math.PI:0;scene.add(av.group);npcs.push({id:'casino-'+s.id,name:s.npc,role:s.kind,av,site:s});}
+for(let i=0;i<HERO_SITES.length;i++){const s=HERO_SITES[i],p=door(s),custom={...defaultCustom(),skin:skinNames[i%skinNames.length],hair:hairNames[i%hairNames.length],top:s.kind==='hotel'||s.kind==='gamehall'?'suit-navy':s.kind==='warehouse'?'workwear':s.kind==='civic'?'suit-charcoal':['hoodie-red','tee-white','jacket-tan','hoodie-blue'][i%4],bottom:s.kind==='hotel'||s.kind==='civic'?'slacks-navy':s.kind==='warehouse'?'work-pants':'jeans-blue',jewelry:'none',accessory:'none'};const av=buildAvatar(custom,{civilian:true});const offset=s.face==='east'||s.face==='west'?{x:0,z:2.8}:{x:2.8,z:0};av.group.position.set(p.x+offset.x,0,p.z+offset.z);av.group.rotation.y=s.face==='east'?Math.PI/2:s.face==='west'?-Math.PI/2:s.face==='north'?Math.PI:0;scene.add(av.group);npcs.push({id:'casino-'+s.id,name:s.npc,role:s.kind,townId:'casino-strip',av,site:s});}
 // Logical actors cover the entire city; nearby actors receive reusable visual rigs.
 // A fixed render budget keeps the busiest intersections from overwhelming WebGL.
 const walkers=pedestrianPlan(),traffic=trafficPlan();
@@ -58,17 +58,17 @@ function selectNearby(actors,slots,radius){
 const cellSize=12,cellKey=(x,z)=>Math.floor(x/cellSize)+':'+Math.floor(z/cellSize);
 const buckets=new Map();
 function put(v,p){const key=cellKey(p.x,p.z);let b=buckets.get(key);if(!b)buckets.set(key,b=new Set());b.add(v);}
-function remove(v,p){buckets.get(cellKey(p.x,p.z))?.delete(v);}
+function remove(v,p){const key=cellKey(p.x,p.z),b=buckets.get(key);if(b){b.delete(v);if(!b.size)buckets.delete(key);}}
 function occupied(p,v,r=6.5){const ix=Math.floor(p.x/cellSize),iz=Math.floor(p.z/cellSize);for(let x=ix-1;x<=ix+1;x++)for(let z=iz-1;z<=iz+1;z++)for(const o of buckets.get(x+':'+z)||[]){if(o===v)continue;const d=(p.x-o.pose.x)**2+(p.z-o.pose.z)**2;if(d<r*r)return true;}return false;}
 for(const v of traffic){v.pose=trafficPose(v);put(v,v.pose);}
 let coverageTimer=1;
 function stepPopulation(dt,time){
  for(const n of walkers){const {a,b}=n.route,d=Math.hypot(b.x-a.x,b.z-a.z);n.t+=n.dir*n.speed*dt/d;if(n.t>=1||n.t<=0){n.t=Math.max(0,Math.min(1,n.t));n.dir*=-1;}n.pose={x:a.x+(b.x-a.x)*n.t,z:a.z+(b.z-a.z)*n.t};}
  // Each car yields to occupied space ahead; crossing lanes remain separate.
- for(const v of traffic){const next=v.phase+v.speed*dt,p=trafficPose(v,next),look=trafficPose(v,next+3);const old=v.pose;
+ for(const v of traffic){const next=v.phase+v.speed*dt,p=trafficPose(v,next),look=trafficPose(v,next+6);const old=v.pose;
   const nearPlayer=distance2(p)<350*350;
-  const blocked=occupied(look,v,5.4)||occupied(p,v,4.5)||(nearPlayer&&driving&&Math.hypot(p.x-position.x,p.z-position.z)<5.5);
-  if(!blocked||occupied(old,v,4.5)&&!occupied(p,v,3)){remove(v,old);v.phase=next;v.pose=p;put(v,p);}
+  const blocked=occupied(look,v,3.3)||occupied(p,v,3.1)||(nearPlayer&&Math.hypot(p.x-position.x,p.z-position.z)<(driving?5.5:2.5));
+  if(!blocked||occupied(old,v,3.1)&&!occupied(p,v,2.6)){remove(v,old);v.phase=next;v.pose=p;put(v,p);}
  }
  coverageTimer+=dt;if(coverageTimer>.3){coverageTimer=0;selectNearby(walkers,walkerSlots,340);selectNearby(traffic,carSlots,460);}
  for(const slot of walkerSlots){const n=slot.actor;slot.av.group.visible=!!n;if(!n)continue;const p=pedestrianPose(n);slot.av.group.position.set(p.x,0,p.z);slot.av.group.rotation.y=p.yaw;animate(slot.av,Math.sin(time*7+n.t*20)*.48);}
