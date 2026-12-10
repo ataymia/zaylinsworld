@@ -267,6 +267,11 @@ function decorate(group,colliders){
      block(group,'FH_finger_bollard_'+d.id+'_'+side+'_'+dx,d.x+dx,.64,z+side*(d.d/2-1),.8,1,.8,wood);
    }
  }
+ block(group,'FH_marina_boarding_deck',690,.12,-2787-HARBOR_SHIFT_Z,18,.23,74,deck);
+ for(let z=-2754;z>=-2820;z-=13)for(const side of [-1,1])block(group,'FH_marina_pile_'+z+'_'+side,690+side*7,-1,z-HARBOR_SHIFT_Z,1.4,2.2,1.4,wood);
+ const marinaSign=makeTextSprite('MARINA · F TO BOARD');marinaSign.position.set(690,4,-2818-HARBOR_SHIFT_Z);group.add(marinaSign);
+ for(const d of HARBOR_FINGER_DOCKS){const sign=makeTextSprite('F TO BOARD · E TO RENT');sign.position.set(d.x,3.5,d.z-HARBOR_SHIFT_Z);group.add(sign);}
+ for(const [x,z] of [[-330,-2980],[120,-2930],[490,-2955]]){const sign=makeTextSprite('F TO BOARD');sign.position.set(x,3.8,z-HARBOR_SHIFT_Z);group.add(sign);}
  block(group,'FH_wooden_boardwalk',10,0.11,-5345,1500,0.23,27,deck);
  block(group,'FH_beach',0,-0.025,-5402,2400,0.12,45,sand);
  fishBoat(group,-356,-5580,0,'rental-skiff');fishBoat(group,146,-5530,0,'rental-boat');fishBoat(group,516,-5555,0,'patrol-boat');
