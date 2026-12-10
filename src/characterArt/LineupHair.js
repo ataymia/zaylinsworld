@@ -55,20 +55,32 @@ function grainTexture(){
 }
 export function buildLineupHair(instance,color='#20140d'){
  const {root,head,bounds,size,center,parts,groupToHead}=nativeSurface(instance);
- const frontZ=center.z+size.z*.15;
- const lowerFront=[];
- for(const part of parts)for(let i=0;i<part.points.length;i+=3)if(part.points[i+2]>frontZ)lowerFront.push(part.points[i+1]);
- if(lowerFront.length<6)throw Error('Native crop does not expose a usable front hairline');
- lowerFront.sort((a,b)=>a-b);
- const originalEdge=lowerFront[Math.floor((lowerFront.length-1)*.05)];
- // Hairline sketch: squared central forehead, gentle temple recession,
- // tapered fade toward the sideburns. The shape never adds to the cap.
+ // Determine a real, visible edge from the front scalp distribution.
+ // V1 trimmed only the lowest 5% of front vertices, which left the native
+ // crop nearly unchanged. V2 deliberately removes the fringe across the
+ // forehead and makes a squared temple corner, with a tapered side edge.
+ const frontZ=center.z+size.z*.12;
+ const frontY=[];
+ for(const part of parts)for(let i=0;i<part.points.length;i+=3){
+  const x=Math.abs(part.points[i]-center.x)/(size.x*.5);
+  if(x<.78&&part.points[i+2]>frontZ)frontY.push(part.points[i+1]);
+ }
+ if(frontY.length<6)throw Error('Native crop does not expose a usable front hairline');
+ frontY.sort((a,b)=>a-b);
+ const quantile=t=>frontY[Math.floor((frontY.length-1)*t)];
+ const nativeEdge=quantile(.05);
+ const foreheadEdge=Math.min(quantile(.70),Math.max(nativeEdge+size.y*.12,quantile(.32)));
  function signed(p){
   const x=clamp(Math.abs(p.x-center.x)/(size.x*.5),0,1.5);
-  const front=smooth(.04,.30,(p.z-center.z)/size.z);
-  const temple=smooth(.52,.92,x);
-  const edge=originalEdge+size.y*(.035+.12*temple);
-  return p.y-edge+(1-front)*size.y*1.25;
+  const z=(p.z-center.z)/size.z;
+  // Flat central edge, two crisp corners where the temple line turns back.
+  const temple=smooth(.62,.82,x);
+  const front=smooth(-.06,.20,z);
+  const side=smooth(.54,.96,x);
+  const squaredEdge=foreheadEdge+size.y*.105*temple;
+  const rearEdge=bounds.min.y+size.y*(.05+.15*side);
+  const edge=THREE.MathUtils.lerp(rearEdge,squaredEdge,front);
+  return p.y-edge;
  }
  const out=new THREE.Group();out.name='ZW_Lineup_ArtReview_001';
  const positions=[],normals=[],colors=[],uvs=[];
@@ -83,9 +95,9 @@ export function buildLineupHair(instance,color='#20140d'){
   const p=v.p;candidateBounds.expandByPoint(p);
   const y=clamp((p.y-bounds.min.y)/size.y,0,1);
   const side=smooth(.42,1,Math.abs(p.x-center.x)/(size.x*.5));
-  const lowerFade=smooth(0,.52,y);
+  const lowerFade=smooth(.12,.62,y);
   const grain=.94+.035*Math.sin(p.x/size.x*54+p.y/size.y*11);
-  const shade=clamp(grain-(1-lowerFade)*(.16+.13*side),.64,1);
+  const shade=clamp(grain-(1-lowerFade)*(.19+.27*side),.48,1);
   colors.push(shade,shade,shade);
   const az=Math.atan2(p.x-center.x,p.z-center.z);
   uvs.push(.5+az/(2*Math.PI),y);
@@ -106,7 +118,7 @@ export function buildLineupHair(instance,color='#20140d'){
    for(let j=1;j+1<poly.length;j++){emit(poly[0]);emit(poly[j]);emit(poly[j+1]);}
   }
  }
- if(!trimmedTriangles||positions.length<90||trimmedTriangles>sourceTriangles*.55)throw Error('Lineup trim rejected: no credible hairline geometry');
+ if(trimmedTriangles<sourceTriangles*.05||positions.length<90||trimmedTriangles>sourceTriangles*.55)throw Error('Lineup trim rejected: no credible hairline geometry');
  const resultSize=candidateBounds.getSize(new THREE.Vector3());
  if(resultSize.x>size.x+1e-5||resultSize.y>size.y+1e-5||resultSize.z>size.z+1e-5)throw Error('Candidate extends past the fitted reference scalp');
  const geometry=new THREE.BufferGeometry();
@@ -119,7 +131,7 @@ export function buildLineupHair(instance,color='#20140d'){
  const material=new THREE.MeshStandardMaterial({color,vertexColors:true,map,roughness:.86,metalness:0});
  const mesh=new THREE.Mesh(geometry,material);mesh.name='ZW_Lineup_TrimmedNativeSurface';mesh.castShadow=true;mesh.receiveShadow=true;
  out.add(mesh);
- out.userData.fitEvidence={reference:REFERENCE,referenceBounds:size.toArray(),candidateBounds:resultSize.toArray(),referenceCenter:center.toArray(),sourceTriangles,trimmedTriangles,renderedTriangles:positions.length/9,attachment:'direct-head-bone-full-matrix'};
+ out.userData.fitEvidence={reference:REFERENCE,referenceBounds:size.toArray(),candidateBounds:resultSize.toArray(),referenceCenter:center.toArray(),sourceTriangles,trimmedTriangles,foreheadEdge,nativeEdge,edgeLift:foreheadEdge-nativeEdge,renderedTriangles:positions.length/9,attachment:'direct-head-bone-full-matrix'};
  // The full bone transform, including scale, is applied exactly once.
  // Do not send these local vertices through the old group-space mount.
  head.add(out);root.visible=false;

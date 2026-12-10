@@ -212,9 +212,36 @@ function vertexInAnchorSpace(mesh, index, anchor, target) {
   return target;
 }
 
-function isTorsoSurfaceMesh(node) {
-  if (!node?.isMesh || node.visible === false) return false;
-  return /(ZW_Player_Body|ZW_Top_|TShirt|Hoodie|Shirt|Jacket)/i.test(node.name || '');
+function isTorsoSurfaceMesh(node, model) {
+  if (!node?.isMesh) return false;
+  let torso=false;
+  for(let parent=node;parent;parent=parent.parent){
+    if(parent.visible===false)return false;
+    if(/(ZW_Player_Body|ZW_Top_|TShirt|Hoodie|Shirt|Jacket)/i.test(parent.name||''))torso=true;
+    if(parent.userData?.zwOriginalWearable&&/^ZW_OriginalGarment_(suit-jacket|polo|oxford-shirt|fleece-jacket|puffer-jacket|track-jacket|denim-jacket|bomber-jacket|crew-sweater|graphic-tee)$/.test(parent.name))torso=true;
+    if(parent===model)break;
+  }
+  return torso;
+}
+
+// Keep the approved loop, width, links and drape. Correct ONLY points that
+// would be buried in visible skin or clothing, using the real deformed mesh.
+function visibleTorsoFront(instance){
+ const meshes=[];
+ instance.group.updateMatrixWorld(true);
+ instance.model.traverse(mesh=>{
+  if(!isTorsoSurfaceMesh(mesh,instance.model))return;
+  if(mesh.isSkinnedMesh){mesh.computeBoundingBox?.();mesh.computeBoundingSphere?.();}
+  meshes.push(mesh);
+ });
+ const raycaster=new THREE.Raycaster(),from=new THREE.Vector3(),to=new THREE.Vector3(),dir=new THREE.Vector3();
+ return (x,y)=>{
+  from.set(x,y,2);to.set(x,y,-2);
+  instance.group.localToWorld(from);instance.group.localToWorld(to);
+  dir.copy(to).sub(from).normalize();raycaster.set(from,dir);raycaster.near=0;raycaster.far=from.distanceTo(to);
+  const hit=raycaster.intersectObjects(meshes,false)[0];
+  return hit?instance.group.worldToLocal(hit.point.clone()).z:null;
+ };
 }
 
 function measuredBodySockets(instance, custom = instance?.custom || {}) {
@@ -250,7 +277,7 @@ function measuredBodySockets(instance, custom = instance?.custom || {}) {
 
   const surfaceSamples = [];
   instance.model.traverse((mesh) => {
-    if (!isTorsoSurfaceMesh(mesh)) return;
+    if (!isTorsoSurfaceMesh(mesh,instance.model)) return;
     const meshPosition = mesh.geometry?.attributes?.position;
     if (!meshPosition) return;
     mesh.updateMatrixWorld(true);
@@ -562,7 +589,7 @@ function weightedSurfaceZ(metrics, x, y, front = true) {
   return found ? selected : (front ? metrics.chest.max.z : metrics.chest.min.z);
 }
 
-function necklaceLoop(metrics, fit) {
+function necklaceLoop(metrics, fit, frontAt) {
   const points = [];
   const centerX = metrics.chestCenter.x;
   const baseY = Math.min(
@@ -594,7 +621,9 @@ function necklaceLoop(metrics, fit) {
     const ellipseZ = centerZ + frontness * radiusZ;
     const surfaceBlend = Math.abs(frontness);
     const desiredSurface = frontness >= 0 ? frontSurface : backSurface;
-    const z = THREE.MathUtils.lerp(ellipseZ, desiredSurface, surfaceBlend);
+    let z = THREE.MathUtils.lerp(ellipseZ, desiredSurface, surfaceBlend);
+    // No change to the approved X/Y dimensions or back arc. Seat only the front half outside the actual fabric.
+    if(frontness>=0&&frontAt){const surface=frontAt(x,y);if(Number.isFinite(surface))z=Math.max(z,surface+fit.chestClearance);}
     points.push(new THREE.Vector3(x, y, z));
   }
   return points;
@@ -609,10 +638,10 @@ function makeChainLink(material, fit, kind, index) {
   return link;
 }
 
-function buildJewelry(kind, metrics, anchorPosition) {
+function buildJewelry(kind, metrics, anchorPosition, frontAt) {
   const fit = JEWELRY_FIT[kind] || JEWELRY_FIT.chain;
   const material = jewelryMaterial(kind);
-  const worldPoints = necklaceLoop(metrics, fit);
+  const worldPoints = necklaceLoop(metrics, fit, frontAt);
   const localPoints = worldPoints.map((point) => point.clone().sub(anchorPosition));
   const curve = new THREE.CatmullRomCurve3(localPoints, true, 'centripetal', 0.5);
   const group = new THREE.Group();
@@ -621,6 +650,7 @@ function buildJewelry(kind, metrics, anchorPosition) {
   group.userData.zwItemId = kind;
   group.userData.zwFitContract = 'tight-back-collarbone-loop-v5';
   group.userData.zwSurfacePath = worldPoints.map((point) => point.toArray());
+  group.userData.zwFrontClearance = worldPoints.slice(0,Math.floor(fit.pathSamples/4)+1).map(point=>{const z=frontAt?.(point.x,point.y);return Number.isFinite(z)?point.z-z:null;});
 
   for (let index = 0; index < fit.links; index++) {
     const t = index / fit.links;
@@ -646,7 +676,8 @@ function buildJewelry(kind, metrics, anchorPosition) {
   group.add(bail);
 
   const pendantY = bailWorld.y - fit.linkRadius * 1.50;
-  const pendantSurfaceZ = weightedSurfaceZ(metrics, frontWorld.x, pendantY, true);
+  const actualPendantZ=frontAt?.(frontWorld.x,pendantY);
+  const pendantSurfaceZ = Number.isFinite(actualPendantZ)?actualPendantZ:weightedSurfaceZ(metrics, frontWorld.x, pendantY, true);
   const pendantWorld = new THREE.Vector3(
     frontWorld.x,
     pendantY,
@@ -679,7 +710,7 @@ export function updateJewelry(instance, custom) {
   if (!instance?.anchors?.chest) return false;
   const kind = custom.jewelry || 'none';
   const fitKey = socketMetricKey(custom);
-  const desiredKey = kind === 'none' ? 'none' : `${kind}:${fitKey}:tight-back-loop-v5`;
+  const desiredKey = kind === 'none' ? 'none' : `${kind}:${fitKey}:tight-back-loop-v5-surface-v1`;
   const layer = attachmentLayer(instance);
   const existing = findNamed(layer, 'ZW_ModularJewelryMount');
 
@@ -695,7 +726,8 @@ export function updateJewelry(instance, custom) {
   try {
     const metrics = bodySockets(instance, custom);
     anchorLocalPose(instance, instance.anchors.chest, tempAnchorPosition, tempLocalQuaternion);
-    const mount = buildJewelry(kind, metrics, tempAnchorPosition.clone());
+    const frontAt=visibleTorsoFront(instance);
+    const mount = buildJewelry(kind, metrics, tempAnchorPosition.clone(), frontAt);
     mount.userData.zwFitKey = fitKey;
     mount.userData.zwFallbackSocket = metrics.fallback;
     captureAnchorRest(instance, mount, instance.anchors.chest, 'chest');
