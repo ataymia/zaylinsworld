@@ -106,7 +106,7 @@ export const DISTRICTS = Object.freeze([
   town({
     id: 'casino-strip', name: 'Casino Strip', themeId: 'casino',
     origin: { x: 0, z: -10400 }, bounds: { w: 2200, h: 2600 }, terrain: { w: 2800, h: 3200 },
-    localGridRef: null, playable: false, streamingCell: 250,
+    localGridRef: 'casinoStripPlan.js', playable: false, streamingCell: 250,
     gateways: [
       { id: 'cs-south-bridge', node: { x: 0, z: -9100 }, tier: 'bridge' },
       { id: 'cs-north-strip', node: { x: 0, z: -11700 }, tier: 'special' },
