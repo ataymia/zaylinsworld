@@ -16,6 +16,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadModel } from './assets.js';
 import { assetUrl } from './manifest.js';
 import { HAIR_GLTF, HAIR_COLORS, HAIRSTYLES, buildHair } from './avatar.js';
+import { ORIGINAL_HEADWEAR, variantFor } from './config/playerAvatarCatalog.js';
 import {
   FALLBACK_NATIVE_HAIR_REFERENCE_NODE,
   HAIR_REFERENCE_SETTINGS,
@@ -473,9 +474,11 @@ export function isLegacyAssetHair(styleId) {
 export async function updateLegacyHair(instance, custom, renderer) {
   const headBone = targetHeadBone(instance);
   if (!headBone) return false;
-  const styleId = custom.modularHair;
+  const covering=ORIGINAL_HEADWEAR.some(h=>h.id===custom.hat);
+  const styleId=covering?custom.hat:custom.hat&&custom.hat!=='none'?'none':custom.modularHair;
+  const tint=covering?(variantFor(custom.hat,custom.hatTexture)?.swatch||'#222329'):'#'+colorForHair(custom).getHexString();
   const fitKey = socketMetricKey(custom);
-  const desiredKey = isLegacyAssetHair(styleId) ? `${styleId}:${custom.hairColor || 'jet'}:${fitKey}:rig-space-v5` : 'none';
+  const desiredKey = (covering||isLegacyAssetHair(styleId)) ? `${styleId}:${tint}:${custom.hairColor}:${fitKey}:rig-space-v6` : 'none';
   const layer = attachmentLayer(instance);
   const existing = findNamed(layer, 'ZW_ExternalHairMount');
 
@@ -496,8 +499,10 @@ export async function updateLegacyHair(instance, custom, renderer) {
     if(!HAIR_GLTF[styleId]){
       const metrics=bodySockets(instance,custom);
       const mount=new THREE.Group();mount.name='ZW_ExternalHairMount';mount.userData.zwAttachment='hair';mount.userData.zwItemId=styleId;
-      const mesh=buildHair(styleId,'#'+colorForHair(custom).getHexString());
-      const scale=Math.max(.08,Math.min(3,metrics.headSize.x/.52));mesh.scale.setScalar(scale);
+      const mesh=buildHair(styleId,tint);
+      if(styleId==='kippah')mesh.add(buildHair('buzz-cut','#'+colorForHair(custom).getHexString()));
+      const scale=Math.max(.08,Math.min(3,metrics.headSize.x/.52));
+      mesh.scale.set(scale,Math.max(scale*.82,Math.min(scale*1.22,metrics.headSize.y/.60)),Math.max(scale*.85,Math.min(scale*1.25,metrics.headSize.z/.52)));
       captureAnchorRest(instance,mount,headBone,'head');
       mount.userData.zwAnchorOffset=metrics.headCenter.clone().sub(mount.position).toArray();
       mount.add(mesh);layer.add(mount);instance.externalHairKey=desiredKey;updateAttachmentTransforms(instance);return true;
