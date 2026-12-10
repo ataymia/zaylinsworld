@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict';
 import {ROADS,SITES,HERO_SITES,PARKS,validatePlan,walkable,onRoad,door,sidewalkSegments,TRAFFIC_ROUTES} from '../src/config/casinoStripPlan.js';
 import * as L from '../src/runtime/CasinoStripLife.js';
+import {CASINO_KEYS,RESERVED_GAME_KEYS,pedestrianPlan,pedestrianPose,trafficPlan,trafficPose} from '../src/config/casinoStripPopulation.js';
+import {readFileSync} from 'node:fs';
+assert.equal(CASINO_KEYS.n,'map');assert.equal(CASINO_KEYS.v,'camera');
+assert.equal(RESERVED_GAME_KEYS.m,'monster mode');assert.equal(RESERVED_GAME_KEYS.c,'wardrobe');
+for(const key of Object.keys(RESERVED_GAME_KEYS))assert(!Object.hasOwn(CASINO_KEYS,key),'reassigned '+key);
+assert(!Object.values(CASINO_KEYS).some(a=>['lighting','rotate','destinations'].includes(a)));
+const visitors=pedestrianPlan(),vehicles=trafficPlan();
+assert(visitors.length>=900);assert(vehicles.length>=500);
+assert.equal(new Set(visitors.map(n=>n.id)).size,visitors.length);
+assert.equal(new Set(vehicles.map(n=>n.id)).size,vehicles.length);
+for(const n of visitors){const p=pedestrianPose(n);assert(walkable(p.x,p.z,.4)&&!onRoad(p.x,p.z,.3),'pedestrian placement '+n.id);}
+for(const n of vehicles){const p=trafficPose(n);assert(onRoad(p.x,p.z,-.5),'traffic placement '+n.id);}
+const strip=vehicles.filter(n=>n.route.id==='strip');assert(strip.length>=300);assert.equal(new Set(strip.map(n=>n.lane)).size,2);
+const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+assert(main.includes("if (k === 'm')")&&main.includes("toggleMonsterMode()"));
+assert(main.includes("if (k === 'n')")&&main.includes("minimap.toggleExpand()"));
+const html=readFileSync(new URL('../casino-strip.html',import.meta.url),'utf8');
+assert(html.includes('Map (N)')&&!html.includes('N lighting')&&!html.includes('M map')&&!html.includes('C camera'));
+
 assert.equal(ROADS.length,15);assert.equal(HERO_SITES.length,24);assert(SITES.length>=450);assert.deepEqual(validatePlan(),[]);
 assert.equal(new Set(SITES.map(s=>s.id)).size,SITES.length);
 // The entertainment corridors must remain metropolitan, not low-rise sprawl.
