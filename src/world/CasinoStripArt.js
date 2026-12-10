@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {ROADS,SITES,HERO_SITES,PARKS,PALETTE,door,onRoad,inside,walkable,BOUNDS} from '../config/casinoStripPlan.js';
+import {ROADS,SITES,HERO_SITES,PARKS,PALETTE,door,onRoad,inside,walkable,BOUNDS,entryPath} from '../config/casinoStripPlan.js';
 const mats=new Map();
 const M=(color,emissive=false)=>{const key=color+emissive;if(!mats.has(key))mats.set(key,new THREE.MeshStandardMaterial({color,roughness:.78,metalness:0.08,...(emissive?{emissive:color,emissiveIntensity:1.2}:{})}));return mats.get(key);};
 const C={road:M(PALETTE.road),walk:M('#a5a0a1'),ground:M('#71675b'),glass:M('#26394c'),light:M('#f6db9a',true),dark:M('#282638'),cream:M(PALETTE.cream),cyan:M(PALETTE.cyan,true),pink:M(PALETTE.magenta,true),gold:M(PALETTE.gold,true),navy:M(PALETTE.navy),green:M('#5a755d'),metal:M('#555967'),white:M('#e5e0cf')};
@@ -55,6 +55,13 @@ export async function buildCasinoStrip(scene){const group=new THREE.Group();grou
  for(const p of PARKS){box(publicSpace,p.x,.05,p.z,p.w,.2,p.d,C.green);box(publicSpace,p.x,.18,p.z,p.w*.7,.12,3,C.walk);box(publicSpace,p.x,.18,p.z,3,.12,p.d*.7,C.walk);for(const dx of [-1,1])for(const dz of [-1,1])tree(publicSpace,p.x+dx*p.w*.33,p.z+dz*p.d*.33);cylinder(publicSpace,p.x,.35,p.z,8,.7,C.cream);cylinder(publicSpace,p.x,.73,p.z,7,.1,C.cyan);cylinder(publicSpace,p.x,2,p.z,1.3,3,C.gold,.65);}
  // Welcome arch supports are outside the roadway; overhead spans are intentional.
  for(const x of [-20,20])box(publicSpace,x,9,1140,4,18,4,C.navy);box(publicSpace,0,19,1140,44,3,4,C.gold);label(publicSpace,'WELCOME TO CASINO STRIP',0,19,1142.1,40,3.2);
+ for(const s of SITES){const walk=entryPath(s);if(walk)strip(publicSpace,[walk.a.x,walk.a.z],[walk.b.x,walk.b.z],3,.14,C.walk);}
+ // Signal posts and crossing stripes at actual Strip intersections. Posts are
+ // screened against every roadway, not scattered down the centerline.
+ for(const [x,z] of [[0,940],[-18,360],[0,100],[26,-510],[26,-850]]){
+  for(const side of [-1,1]){const px=x+side*15,pz=z+22;if(!onRoad(px,pz,1)&&walkable(px,pz,1)){cylinder(publicSpace,px,2.6,pz,.15,5.2,C.metal,.15,10);box(publicSpace,px,5.1,pz,.7,1.55,.6,C.dark);for(let i=0;i<3;i++)box(publicSpace,px,4.6+i*.46,pz+.32,.31,.31,.12,[C.green,C.gold,M('#ba383e',true)][i]);}}
+  for(let i=-5;i<=5;i++)box(publicSpace,x+i*1.8,.15,z+22,1.1,.035,3.4,C.white);
+ }
  for(const s of HERO_SITES){const p=door(s);const yaw=yawFor[s.face];const dx=Math.sin(yaw),dz=Math.cos(yaw);box(publicSpace,p.x+dx*2,.12,p.z+dz*2,5,.12,5,C.walk);}
  bake(publicSpace);
  const loader=new GLTFLoader(),base=new URL('./assets/models/generated/casino-strip/',document.baseURI).href;
