@@ -44,3 +44,5 @@ for(const v of HARBOR_BOARDABLE_BOATS){
 }
 const save=JSON.parse(JSON.stringify(harbor));assert.equal(boardHarborBoat(save,{boatId:HARBOR_BOARDABLE_BOATS[0].id}).ok,true);assert.equal(ensureBoatState(save).owned,true);
 console.log('Retail ownership and Harbor fleet regression checks passed.');
+
+await import('./check-wearable-rig.mjs');
