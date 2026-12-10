@@ -4,12 +4,23 @@ import {retailStock,buyAndEquipRetail,RETAIL_GROUPS,RETAIL_SLOTS} from '../src/r
 import {HARBOR_BOARDABLE_BOATS,boardHarborBoat,dockHarborBoat,ensureBoatState,stepHarborBoat,requestHarborBoatRescue,boatObstructed} from '../src/runtime/HarborBoatLife.js';
 const items=[...new Map(Object.keys(RETAIL_GROUPS).flatMap(retailStock).map(v=>[v.id,v])).values()];
 assert(items.length>=389);assert(ORIGINAL_HAIR_IDS.length>=32);
-assert(PLAYER_AVATAR_CATALOG.slots.hair.length>=40);
+// A count of selectable hairstyles is not evidence of visual quality.
+// Keep unreleased IDs and saved intent without exposing broken geometry.
+assert.equal(PLAYER_AVATAR_CATALOG.slots.hair.length,8);
+assert.equal(PLAYER_AVATAR_CATALOG.slots.hat.length,3);
 assert(ORIGINAL_HEADWEAR.length>=8);
+for(const id of ORIGINAL_HAIR_IDS){
+ const c=ensurePlayerCustom({modularHair:id,retailUnlocks:['tshirt:retail-sage']});
+ assert.equal(c.modularHair,'crew-cut');
+ assert.equal(c.pendingHairReview,id);
+ assert(c.retailUnlocks.includes('tshirt:retail-sage'));
+ assert(!PLAYER_AVATAR_CATALOG.slots.hair.some(h=>h.id===id));
+}
 for(const h of ORIGINAL_HEADWEAR)for(const v of PLAYER_AVATAR_CATALOG.variants[h.id]){
  const c=ensurePlayerCustom({hat:h.id,hatTexture:v.id});
- assert.equal(c.hat,h.id);assert.equal(c.hatTexture,v.id);
- assert.equal(ensurePlayerCustom(JSON.parse(JSON.stringify(c))).hatTexture,v.id);
+ assert.equal(c.hat,'none');
+ assert.deepEqual(c.pendingHeadwearReview,{id:h.id,color:v.id});
+ assert.deepEqual(ensurePlayerCustom(JSON.parse(JSON.stringify(c))).pendingHeadwearReview,{id:h.id,color:v.id});
 }
 for(const item of items){
  const [slot,texture]=RETAIL_SLOTS[item.group];
