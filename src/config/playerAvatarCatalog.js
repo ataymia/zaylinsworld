@@ -16,6 +16,15 @@ const variant = (id, name, path, swatch = null) => Object.freeze({
   id, name, path: PLAYER_TEXTURE_ROOT + path, swatch,
 });
 
+export const ORIGINAL_HEADWEAR=Object.freeze([
+ ['kippah','Kippah'],['turban','Turban'],['patka','Patka'],['hijab','Hijab'],
+ ['headscarf','Headscarf'],['headwrap','Headwrap'],['bucket-hat','Bucket Hat'],['wide-brim-hat','Wide-Brim Hat'],
+].map(([id,name])=>Object.freeze({id,name,source:'original-headwear'})));
+const headwearColors=()=>Object.freeze([
+ {id:'black',name:'Black',swatch:'#222329'}, {id:'navy',name:'Navy',swatch:'#283d62'},
+ {id:'cream',name:'Cream',swatch:'#e7dfca'}, {id:'sage',name:'Sage',swatch:'#7d967e'},
+ {id:'burgundy',name:'Burgundy',swatch:'#73364b'}, {id:'white',name:'White',swatch:'#f3f0e8'},
+].map(Object.freeze));
 export const ORIGINAL_HAIR_IDS=Object.freeze(HAIRSTYLES.filter(h=>!HAIR_GLTF[h.id]).map(h=>h.id));
 const originalHair=HAIRSTYLES.filter(h=>ORIGINAL_HAIR_IDS.includes(h.id)).map(h=>item(h.id,h.name,{source:'original-head-mesh'}));
 const retailVariant=(id,name,path,swatch,price)=>Object.freeze({...variant(id,name,path,swatch),tint:swatch,price,retail:true});
@@ -72,6 +81,7 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       item('none', 'No Hat'),
       item('beanie', 'Beanie', { node: 'ZW_Hat_Beanie' }),
       item('baseball-cap', 'Baseball Cap', { node: 'ZW_Hat_BaseballCap' }),
+      ...ORIGINAL_HEADWEAR.map(h=>item(h.id,h.name,{source:h.source})),
     ]),
     glasses: Object.freeze([
       item('none', 'No Glasses'),
@@ -156,6 +166,7 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
     'suit-jacket':Object.freeze([tailoredVariant('navy','Navy Suit Jacket','#26364b',180),tailoredVariant('charcoal','Charcoal Suit Jacket','#383a40',180)]),
     'tailored-slacks':Object.freeze([tailoredVariant('navy','Navy Slacks','#26364b',95),tailoredVariant('charcoal','Charcoal Slacks','#383a40',95)]),
     'dress-shoes':Object.freeze([tailoredVariant('black','Black Dress Shoes','#241e1b',90),tailoredVariant('brown','Brown Dress Shoes','#563b2a',90)]),
+    ...Object.fromEntries(ORIGINAL_HEADWEAR.map(h=>[h.id,headwearColors()])),
     beanie: Object.freeze([
       variant('black', 'Black', 'beanie/beanie-black.webp', '#151515'),
       variant('white', 'White', 'beanie/beanie-white.webp', '#ededed'),
@@ -268,11 +279,11 @@ export function ensurePlayerCustom(custom = {}) {
 
   if (!hasItem('facialHair', out.facialHair)) out.facialHair = PLAYER_CUSTOM_DEFAULTS.facialHair;
   if (!hasItem('top', out.modularTop)) out.modularTop = PLAYER_CUSTOM_DEFAULTS.modularTop;
-  if (!hasVariant(out.modularTop, out.topTexture)) out.topTexture = PLAYER_CUSTOM_DEFAULTS.topTexture;
+  if (!hasVariant(out.modularTop, out.topTexture)) out.topTexture = PLAYER_AVATAR_CATALOG.variants[out.modularTop][0].id;
   if (!hasItem('bottom', out.modularBottom)) out.modularBottom = PLAYER_CUSTOM_DEFAULTS.modularBottom;
-  if (!hasVariant(out.modularBottom, out.bottomTexture)) out.bottomTexture = PLAYER_CUSTOM_DEFAULTS.bottomTexture;
+  if (!hasVariant(out.modularBottom, out.bottomTexture)) out.bottomTexture = PLAYER_AVATAR_CATALOG.variants[out.modularBottom][0].id;
   if (!hasItem('shoes', out.modularShoes)) out.modularShoes = PLAYER_CUSTOM_DEFAULTS.modularShoes;
-  if (!hasVariant(out.modularShoes, out.shoesTexture)) out.shoesTexture = PLAYER_CUSTOM_DEFAULTS.shoesTexture;
+  if (!hasVariant(out.modularShoes, out.shoesTexture)) out.shoesTexture = PLAYER_AVATAR_CATALOG.variants[out.modularShoes][0].id;
   out.retailUnlocks=Array.isArray(out.retailUnlocks)?[...new Set(out.retailUnlocks.filter(v=>typeof v==='string'))]:[];
   for(const [slot,texture] of [['modularTop','topTexture'],['modularBottom','bottomTexture'],['modularShoes','shoesTexture']]){
     const entry=variantFor(out[slot],out[texture]);
