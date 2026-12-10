@@ -12,6 +12,11 @@ export function planHarborFrontage({roads,highway,reserved=[],pedestrians=[],shi
   'seaglass-crescent':{district:'seaglass-homes',type:'townhouse',step:27,setback:18,w:18,d:15,h:12},
   'oyster-court':{district:'oyster-court-homes',type:'cottage',step:25,setback:17,w:16,d:13,h:10},
   'driftwood-court':{district:'driftwood-court-homes',type:'cottage',step:25,setback:17,w:16,d:13,h:10},
+  'gull-court':{district:'gull-court-homes',type:'cottage',step:24,setback:17,w:17,d:13,h:10},
+  'cedar-bend':{district:'cedar-bend-homes',type:'cottage',step:24,setback:16,w:16,d:13,h:10},
+  'saltmarsh-lane':{district:'saltmarsh-village',type:'townhouse',step:25,setback:17,w:18,d:15,h:13},
+  'quayside-court':{district:'quayside-homes',type:'townhouse',step:26,setback:18,w:19,d:15,h:13},
+  'netmakers-court':{district:'netmakers-court-homes',type:'cottage',step:25,setback:17,w:16,d:13,h:10},
  };
  const distance=(x,z,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z;const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a.x-dx*t,z-a.z-dz*t);};
  const roadList=[highway,...roads].filter(Boolean);
