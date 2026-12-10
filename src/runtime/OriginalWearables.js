@@ -30,10 +30,10 @@ function makeGarment(source,style,color){
  const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
  if(!Number.isFinite(size.y)||size.y<=0)return null;
  const torso=/spine|chest|hips|pelvis/,arm=/upperarm|lowerarm|forearm|shoulder|clavicle/,leg=/upperleg|lowerleg|thigh|calf|hips|pelvis/,foot=/foot|toe/,hand=/hand|finger|thumb|index|middle|ring|pinky|little/;
- const scores=Array.from({length:count},(_,i)=>({y:(xyz[i*3+1]-box.min.y)/size.y,t:weightScore(source,i,torso),a:weightScore(source,i,arm),l:weightScore(source,i,leg),f:weightScore(source,i,foot),h:weightScore(source,i,hand)}));
+ const scores=Array.from({length:count},(_,i)=>({y:(xyz[i*3+1]-box.min.y)/size.y,t:weightScore(source,i,torso),a:weightScore(source,i,arm),upper:weightScore(source,i,/upperarm|shoulder|clavicle/),l:weightScore(source,i,leg),f:weightScore(source,i,foot),h:weightScore(source,i,hand)}));
  const byMaterial=[[],[],[],[]],used=new Set(),index=original.index;
  const kind=ORIGINAL_GARMENTS[style],boot=style==='work-boots'||style==='trail-boots';
- const accepts=v=>kind==='top'?((v.y>.43&&v.y<.79&&v.t>.32)||(v.a>.42&&v.h<.42&&(style!=='polo'||v.y>.60))):kind==='bottom'?(v.y>.075&&v.y<.53&&v.l>.35&&v.a<.3):((v.y<(boot?.19:.12)&&v.f>.30)||(boot&&v.y<.19&&v.l>.45));
+ const accepts=v=>kind==='top'?((v.y>.43&&v.y<.79&&v.t>.32)||(v.a>.42&&v.h<.42&&(style!=='polo'||v.upper>.48))):kind==='bottom'?(v.y>.075&&v.y<.53&&v.l>.35&&v.a<.3):((v.y<(boot?.19:.12)&&v.f>.30)||(boot&&v.y<.19&&v.l>.45));
  for(let i=0;i<index.count;i+=3){
   const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)];if(!ids.every(j=>j<count)||ids.filter(j=>accepts(scores[j])).length<2)continue;
   const x=ids.reduce((sum,j)=>sum+xyz[j*3],0)/3-center.x,z=ids.reduce((sum,j)=>sum+xyz[j*3+2],0)/3-center.z,y=ids.reduce((sum,j)=>sum+scores[j].y,0)/3;
