@@ -1,7 +1,7 @@
 name: Character Art Review 001
 on:
   push:
-    branches: ['art/lineup-hair-review']
+    branches: ['art/lineup-hair-review','fix/lineup-v2-chain-visibility']
   workflow_dispatch:
 permissions:
   contents: read
