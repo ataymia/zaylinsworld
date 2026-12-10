@@ -37,8 +37,8 @@ export const HERO_SITES=[
  site('ticket-town','Ticket Town Arcade','arcade','arcade',365,160,150,98,26,'north','arcade','Jules Vega','building_ticket_town_arcade_exterior_v01'),
  site('prize-pavilion','Prize Pavilion','core','pavilion',150,215,75,55,15,'west','prizes','Maya Chen'),
  site('exchange','Chip & Ticket Exchange','core','retail',-100,-75,66,52,15,'east','exchange','Sam Patel'),
- site('grand-aurora','Grand Aurora Hotel','hotel','hotel',-150,-375,140,120,108,'east','bellhop','Camille Laurent','building_grand_aurora_hotel_exterior_v01'),
- site('starlight-hotel','Starlight Suites','hotel','hotel',175,-685,112,105,83,'west','hotel','Eden Brooks'),
+ site('grand-aurora','Grand Aurora Hotel','hotel','hotel',-150,-375,140,120,168,'east','bellhop','Camille Laurent','building_grand_aurora_hotel_exterior_v01'),
+ site('starlight-hotel','Starlight Suites','hotel','hotel',175,-685,112,105,132,'west','hotel','Eden Brooks'),
  site('showhouse','Strip Showhouse','show','show',-170,-705,155,110,40,'east','cue','Darius Reed','building_strip_showhouse_exterior_v01'),
  site('rehearsal','Rehearsal Hall','show','warehouse',-370,-1010,115,74,20,'south','cue','Riley Torres'),
  site('operations','Service Quarter Operations','service','warehouse',-545,125,130,100,24,'west','repair','Morgan Hayes','building_service_quarter_operations_exterior_v01'),
@@ -65,7 +65,7 @@ export const SITE_RESERVES=[...HERO_SITES,...PARKS];
 export function frontage(){
  const out=[];
  // Residential streets deliberately vary lot width, depth, setbacks and height.
- // No generation on Main Strip, whose landmarks are authored individually.
+ // Main Strip fills the gaps between individually authored landmarks with skyline frontage.
  for(const id of ['strip','gateway','civic','arcade','hotel','studio','backlot','residential','park','lofts','staff','terrace','garden','show','service']){
   const r=ROADS.find(r=>r.id===id);
   for(let i=1;i<r.points.length;i++){
@@ -76,7 +76,13 @@ export function frontage(){
     const face=Math.abs(dz)>Math.abs(dx)?(x>(a[0]+dx*t/len)?'west':'east'):(z>(a[1]+dz*t/len)?'north':'south');
     const commercial=['strip','gateway','civic','arcade','hotel','studio','backlot'].includes(id);
     const kind=id==='service'||id==='backlot'?'warehouse':commercial?(k%3===0?'apartment':'retail'):id==='show'||id==='terrace'?'apartment':k%4===0?'apartment':'townhome';
-    const s={id:'lot-'+id+'-'+i+'-'+k+'-'+side,name:kind==='warehouse'?'Service workshop':kind==='apartment'?'City apartments':kind==='retail'?'Strip storefront':'Lantern townhome',district:id,kind,x,z,w,d,h:kind==='apartment'?15+(k%4)*5:kind==='warehouse'?9:kind==='retail'?8+(k%3)*3:8+(k%2)*3,face};
+    const skyline=['strip','hotel','studio','arcade'].includes(id)&&Math.abs(z)<900;
+    const tower=skyline&&(k%3!==1);
+    const style=tower?'apartment':kind;
+    const h=tower?38+((k*17+i*23+(side===1?19:0))%62):skyline?16+(k%4)*5:kind==='apartment'?15+(k%4)*5:kind==='warehouse'?9:kind==='retail'?8+(k%3)*3:8+(k%2)*3;
+    const names=['Velvet','Mirage','Moonbeam','Prism','Silver','Electric','Golden','Nova'];
+    const suffix=style==='apartment'?' Towers':style==='retail'?[' Eats',' Arcade',' Market',' Gifts'][k%4]:'';
+    const s={id:'lot-'+id+'-'+i+'-'+k+'-'+side,name:skyline?names[(k+i+(side===1?3:0))%names.length]+suffix:kind==='warehouse'?'Service workshop':kind==='apartment'?'City apartments':kind==='retail'?'Strip storefront':'Lantern townhome',district:id,kind:style,x,z,w,d,h,face,skyline};
     if(Math.abs(x)+w/2>BOUNDS.x-30||Math.abs(z)+d/2>BOUNDS.z-30||!roadClear(s)||[...SITE_RESERVES,...out].some(v=>overlap(s,v,7)))continue;
     out.push(s);
    }
