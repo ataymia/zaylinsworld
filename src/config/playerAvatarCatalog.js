@@ -11,7 +11,7 @@ import { PLAYER_SKIN_TONES } from './skinPalette.js';
 export const PLAYER_MODEL_URL = './assets/models/characters/player/sunbox-male-free.glb';
 export const PLAYER_TEXTURE_ROOT = './assets/models/characters/player/sunbox-male-free/textures/';
 
-const item = (id, name, extra = {}) => Object.freeze({ id, name, owned: true, ...extra });
+const item = (id, name, extra = {}) => Object.freeze({ id, name, owned: !extra.retail, ...extra });
 const variant = (id, name, path, swatch = null) => Object.freeze({
   id, name, path: PLAYER_TEXTURE_ROOT + path, swatch,
 });
@@ -44,7 +44,7 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
   }),
   bases: Object.freeze([
     item('sunbox-male-free', 'Male Base', { modelUrl: PLAYER_MODEL_URL, status: 'available' }),
-    item('future-base', 'More Bases', { status: 'coming-soon', disabled: true }),
+    item('female-base', 'Female Base (in development)', { status: 'coming-soon', disabled: true, owned: false }),
   ]),
   skinTones: PLAYER_SKIN_TONES,
   jewelry: JEWELRY,
@@ -71,6 +71,9 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       item('fleece-jacket','Trail Fleece',{source:'original-skinned-mesh',retail:true}),
       item('puffer-jacket','Summit Puffer',{source:'original-skinned-mesh',retail:true}),
       item('track-jacket','Sprint Track Jacket',{source:'original-skinned-mesh',retail:true}),
+      item('denim-jacket','Denim Jacket',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('bomber-jacket','Varsity Bomber',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('crew-sweater','Crewneck Sweater',{source:'original-skinned-mesh',retail:true,owned:false}),
     ]),
     bottom: Object.freeze([
       item('jeans', 'Jeans', { node: 'ZW_Bottom_Jeans' }),
@@ -78,6 +81,8 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       item('tailored-slacks','Tailored Slacks',{source:'original-skinned-mesh',retail:true}),
       item('chinos','Tailored Chinos',{source:'original-skinned-mesh',retail:true}),
       item('track-pants','Sprint Track Pants',{source:'original-skinned-mesh',retail:true}),
+      item('cargo-pants','Utility Cargo Pants',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('wide-leg','Wide-Leg Trousers',{source:'original-skinned-mesh',retail:true,owned:false}),
     ]),
     shoes: Object.freeze([
       item('basketball', 'Basketball Shoes', { node: 'ZW_Shoes_Basketball' }),
@@ -86,6 +91,17 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
       item('work-boots','Wheat Work Boots',{source:'original-skinned-mesh',retail:true}),
       item('trail-boots','Trail Hiking Boots',{source:'original-skinned-mesh',retail:true}),
       item('runner-shoes','Velocity Runners',{source:'original-skinned-mesh',retail:true}),
+      item('court-low','Classic Court Low',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('court-high','Classic Court High',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('air-retro','Airwave Retro 90',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('air-bubble','Airwave Bubble 97',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('air-knit','Airwave Knit 270',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('skate-slipon','Boardwalk Slip-On',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('penny-loafer','Penny Loafers',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('oxford-shoes','Oxford Dress Shoes',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('chelsea-boots','Chelsea Ankle Boots',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('ballet-flats','Ballet Flats',{source:'original-skinned-mesh',retail:true,owned:false}),
+      item('platform-sneakers','Platform Sneakers',{source:'original-skinned-mesh',retail:true,owned:false}),
     ]),
     hat: Object.freeze([
       item('none', 'No Hat'),
@@ -186,6 +202,22 @@ export const PLAYER_AVATAR_CATALOG = Object.freeze({
     'work-boots':Object.freeze([tailoredVariant('wheat','Wheat Work Boots · Wheat Nubuck','#c08a4a',140),tailoredVariant('black','Wheat Work Boots · Black','#292a29',140),tailoredVariant('brown','Wheat Work Boots · Dark Brown','#60402d',140)]),
     'trail-boots':Object.freeze([tailoredVariant('olive','Trail Hiking Boots · Olive','#6b755c',135),tailoredVariant('sand','Trail Hiking Boots · Sand','#a58d6e',135),tailoredVariant('black','Trail Hiking Boots · Black','#292c31',135)]),
     'runner-shoes':Object.freeze([tailoredVariant('white','Velocity Runners · White / Slate','#e5e6e1',110),tailoredVariant('red','Velocity Runners · Crimson','#ba3d43',110),tailoredVariant('mint','Velocity Runners · Mint','#79aa9e',110)]),
+    'court-low':Object.freeze([tailoredVariant('white','Classic Court Low · Triple White','#eae9e3',105),tailoredVariant('black','Classic Court Low · Onyx','#252629',105),tailoredVariant('cream','Classic Court Low · Cream / Gum','#cbb697',105)]),
+    'court-high':Object.freeze([tailoredVariant('white','Classic Court High · White / Navy','#eae9e3',135),tailoredVariant('red','Classic Court High · Varsity Red','#ad3544',135),tailoredVariant('black','Classic Court High · Black / Gum','#272727',135)]),
+    'air-retro':Object.freeze([tailoredVariant('white','Airwave Retro 90 · Ice / White','#dce5e8',155),tailoredVariant('red','Airwave Retro 90 · Infrared','#b83a49',155),tailoredVariant('gray','Airwave Retro 90 · Wolf Gray','#797d85',155)]),
+    'air-bubble':Object.freeze([tailoredVariant('silver','Airwave Bubble 97 · Silver / Slate','#abb3c0',185),tailoredVariant('black','Airwave Bubble 97 · Triple Black','#22252b',185),tailoredVariant('teal','Airwave Bubble 97 · Deep Teal','#3a787a',185)]),
+    'air-knit':Object.freeze([tailoredVariant('cream','Airwave Knit 270 · Sandstone','#c5bba7',170),tailoredVariant('blue','Airwave Knit 270 · Ocean Blue','#416b9c',170),tailoredVariant('black','Airwave Knit 270 · Onyx','#222329',170)]),
+    'skate-slipon':Object.freeze([tailoredVariant('black','Boardwalk Slip-On · Black','#27282b',70),tailoredVariant('cream','Boardwalk Slip-On · Canvas Cream','#dfd5c4',70),tailoredVariant('navy','Boardwalk Slip-On · Navy','#2c3c56',70)]),
+    'penny-loafer':Object.freeze([tailoredVariant('brown','Penny Loafers · Cognac','#855334',115),tailoredVariant('black','Penny Loafers · Black Leather','#272322',115),tailoredVariant('wine','Penny Loafers · Oxblood','#63313a',115)]),
+    'oxford-shoes':Object.freeze([tailoredVariant('black','Oxford Dress Shoes · Black Leather','#262526',145),tailoredVariant('brown','Oxford Dress Shoes · Dark Brown','#4c3024',145),tailoredVariant('tan','Oxford Dress Shoes · Cognac','#9b6440',145)]),
+    'chelsea-boots':Object.freeze([tailoredVariant('black','Chelsea Ankle Boots · Black','#292625',145),tailoredVariant('brown','Chelsea Ankle Boots · Brown Suede','#79543b',145),tailoredVariant('sand','Chelsea Ankle Boots · Sand','#b89e82',145)]),
+    'ballet-flats':Object.freeze([tailoredVariant('black','Ballet Flats · Black','#252527',65),tailoredVariant('rose','Ballet Flats · Dusty Rose','#bc8290',65),tailoredVariant('cream','Ballet Flats · Cream','#e2d8cb',65)]),
+    'platform-sneakers':Object.freeze([tailoredVariant('white','Platform Sneakers · White','#e9e6df',115),tailoredVariant('pink','Platform Sneakers · Blush','#c98f9b',115),tailoredVariant('black','Platform Sneakers · Black','#232428',115)]),
+    'denim-jacket':Object.freeze([tailoredVariant('blue','Denim Jacket · Washed Blue','#54708c',110),tailoredVariant('black','Denim Jacket · Black Denim','#32353c',110),tailoredVariant('light','Denim Jacket · Light Wash','#9db3c7',110)]),
+    'bomber-jacket':Object.freeze([tailoredVariant('green','Varsity Bomber · Forest / Cream','#3a5b49',130),tailoredVariant('navy','Varsity Bomber · Navy / Cream','#263b59',130),tailoredVariant('red','Varsity Bomber · Burgundy','#793647',130)]),
+    'crew-sweater':Object.freeze([tailoredVariant('cream','Crewneck Sweater · Oatmeal','#d4c5ae',85),tailoredVariant('blue','Crewneck Sweater · Slate Blue','#536a85',85),tailoredVariant('gray','Crewneck Sweater · Heather Gray','#81838a',85)]),
+    'cargo-pants':Object.freeze([tailoredVariant('olive','Utility Cargo Pants · Olive','#637051',95),tailoredVariant('black','Utility Cargo Pants · Black','#303133',95),tailoredVariant('sand','Utility Cargo Pants · Sand','#b7a281',95)]),
+    'wide-leg':Object.freeze([tailoredVariant('black','Wide-Leg Trousers · Black','#2c2a2c',95),tailoredVariant('cream','Wide-Leg Trousers · Cream','#e1d9c8',95),tailoredVariant('navy','Wide-Leg Trousers · Navy','#293952',95)]),
     ...Object.fromEntries(ORIGINAL_HEADWEAR.map(h=>[h.id,headwearColors()])),
     beanie: Object.freeze([
       variant('black', 'Black', 'beanie/beanie-black.webp', '#151515'),
@@ -284,7 +316,7 @@ export function ensurePlayerCustom(custom = {}) {
   if (!Number.isFinite(out.bodyMuscle)) out.bodyMuscle = oldBody.bodyMuscle;
   if (!Number.isFinite(out.nailsLength)) out.nailsLength = PLAYER_CUSTOM_DEFAULTS.nailsLength;
   if (!Number.isFinite(out.nailsCurve)) out.nailsCurve = PLAYER_CUSTOM_DEFAULTS.nailsCurve;
-  if (!out.avatarBase) out.avatarBase = PLAYER_CUSTOM_DEFAULTS.avatarBase;
+  if (!PLAYER_AVATAR_CATALOG.bases.some(base=>base.id===out.avatarBase&&!base.disabled)) out.avatarBase=PLAYER_CUSTOM_DEFAULTS.avatarBase;
   if (!hasVariant('eyes', out.eyeTexture)) out.eyeTexture = PLAYER_CUSTOM_DEFAULTS.eyeTexture;
   if (!hasVariant('eyelashes', out.eyelashTexture)) out.eyelashTexture = PLAYER_CUSTOM_DEFAULTS.eyelashTexture;
 
@@ -352,7 +384,8 @@ export function clonePlayerAppearance(custom = {}) {
 
 export function applyPlayerAppearance(target, appearance) {
   if (!target || !appearance) return target;
-  const unlocks=[...new Set([...(target.retailUnlocks||[]),...(appearance.retailUnlocks||[])])];
+  // A saved outfit is an appearance, never an entitlement or purchase receipt.
+  const unlocks=[...ensurePlayerCustom(target).retailUnlocks];
   Object.assign(target, appearance, { retailUnlocks:unlocks,faceMorphs: { ...(appearance.faceMorphs || {}) } });
   return ensurePlayerCustom(target);
 }
