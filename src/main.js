@@ -5515,7 +5515,7 @@ function openSafe() {
   });
 }
 function openClothingShop(category='tops') {
-  const tabs=[{id:'tops',label:'Streetwear'},{id:'bottoms',label:'Bottoms'},{id:'shoes',label:'Shoes'},{id:'formal',label:'Formalwear'}];
+  const tabs=[{id:'tops',label:'Streetwear'},{id:'bottoms',label:'Bottoms'},{id:'shoes',label:'Shoes'},{id:'formal',label:'Formalwear'},{id:'outdoor',label:'Outdoor'},{id:'athletic',label:'Athletic'}];
   tabs.sort((a,b)=>Number(b.id===category)-Number(a.id===category));
   const slots=RETAIL_SLOTS;
   const owned=()=>ensurePlayerCustom(state.custom).retailUnlocks;
