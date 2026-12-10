@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadModel } from './assets.js';
 import { loadingManager, trackLoadingFetch } from './loader.js';
+import {buildLineupHair,disposeLineupHair} from './characterArt/LineupHair.js';
+import {HAIR_COLORS} from './avatar.js';
 import {applyOriginalWearables,removeOriginalWearables} from './runtime/OriginalWearables.js';
 import {
   PLAYER_AVATAR_CATALOG,
@@ -398,6 +400,21 @@ function findRig(root) {
   return { bones, anchors };
 }
 
+function clearReviewedHair(instance) {
+  disposeLineupHair(instance.reviewedHair);
+  instance.reviewedHair=null;
+}
+function applyReviewedHair(instance,custom) {
+  if(custom.modularHair!=='lineup'||(custom.hat&&custom.hat!=='none'))return;
+  const color=HAIR_COLORS.find(h=>h.id===custom.hairColor)?.color||'#20140d';
+  try {instance.reviewedHair=buildLineupHair(instance,color);}
+  catch(error) {
+    console.warn('[lineup] native crop fallback',error);
+    const native=instance.model.getObjectByName('ZW_Hair_CloseCrop');
+    if(native)native.visible=true;
+  }
+}
+
 export async function createModularPlayerVisual(customInput, renderer, options = {}) {
   const custom = ensurePlayerCustom(customInput || {});
   const loaded = await loadModel(options.modelUrl || PLAYER_MODEL_URL, renderer);
@@ -437,6 +454,7 @@ export async function createModularPlayerVisual(customInput, renderer, options =
   if (!instance.normalized) return null;
   applyOriginalWearables(instance,custom);
   await updateModularAttachments(instance, custom, renderer);
+  applyReviewedHair(instance,custom);
   return instance;
 }
 
@@ -445,6 +463,7 @@ export async function updateModularPlayerVisual(instance, customInput, renderer)
   const token = ++instance.updateToken;
   const custom = ensurePlayerCustom(customInput || {});
   instance.custom = custom;
+  clearReviewedHair(instance);
   removeOriginalWearables(instance.model);
   setSlotVisibility(instance.model, custom);
   applyMorphs(instance.model, custom);
@@ -459,7 +478,9 @@ export async function updateModularPlayerVisual(instance, customInput, renderer)
   }
   applyOriginalWearables(instance,custom);
   await updateModularAttachments(instance, custom, renderer);
-  return token === instance.updateToken;
+  if(token!==instance.updateToken)return false;
+  applyReviewedHair(instance,custom);
+  return true;
 }
 
 export function tickModularPlayerVisual(instance, elapsed) {
@@ -473,6 +494,7 @@ export function tickModularPlayerVisual(instance, elapsed) {
 
 export function disposeModularPlayerVisual(instance) {
   if (!instance?.group) return;
+  clearReviewedHair(instance);
   disposeModularAttachments(instance);
   removeOriginalWearables(instance.model);
   instance.group.traverse((node) => {
