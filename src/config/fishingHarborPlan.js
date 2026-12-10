@@ -173,7 +173,7 @@ export function headlandContains(point,padding=0){
  return inside;
 }
 export function onHarborPier(point) {
- return !!point && (onHarborFingerDock(point) || (point.z<=-2730 && point.z>=-3110
+ return !!point && ((Math.abs(point.x-690)<=9&&point.z>=-2824&&point.z<=-2750)||onHarborFingerDock(point) || (point.z<=-2730 && point.z>=-3110
    && [-330,120,490].some(x=>Math.abs(point.x-x)<=9.5)));
 }
 // Non-pier ocean is visible but not walkable/drivable: stay on solid land/deck.
