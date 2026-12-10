@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {ensurePlayerCustom,ORIGINAL_HAIR_IDS,ORIGINAL_HEADWEAR,PLAYER_AVATAR_CATALOG,applyPlayerAppearance} from '../src/config/playerAvatarCatalog.js';
+import {ensurePlayerCustom,ORIGINAL_HAIR_IDS,ORIGINAL_HEADWEAR,PLAYER_AVATAR_CATALOG,WARDROBE_PALETTES,applyPlayerAppearance} from '../src/config/playerAvatarCatalog.js';
 import {retailStock,buyAndEquipRetail,RETAIL_GROUPS,RETAIL_SLOTS} from '../src/runtime/ClothingRetail.js';
 import {HARBOR_BOARDABLE_BOATS,boardHarborBoat,dockHarborBoat,ensureBoatState,stepHarborBoat,requestHarborBoatRescue,boatObstructed} from '../src/runtime/HarborBoatLife.js';
 const items=[...new Map(Object.keys(RETAIL_GROUPS).flatMap(retailStock).map(v=>[v.id,v])).values()];
-assert(items.length>=97);assert(ORIGINAL_HAIR_IDS.length>=32);
+assert(items.length>=389);assert(ORIGINAL_HAIR_IDS.length>=32);
 assert(PLAYER_AVATAR_CATALOG.slots.hair.length>=40);
 assert(ORIGINAL_HEADWEAR.length>=8);
 for(const h of ORIGINAL_HEADWEAR)for(const v of PLAYER_AVATAR_CATALOG.variants[h.id]){
@@ -19,6 +19,17 @@ for(const item of items){
  const reload=ensurePlayerCustom(JSON.parse(JSON.stringify(player.custom)));
  assert.equal(reload[slot],item.group);assert.equal(reload[texture],item.variant);
  assert(buyAndEquipRetail({money:0,custom:reload},item.id).ok);
+}
+const garmentColors=slot=>new Set(PLAYER_AVATAR_CATALOG.slots[slot].flatMap(g=>PLAYER_AVATAR_CATALOG.variants[g.id].flatMap(v=>[v.swatch,v.accent].filter(Boolean))));
+const topColors=garmentColors('top'),bottomColors=garmentColors('bottom');
+for(const shoe of retailStock('shoes'))for(const color of [shoe.swatch,shoe.accent].filter(Boolean)){
+ assert(topColors.has(color),'missing matching top for '+shoe.id+' '+color);
+ assert(bottomColors.has(color),'missing matching bottom for '+shoe.id+' '+color);
+}
+assert.equal(retailStock('graphics').length,20);
+for(const p of WARDROBE_PALETTES){
+ assert(retailStock('shoes').some(v=>v.collection===p.id&&v.swatch===p.primary&&v.accent===p.accent));
+ assert(retailStock('graphics').some(v=>v.collection===p.id&&v.print));
 }
 const starter=ensurePlayerCustom({});
 assert.equal(starter.retailUnlocks.length,0,'new players start with no paid items');
