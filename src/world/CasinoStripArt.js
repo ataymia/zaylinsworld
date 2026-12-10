@@ -24,11 +24,11 @@ function building(s){const g=new THREE.Group();g.name=s.id;g.position.set(s.x,0,
  const windowMat=(x,y,side=0)=>{const n=Math.abs(Math.floor(x*7+y*11+seed*13+side*17))%11;return n<7?litWindows[n%3]:C.glass;};
  const stripIdentity=s.skyline||['core','hotel','arcade','show'].includes(s.district);
  const accent=marquee[seed%marquee.length];
- const windowRows=(width,depth,height,step=5,start=5)=>{for(let y=start;y<height-2;y+=step){for(let x=-width/2+3;x<width/2-2;x+=5.5){mass(x,y,depth/2+.13,3.5,Math.min(3.2,step-1),.25,windowMat(x,y));mass(x,y,-depth/2-.13,3.5,Math.min(3.2,step-1),.25,windowMat(x,y,1));}for(let z=-depth/2+3;z<depth/2-2;z+=5.5){mass(-width/2-.13,y,z,.25,Math.min(3.2,step-1),3.5,windowMat(z,y,2));mass(width/2+.13,y,z,.25,Math.min(3.2,step-1),3.5,windowMat(z,y,3));}}};
+ const windowRows=(width,depth,height,step=5,start=5,offsetZ=0)=>{for(let y=start;y<height-2;y+=step){for(let x=-width/2+3;x<width/2-2;x+=5.5){mass(x,y,offsetZ+depth/2+.13,3.5,Math.min(3.2,step-1),.25,windowMat(x,y));mass(x,y,offsetZ-depth/2-.13,3.5,Math.min(3.2,step-1),.25,windowMat(x,y,1));}for(let z=-depth/2+3;z<depth/2-2;z+=5.5){mass(-width/2-.13,y,z+offsetZ,.25,Math.min(3.2,step-1),3.5,windowMat(z,y,2));mass(width/2+.13,y,z+offsetZ,.25,Math.min(3.2,step-1),3.5,windowMat(z,y,3));}}};
  mass(0,.22,0,w,.44,d,C.walk);
  if(s.kind==='hotel'){// curved-looking stepped tower, arrival podium, penthouse crown
-  mass(0,6,0,w,12,d,C.cream);mass(0,h/2-4,-d*.08,w*.68,h-20,d*.65,glassTower);
-  windowRows(w*.68,d*.65,h-14,6,15);for(const x of [-w*.32,w*.32])mass(x,h*.5,-d*.08,1.2,h-10,d*.65,C.gold);
+  mass(0,6,0,w,12,d,C.cream);mass(0,(h+12)/2-4,-d*.08,w*.68,h-20,d*.65,glassTower);
+  windowRows(w*.68,d*.65,h-10,6,15,-d*.08);for(const x of [-w*.32,w*.32])mass(x,h*.5,-d*.08,1.2,h-10,d*.65,C.gold);
   mass(0,h-6,-d*.08,w*.57,7,d*.58,C.glass);mass(0,h-1.5,-d*.08,w*.48,3,d*.52,trim);
   mass(0,5,front-4,w*.56,1.1,8,C.gold);
   for(let x=-w*.24;x<=w*.24;x+=8)mass(x,2.5,front-1,.65,5,.65,C.cream);
@@ -64,7 +64,7 @@ function building(s){const g=new THREE.Group();g.name=s.id;g.position.set(s.x,0,
  if(stripIdentity){
   // Keep all architectural additions attached to the existing building envelope.
   if(s.kind==='gamehall'||s.kind==='show'||s.kind==='arcade'||s.kind==='hotel'){
-   const bannerY=s.kind==='hotel'?16:Math.max(9,h*.5);
+   const bannerY=s.kind==='hotel'?8:Math.max(9,h*.5);
    const panels=s.kind==='hotel'?['STAY','EXPLORE']:s.kind==='show'?['LIVE SHOW','TONIGHT']:s.kind==='arcade'?['PLAY','HIGH SCORE']:['GAME HALL','SKILL & PRIZES'];
    for(let i=0;i<2;i++){const x=(i===0?-1:1)*w*.31;const bw=w*.23,bh=Math.min(10,h*.26);mass(x,bannerY,front+.28,bw+.8,bh+.8,.45,accent);label(g,panels[i],x,bannerY,front+.57,bw,bh,i===0?'#ffdb8a':'#7ceaff');}
    for(let j=0;j<13;j++)mass((j-6)*w*.055,6.3,front+.44,.45,.45,.42,marquee[(j+seed)%4]);
@@ -89,7 +89,10 @@ function palm(g,x,z){
 }
 function tree(g,x,z){cylinder(g,x,1.8,z,.32,3.6,M('#78634a'),.23,10);const o=new THREE.Mesh(new THREE.SphereGeometry(2.5,10,8),C.green);o.position.set(x,4,z);o.scale.y=1.2;g.add(o);}
 export async function buildCasinoStrip(scene){const group=new THREE.Group();group.name='CasinoStrip';scene.add(group);box(group,0,-.6,0,BOUNDS.x*2,1,BOUNDS.z*2,C.ground);const roads=new THREE.Group();group.add(roads);for(const r of ROADS)path(roads,r);bake(roads);
- for(const s of SITES)group.add(building(s));
+ // Spatial batches preserve culling while reducing the draw calls from hundreds of lots.
+ const blocks=new Map();
+ for(const s of SITES){const ix=Math.floor(s.x/240),iz=Math.floor(s.z/240),id=ix+':'+iz;let block=blocks.get(id);if(!block){block=new THREE.Group();block.name='strip-block-'+id;block.position.set(ix*240,0,iz*240);group.add(block);blocks.set(id,block);}const b=building(s);b.position.sub(block.position);block.add(b);}
+ for(const b of blocks.values())bake(b);
  const publicSpace=new THREE.Group();group.add(publicSpace);
  for(const p of PARKS){box(publicSpace,p.x,.05,p.z,p.w,.2,p.d,C.green);box(publicSpace,p.x,.18,p.z,p.w*.7,.12,3,C.walk);box(publicSpace,p.x,.18,p.z,3,.12,p.d*.7,C.walk);for(const dx of [-1,1])for(const dz of [-1,1]){const x=p.x+dx*p.w*.33,z=p.z+dz*p.d*.33;(p.id==='plaza-garden'?palm:tree)(publicSpace,x,z);}cylinder(publicSpace,p.x,.35,p.z,8,.7,C.cream);cylinder(publicSpace,p.x,.73,p.z,7,.1,C.cyan);cylinder(publicSpace,p.x,2,p.z,1.3,3,C.gold,.65);if(p.id==='plaza-garden'){for(let i=0;i<16;i++){const a=i*Math.PI/8,x=p.x+Math.cos(a)*5.5,z=p.z+Math.sin(a)*5.5;cylinder(publicSpace,x,1.8,z,.12,2.5,marquee[i%4],.07,6);}for(const r of [8.1,9.2]){const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.15,5,64),C.cyan);ring.rotation.x=Math.PI/2;ring.position.set(p.x,.36,p.z);publicSpace.add(ring);}}}
  // Welcome arch supports are outside the roadway; overhead spans are intentional.
@@ -119,6 +122,6 @@ export async function buildCasinoStrip(scene){const group=new THREE.Group();grou
  const props=[];for(const r of ROADS){if(r.tier==='service')continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);for(let t=35;t<l-30;t+=65)for(const side of [-1,1]){const off=side*(r.width/2+4.3),x=a[0]+dx*t/l-dz/l*off,z=a[1]+dz*t/l+dx/l*off;if(onRoad(x,z,1.5)||!walkable(x,z,2)||props.some(p=>Math.hypot(p.x-x,p.z-z)<8))continue;props.push({kind:'streetlight',x,z,yaw:Math.atan2(dx,dz)});}}}
  for(const p of PARKS)for(const dx of [-1,1])props.push({kind:'bench',x:p.x+dx*p.w*.24,z:p.z+6,yaw:0});props.push({kind:'shelter',x:95,z:850,yaw:-Math.PI/2});
  const assetReport={loaded:[],failed:[],placed:0};
- await Promise.all(specs.map(async([kind,file,h])=>{try{const gltf=await loader.loadAsync(base+file),root=gltf.scene;const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<=0)throw Error('invalid source dimensions');const scale=h/size.y;root.scale.multiplyScalar(scale);root.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(root),center=b.getCenter(new THREE.Vector3());for(const p of props.filter(p=>p.kind===kind)){if(onRoad(p.x,p.z,1.5)||!walkable(p.x,p.z,Math.max(1,size.x*scale/2,size.z*scale/2)))continue;const wrapper=new THREE.Group();const clone=root.clone(true);clone.position.sub(new THREE.Vector3(center.x,b.min.y,center.z));wrapper.add(clone);wrapper.position.set(p.x,0,p.z);wrapper.rotation.y=p.yaw;group.add(wrapper);assetReport.placed++;}assetReport.loaded.push(file);}catch(e){assetReport.failed.push({file,error:e.message});}}));
+ await Promise.all(specs.map(async([kind,file,h])=>{try{const gltf=await loader.loadAsync(base+file),root=gltf.scene;const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<=0)throw Error('invalid source dimensions');const scale=h/size.y;root.scale.multiplyScalar(scale);root.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(root),center=b.getCenter(new THREE.Vector3());for(const p of props.filter(p=>p.kind===kind)){if(onRoad(p.x,p.z,1.5)||!walkable(p.x,p.z,Math.max(1,size.x*scale/2,size.z*scale/2)))continue;const wrapper=new THREE.Group();const clone=root.clone(true);clone.position.sub(new THREE.Vector3(center.x,b.min.y,center.z));wrapper.add(clone);wrapper.position.set(p.x,0,p.z);wrapper.rotation.y=p.yaw;group.add(wrapper);if(kind==='streetlight'){const bulb=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),C.light);bulb.position.set(p.x,h-.25,p.z);group.add(bulb);}assetReport.placed++;}assetReport.loaded.push(file);}catch(e){assetReport.failed.push({file,error:e.message});}}));
  return {group,assetReport,sites:SITES.length,roads:ROADS.length,props,updateSpectacle(time,reducedMotion=false){for(let i=0;i<marquee.length;i++)marquee[i].emissiveIntensity=reducedMotion?1.55:1.55+.32*Math.sin(time*.85+i*Math.PI/2);}};
 }
