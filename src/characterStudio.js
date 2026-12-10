@@ -380,6 +380,13 @@ class CharacterStudio {
   };
 
   render_clothes = () => {
+    const wardrobeGroups=['top','bottom','shoes'].flatMap(slot=>CATALOG.slots[slot]);
+    const paid=wardrobeGroups.flatMap(group=>(CATALOG.variants[group.id]||[]).filter(v=>v.retail).map(v=>group.id+':'+v.id));
+    const owned=paid.filter(id=>this.custom.retailUnlocks?.includes(id)).length;
+    const notice=section('Your Wardrobe',owned+' of '+paid.length+' retail pieces owned');
+    const hint=document.createElement('p');
+    hint.textContent='Starter basics are free. Shop at Kicks & Fits to unlock the rest of the collection. Purchased items can be worn again for free.';
+    notice.appendChild(hint);this.body.appendChild(notice);
     this.slotCards('Tops', 'top', 'modularTop');
     this.variantCards('Top Color / Print', this.custom.modularTop, 'topTexture');
     this.slotCards('Bottoms', 'bottom', 'modularBottom');
