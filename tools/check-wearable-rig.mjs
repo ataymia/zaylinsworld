@@ -63,11 +63,26 @@ for(const [style,kind] of choices){
   assert(garment.isSkinnedMesh&&garment.skeleton===source.skeleton,'share deform skeleton: '+style);
   assert(garment.geometry.index.count>=3,'nonempty garment triangles: '+style);
   assert(garment.geometry.attributes.position.array.every(Number.isFinite),'finite garment positions: '+style);
+  if(style==='graphic-tee'){
+   assert(garment.geometry.groups.some(g=>g.materialIndex===2&&g.count>0),'graphic must cover visible front-chest triangles');
+   assert(garment.material[2].map?.isDataTexture,'graphic must be a rendered texture, not just a catalog label');
+   const pixels=garment.material[2].map.image.data,first=pixels.slice(0,3);
+   let different=false;for(let i=0;i<pixels.length;i+=4){if(pixels[i]!==first[0]||pixels[i+1]!==first[1]||pixels[i+2]!==first[2]){different=true;break;}}
+   assert(different,'graphic must include actual ink and background colors');
+  }
   for(const [name,index] of Object.entries(garment.morphTargetDictionary||{})){
    assert.equal(garment.morphTargetInfluences[index],source.morphTargetInfluences[source.morphTargetDictionary[name]],'body morph parity: '+style+' '+name);
   }
  }
 }
+// Verify Electric Pop uses both actual material colors on each selected shoe.
+removeOriginalWearables(model);
+const electric=PLAYER_AVATAR_CATALOG.variants['air-retro'].find(v=>v.id==='palette-electric');
+applyOriginalWearables({model},ensurePlayerCustom({modularShoes:'air-retro',shoesTexture:electric.id,retailUnlocks:['air-retro:'+electric.id]}));
+let electricMesh;model.traverse(n=>{if(n.name==='ZW_OriginalGarment_air-retro')electricMesh=n;});
+assert(electricMesh&&electricMesh.material[0].color.getHexString()===electric.swatch.slice(1));
+assert(electricMesh.material[1].color.getHexString()===electric.accent.slice(1));
+assert(electricMesh.geometry.groups.some(g=>g.materialIndex===1&&g.count>0),'accent must have visible shoe geometry');
 removeOriginalWearables(model);
 let remaining=0;model.traverse(n=>{if(n.userData.zwOriginalWearable)remaining++;});
 assert.equal(remaining,0,'outfit changes must remove old garment meshes');
