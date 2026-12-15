@@ -17,6 +17,16 @@ try{
  await page.waitForFunction(()=>window.ZW?.ppos?.(),{},{timeout:60000});
  const pos=await page.evaluate(()=>window.ZW.ppos());assert(Math.hypot(pos.x-250,pos.z+1350)<5,'off-road saved arrival preserved');
  await page.screenshot({path:out+'/countryside.png'});
+ // Begin on the authored east gateway, then use the real vehicle input to
+ // cross the old Starter Town terrain envelope without a teleport.
+ await page.evaluate(()=>window.ZW.teleport(1140,0));
+ await page.evaluate(()=>window.ZW.summonCar());
+ await page.keyboard.press('f');await page.waitForFunction(()=>window.ZW.inCar(),{},{timeout:15000});
+ const before=await page.evaluate(()=>window.ZW.carPos());
+ await page.keyboard.down('w');try{await page.waitForFunction(x=>window.ZW.carPos().x>x+90,before.x,{timeout:30000});}finally{await page.keyboard.up('w');}
+ assert((await page.evaluate(()=>window.ZW.carPos())).x>1200,'car crosses former town envelope continuously');
+ await page.screenshot({path:out+'/east-valley-driving.png'});
+ await page.keyboard.press('f');await page.waitForFunction(()=>!window.ZW.inCar(),{},{timeout:15000});report.continuousDrive=true;
  // QA setup moves the avatar to each pad; real runtime E interaction verifies
  // that it remains in that town and unlocks the pad. Not a full road drive.
  for(const n of FAST_TRAVEL_NODES){
