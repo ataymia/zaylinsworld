@@ -42,3 +42,14 @@ export function trafficPose(v,phase=v.phase){
  const x=a[0]+dx*t-dz/l*v.lane*dir,z=a[1]+dz*t+dx/l*v.lane*dir;
  return {x,z,yaw:Math.atan2(dx*dir,dz*dir)};
 }
+
+export const STRIP_SIGNALS=Object.freeze([[0,940],[-18,360],[0,100],[26,-510],[26,-850]]);
+export function signalPhase(index,time,axis='ns'){
+ const t=((time+index*4)%26+26)%26;
+ if(axis==='ns')return t<10?'green':t<12?'amber':'red';
+ return t>=13&&t<23?'green':t>=23&&t<25?'amber':'red';
+}
+export function mustYieldAtSignal(p,next,time){
+ const axis=Math.abs(Math.cos(p.yaw))>=Math.abs(Math.sin(p.yaw))?'ns':'ew';
+ return STRIP_SIGNALS.some(([x,z],i)=>{const d=Math.hypot(p.x-x,p.z-z),n=Math.hypot(next.x-x,next.z-z);return d>14&&d<29&&n<d&&signalPhase(i,time,axis)!=='green';});
+}
