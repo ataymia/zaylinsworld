@@ -41,7 +41,7 @@ import {createHarborBuoyCourse} from './world/HarborBuoyCourse.js';
 import {createHarborWaterTraffic} from './world/HarborWaterTraffic.js';
 import {ensureHarborRaceRecord,beginBuoyRace,tickBuoyRace,abortBuoyRace,BUOY_RACE_CHECKPOINTS} from './runtime/HarborBuoyRace.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
-import {townParkingSites} from './config/townParkingPlan.js';
+import {townParkingSites,parkingRoadClear} from './config/townParkingPlan.js';
 import { preloadVehicles, swapVehicleVisual, TRAFFIC_FLEET, DRIVABLE_DEFAULT, DEALER_FLEET } from './vehicleKit.js';
 import {buildCar} from './vehicles.js';
 import {stripCarById,STRIP_CARS} from './config/stripVehicleCatalog.js';
@@ -2190,7 +2190,7 @@ function openEvidenceLocker() {
 function setupWorldATMs(){
  const anchors=Object.entries(entranceMap).filter(([id,v])=>v?.doorPos).map(([id,v])=>({id,x:v.doorPos.x,z:v.doorPos.z}));
  if(gasStation?.doorPos)anchors.unshift({id:'gas',x:gasStation.doorPos.x,z:gasStation.doorPos.z});
- const valid=(x,z,r)=>!(inFishingHarbor({x,z})?(harborWorld?.colliders||[]):cityColliders).some(b=>x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z);
+ const valid=(x,z,r)=>{const harbor=inFishingHarbor({x,z});return parkingRoadClear(x,z,harbor?[FISHING_HIGHWAY,...HARBOR_ROUTES]:STARTER_TOWN_RUNTIME_PLAN.routes,1)&&!(harbor?(harborWorld?.colliders||[]):cityColliders).some(b=>x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z);};
  worldATMs=planATMs(anchors,valid,{spacing:65,max:60});
  for(const p of worldATMs){buildATM(scene,p);if(!inFishingHarbor(p))addTownMarkers([{x:p.x,z:p.z,color:'#80dfc8',icon:'ATM'}]);}
 }
@@ -3578,13 +3578,12 @@ function summonOwnedCar() {
   car.speed = 0;
   car.parked = true;
   car.g.visible = true;
-  // Summon is the player's free recovery contract, including totaled vehicles.
-  car.fuel=100;car.damage=0;car._totaledWarned=false;car._crashCD=0;car._wallCrashCD=0;car._propCrashCD=0;
-  state.fuel=100;state.carDamage=0;
-  updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:100,damage:0,serviceDay:state.day});
+  // Recovery moves the car only; paid service restores condition.
+  const record=state.vehicleState.stored[state.vehicleState.activeVehicleId];car.fuel=record?.fuel??car.fuel??100;car.damage=record?.damage??car.damage??0;car._crashCD=0;car._wallCrashCD=0;car._propCrashCD=0;
+  state.fuel=car.fuel;state.carDamage=car.damage;
   applyCarDamageVisual(car);applyDamageVisual(car);
   resolveCollision(car.g.position, 1.5, inFishingHarbor(car.g.position) ? harborWorld?.colliders : cityColliders);
-  notify('🚗 Your car is restored and refueled. Press F to get in.');
+  notify('🚗 Your car is nearby. Fuel and damage are unchanged.');
   saveNow();
   return true;
 }
@@ -3592,7 +3591,7 @@ function summonOwnedCar() {
 // ── fuel + gas-station refuel ───────────────────────────────────────────────────
 // Find the nearest gas-station forecourt within its radius of a position.
 function nearestRefuel(pos) {
-  for (const p of refuelPoints) {
+  for (const p of [...refuelPoints,...HARBOR_ROOMS.filter(r=>r.assetId==='tidefuel').map(r=>({...r,r:45}))]) {
     if (Math.hypot(p.x - pos.x, p.z - pos.z) <= (p.r || 7)) return p;
   }
   return null;
@@ -3605,7 +3604,7 @@ function openRoadService(v){
  if(!v)return;
  openDialogue({name:'Fuel & Repair',text:'Fuel '+Math.round(v.fuel??100)+'% · damage '+Math.round(v.damage??0)+'%. Services use carried DreamBucks.',choices:[...['fuel','repair','both'].map(kind=>({label:kind+' · '+serviceQuote(v,kind)+' DB',onPick:()=>{
  const r=serviceVehicle(state,v,kind,()=>{if(v===car){state.fuel=v.fuel;state.carDamage=v.damage;updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:v.fuel,damage:v.damage});}return saveNow();});
- if(r.ok){v._totaledWarned=false;applyCarDamageVisual(v);notify('Service complete · '+r.cost+' DB');}else notify('Service refused: '+r.reason);return 'keep';
+ if(r.ok){v._totaledWarned=false;applyCarDamageVisual(v);notify('Service complete · '+r.cost+' DB');}else{if(v===car){state.fuel=v.fuel;state.carDamage=v.damage;updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:v.fuel,damage:v.damage});}notify('Service refused: '+r.reason);}return 'keep';
  }})),{label:'Close',onPick:()=>{}}]});
 }
 function refuelVehicle(v) {
@@ -4774,7 +4773,7 @@ function inventoryOpts() {
   choices.push({ label: 'Close', onPick: () => undefined });
   return {
     name: '🎒 Inventory',
-    text: `Cash $${(state.money || 0).toLocaleString()}  ·  🍗 ${state.chicken || 0}  ·  🗑️ ${trashCarried || 0}  ·  💎 ${state.gems || 0}. ` +
+    text: `Wallet ${(state.money || 0).toLocaleString()} DB · Bank ${ensureBank(state).balance.toLocaleString()} DB  ·  🍗 ${state.chicken || 0}  ·  🗑️ ${trashCarried || 0}  ·  💎 ${state.gems || 0}. ` +
           `Tap a weapon to equip it. Hotkeys: 1–7 equip · Q/X switch · click to fire · R reload.`,
     choices,
   };
@@ -5178,6 +5177,7 @@ function talkToInterior(npc) {
     case 'dealer':
       openDialogue({ name: npc.name + ' · Auto Haus', text: 'Welcome to Auto Haus. We got whips from city hatchbacks to supercars. Walk the floor and tap a car to view it.',
         choices: [
+          {label:'Sell owned vehicles',onPick:resaleOpts},
           { label: 'Tell me about financing', onPick: () => ({ name: npc.name, text: 'Cash only in this city, lil bro. Save up, then ride out. Repairs run cheaper than a new whip.', choices: [{ label: 'Got it', onPick: () => {} }] }) },
           { label: 'Thanks', onPick: () => {} },
         ] });
@@ -5283,6 +5283,7 @@ function runHarborRoomService(id,service){
   case 'repair-shift': beginHarborBoatMaintenanceJob();return;
   case 'academy': openMarineAcademyHub();return;
   case 'wardrobe': openWardrobe();return;
+  case 'auto-haus': openAutoHausOutlet(room.name);return;
   case 'fuel': handleHarborAction({kind:'fuel',x:room.x,z:room.z});return;
   case 'boat-service': {const result=serviceDockedBoat(state);notify(result.ok?'Moored boat serviced for '+result.cost+' DreamBucks.':'Dock your boat and bring sufficient funds.');break;}
   case 'marina-info': openDialogue({name:room.npc,text:'Leave this office and use the outdoor rental counter. Rent for 45 DreamBucks or buy for 450 with Shift+E. Once aboard, C starts courier work, B starts the buoy race, H starts a certified Patrol rescue mission, F docks, and R requests emergency rescue.',choices:[{label:'Understood',onPick:()=>{}}]});return;
@@ -5339,6 +5340,9 @@ function runStation(intr, st) {
 }
 
 // dealership car menu
+function openAutoHausOutlet(name='Auto Haus'){
+ openDialogue({name:'Auto Haus · '+name,text:'Authorized sales and trade-in counter. Customization will open with the dedicated customization system.',choices:[...DEALER_CARS.map(def=>({label:def.name+' · '+def.price+' DB',onPick:()=>{openCarMenu(def,null);return 'keep';}})),{label:'Sell owned assets',onPick:resaleOpts},{label:'Close',onPick:()=>{}}]});
+}
 function openCarMenu(carDef, mesh) {
   if (mesh) mesh.userData.spin = true;
   const owned = state.ownedCars.includes(carDef.id);
