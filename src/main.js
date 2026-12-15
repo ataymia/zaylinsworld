@@ -3,6 +3,8 @@ import {retailStock,buyAndEquipRetail,RETAIL_SLOTS} from './runtime/ClothingReta
 //  main.js — Zaylin's World 3D : bootstrap, game loop, full interaction wiring
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import {WORLD_ROADS,FAST_TRAVEL_NODES,townAt,surfaceValid,clampSurface,activateNode,unlockedNodes,travelDestination} from './config/WorldSurfacePlan.js';
+import {buildWorldSurface} from './world/WorldSurface.js';
 import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle,recoveryQuote,recoverVehicle,paymentBalance,debitPayment} from './runtime/WorldBank.js';
 import {buildATM,planATMs} from './world/WorldATM.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -338,10 +340,11 @@ let guidanceAccum = 0;
 let guidanceKey = '';
 let customMapDestination = null;  // player-chosen waypoint, independent of quest tracking
 const crossTownNavigation = new StarterTownNavigation({plan: {
-  routes: [...STARTER_TOWN_RUNTIME_PLAN.routes,FISHING_HIGHWAY,...HARBOR_ROUTES],
+  routes: WORLD_ROADS.filter(r=>!r.footOnly),
   locations:[],
 }});
 let harborWorld = null;
+let regionalSurface=null;
 let harborRentalBoat = null;
 let harborIdleMarinaBoat = null;
 let harborBuoyCourse = null;
@@ -508,6 +511,7 @@ function enterWorld() {
     abandonedCars = [];                       // fresh city → no previously-stolen parked cars
     car = createDrivableCar(scene, 13, 3);
     harborWorld = buildFishingHarbor(scene);
+    if(largeWorldActive){regionalSurface=buildWorldSurface(scene);state.world.surfaceVersion=1;debug.set('regionalSurface',regionalSurface.report);}
     parkedCivilianCars = createParkedTownCars(largeWorldActive);
     harborRentalBoat = createHarborRentalBoat(scene);
     harborIdleMarinaBoat=createHarborRentalBoat(scene);harborIdleMarinaBoat.group.name='FH_idle_marina_boat';harborIdleMarinaBoat.group.visible=false;
@@ -531,21 +535,10 @@ function enterWorld() {
         notify('📍 Destination set. Follow the cyan navigation line. Click again to change it.');
       },
       onSelectTown: (town) => {
-        if(town.id==='casino-strip'){customMapDestination={x:STRIP_SHUTTLE.x,z:STRIP_SHUTTLE.z,label:'Casino Strip Shuttle'};guidanceAccum=1;notify('Follow the cyan route to Casino Strip Shuttle at Harbor Master. Press E to travel.');return;}
-        if(!town.playable){
-          notify('🗺️ '+town.name+' is planned, not yet drivable.');return;
-        }
-        const visited=town.id==='starter-town'
-          || state.world?.discoveredTowns?.includes(town.id);
-        // You can route toward a not-yet-visited playable town. Its individual
-        // streets unlock on arrival, without making the world icon unusable.
-        customMapDestination=town.id==='fishing-harbor'
-          ? {x:0,z:-1750} : {x:0,z:-950};
-        guidanceAccum=1;
-        if(visited)minimap?.focusTown(town.id);
-        notify(visited
-          ? '📍 '+town.name+' street map unlocked. Click a street to route.'
-          : '📍 Road directions to '+town.name+' set. Visit to unlock its street map.');
+        const node=FAST_TRAVEL_NODES.find(n=>n.town===town.id);
+        if(regionalSurface&&node){customMapDestination={x:node.x,z:node.z,label:town.name+' travel point'};guidanceAccum=1;minimap?.focusTown(town.id);notify('Road directions to '+town.name+' set. Visit its travel point to unlock fast travel.');return;}
+        if(!town.playable){notify(town.name+' is not available in compact mode.');return;}
+        customMapDestination=town.id==='fishing-harbor'?{x:0,z:-1750}:{x:0,z:-950};guidanceAccum=1;
       },
     });                                        // corner radar / town map (before asset wiring)
     debug.set('minimapInit', !!minimap);
@@ -2411,7 +2404,8 @@ function registerInteractables(entrances) {
 // coordinate. Keep the actual approach when it is near the mapped entrance.
 function validExteriorReturn(point) {
   if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return false;
-  if (inFishingHarbor(point)) {
+  if(regionalSurface){if(!surfaceValid(point))return false;}
+  else if (inFishingHarbor(point)) {
     const safe = harborSafePoint(point);
     if (Math.hypot(safe.x-point.x,safe.z-point.z) > .01) return false;
   } else if (!isHarborTravelCorridor(point) && !onFishingHighway(point)
@@ -2961,7 +2955,8 @@ function robNearestNpc() {
 // ── Playable Fishing Harbor and two-town activities ─────────────────────────
 function syncCurrentWorldTown(position) {
  if(!position||!state.world)return;
- const townId=inFishingHarbor(position)?'fishing-harbor':'starter-town';
+ const town=regionalSurface?townAt(position):null;
+ const townId=regionalSurface?(town?.id||state.world.townId||'starter-town'):(inFishingHarbor(position)?'fishing-harbor':'starter-town');
  minimap?.setActiveTown(townId);
  const townChanged=state.world.townId!==townId;
  if(townChanged){
@@ -2976,14 +2971,21 @@ function syncCurrentWorldTown(position) {
      ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS,{...STRIP_SHUTTLE,kind:'shuttle'},...worldATMs.filter(p=>inFishingHarbor(p)).map(p=>({...p,kind:'atm'}))].map(a=>({x:a.x,z:a.z,
          icon:a.kind==='shuttle'?'⇄':a.kind==='atm'?'ATM':a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
          color:a.kind==='fish'?'#4ee8ff':'#ffd996'}))
-     : townMarkers);
+     : townId==='starter-town'?townMarkers:[]);
    renderedTownMarkers=townId;
  }
  if(!townChanged)return;
  guidanceAccum=1;
  notify(townId==='fishing-harbor'
    ? '🎣 Fishing Harbor unlocked! Walk to a pier and press E to cast.'
-   : '🏙️ Welcome back to Starter Town.');
+   : 'Entered '+(town?.name||'Starter Town')+'.');
+}
+function openRegionalTravel(node){
+ const found=activateNode(state,player.group.position);if(!found)return;saveNow();
+ const choices=unlockedNodes(state).filter(n=>n.id!==node.id).map(n=>({label:'Fast travel · '+n.name,onPick:()=>{const dest=travelDestination(state,n.id);if(!dest||inCar||inBoat||state.wanted>0){notify('Fast travel unavailable while wanted or in a vehicle.');return;}player.group.position.set(dest.x,0,dest.z);controls.snapTo(player.group.position,player.eyeHeight);syncCurrentWorldTown(dest);saveNow();notify('Arrived at '+dest.name);}}));
+ if(node.id==='casino-strip')choices.push({label:'Enter existing Casino Strip gameplay preview',onPick:travelToStrip});
+ choices.push({label:'Close',onPick:()=>{}});
+ openDialogue({name:node.name+' · Fast travel',text:'Travel point unlocked. Visit each destination on foot before fast travel becomes available. '+choices.length+' options.',choices});
 }
 function harborGatewayNear(position) {
  if(!position)return null;
@@ -3683,7 +3685,7 @@ function updateCar(dt) {
   const before = v.g.position.clone();
   v.g.position.addScaledVector(dir, v.speed * dt); v.g.position.y = 0;
   resolveCollision(v.g.position, 1.5, (inFishingHarbor(v.g.position)||onFishingHighway(v.g.position)) ? harborWorld?.colliders : cityColliders);
-  const boundaryAction = enforceLiveStarterTownBoundary(v.g.position, { vehicle: v });
+  const boundaryAction = enforceLiveStarterTownBoundary(v.g.position, { vehicle: v,previous:before });
   const trafficOffense = boundaryAction
     ? null
     : trafficControl?.observeDriver(before, v.g.position, Math.abs(v.speed), v, dt);
@@ -4893,8 +4895,9 @@ function resolveCollision(pos, radius, list) {
 }
 
 let lastBoundaryNoticeMs = -Infinity;
-function enforceLiveStarterTownBoundary(position, { vehicle = null } = {}) {
+function enforceLiveStarterTownBoundary(position, { vehicle = null, previous=null } = {}) {
  if(area!=='city'||!position)return null;
+ if(regionalSurface){const safe=clampSurface(position,previous);const changed=Math.hypot(position.x-safe.x,position.z-safe.z)>.001;position.x=safe.x;position.z=safe.z;if(changed&&vehicle)vehicle.speed=0;syncCurrentWorldTown(position);return changed?{action:'clamp',reason:'regional-edge'}:null;}
  if(isHarborTravelCorridor(position)){syncCurrentWorldTown(position);return null;}
  if(inFishingHarbor(position)){
    const safe=harborSafePoint(position);
@@ -4987,7 +4990,7 @@ function updatePlayer(dt, t) {
 
   resolveCollision(p, 0.5, (inFishingHarbor(p)||onFishingHighway(p)) ? harborWorld?.colliders : null);
   if(area==='city')resolveFootMovement(p,previousFoot,monsterForm?.65:.48);
-  enforceLiveStarterTownBoundary(p);
+  enforceLiveStarterTownBoundary(p,{previous:previousFoot});
 
   // solid pedestrians: the player can't phase through NPCs anymore. Push both
   // apart on overlap (player gets most of the correction, the NPC nudges aside).
@@ -6261,7 +6264,7 @@ function saveNow() {
     const savedPosition=inBoat?harborRentalBoat.group.position
       :inCar?(drivingVehicle||car).g.position:player.group.position;
     state.pos.x=savedPosition.x;state.pos.z=savedPosition.z;
-    state.world.townId=inFishingHarbor(savedPosition)?'fishing-harbor':'starter-town';
+    state.world.townId=regionalSurface?(townAt(savedPosition)?.id||state.world.townId):(inFishingHarbor(savedPosition)?'fishing-harbor':'starter-town');
   } else {
     state.pos.x = returnPos.x; state.pos.z = returnPos.z;
   }
@@ -6386,7 +6389,11 @@ function handleInteraction(clicked = false) {
     return;
   }
   const currentPos=inCar?(drivingVehicle||car)?.g.position:player?.group.position;
-  const gateway=harborGatewayNear(currentPos);
+  if(regionalSurface&&area==='city'&&!inCar&&!inBoat){
+    const node=FAST_TRAVEL_NODES.find(n=>Math.hypot(n.x-currentPos.x,n.z-currentPos.z)<5);
+    if(node){showPrompt('Travel point · '+node.name+' (E)','e',[{label:'Travel point',onClick:()=>openRegionalTravel(node)}]);if(controls.consumePress('e')||clicked)openRegionalTravel(node);return;}
+  }
+  const gateway=regionalSurface?null:harborGatewayNear(currentPos);
   if(gateway && (!inCar || Math.abs((drivingVehicle||car)?.speed||0)<1.5)){
     showPrompt(gateway==='to-harbor'?'Harbor shortcut (E) · Exit vehicle (F)'
       :'Starter Town shortcut (E) · Exit vehicle (F)','e');
@@ -7146,6 +7153,7 @@ window.ZW = Object.assign(window.ZW || {}, {
     world:window.__ZW_PRODUCTION_WORLD_BRIDGE__?.prepared?{buildingAssets:window.__ZW_PRODUCTION_WORLD_BRIDGE__.prepared.buildingAssets?.report,conceptLandscape:window.__ZW_PRODUCTION_WORLD_BRIDGE__.prepared.conceptLandscape?.report}:null}),
   summonCar: () => summonOwnedCar(),
   mapDestination: () => customMapDestination && { ...customMapDestination },
+  regionalSurface:()=>regionalSurface?{...regionalSurface.report,unlocked:unlockedNodes(state).map(n=>n.id),town:townAt(player.group.position)?.id||null}:null,
   clearMapDestination: () => { customMapDestination = null; guidanceAccum = 1; },
   entranceList: () => Object.entries(entranceMap).map(([id, e]) => ({ id, x: e.doorPos.x, z: e.doorPos.z })),
   stationList: () => (area === 'city' ? [] : interiors.byId[area].stations.map(s => ({ id: s.id, label: s.label, x: s.pos.x, z: s.pos.z }))),
