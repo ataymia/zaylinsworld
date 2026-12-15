@@ -579,7 +579,7 @@ function enterWorld() {
   returnPos.set(state.pos.x, 0, state.pos.z);
   area = 'city';
   interiors.deactivate?.();
-  setPreparedProductionWorldVisible(true);
+  setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
   syncCurrentWorldTown(state.pos);
   state.createdCharacter = true;
   applyVibe();
@@ -2445,7 +2445,7 @@ function restoreExteriorAfterInterior(id,preferred) {
   const target=pickExteriorReturn(id,preferred);
   area='city';
   interiors.deactivate?.();
-  setPreparedProductionWorldVisible(true);
+  setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
   controls.bounds=null;
   controls.mode=CAM.THIRD;
   controls.shoulder=0;
@@ -2483,7 +2483,7 @@ function enterInterior(id) {
 
     returnPos.copy(pickExteriorReturn(id,previousPosition));
     area = id;
-    setPreparedProductionWorldVisible(false);
+    setPreparedProductionWorldVisible(false);if(regionalSurface)regionalSurface.group.visible=false;
     player.group.visible = true;
     player.group.position.copy(intr.spawn); player.group.position.y = 0;
     player.group.rotation.y = Math.PI;             // face into the room (toward back wall)
@@ -2513,7 +2513,7 @@ function enterInterior(id) {
     area = previousArea;
     returnPos.copy(previousReturn);
     interiors.deactivate?.();
-    setPreparedProductionWorldVisible(true);
+    setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
     player.group.position.copy(previousPosition);
     controls.bounds = null;
     controls.snapTo(player.group.position, player.eyeHeight);
@@ -2546,7 +2546,7 @@ function leaveInterior() {
     } catch (recoveryError) {
       console.error('[interior] local recovery failed:',recoveryError);
       const home=starterTownBoundaryGuard.safeRecovery().position;
-      area='city';interiors.deactivate?.();setPreparedProductionWorldVisible(true);
+      area='city';interiors.deactivate?.();setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
       controls.bounds=null;controls.mode=CAM.THIRD;controls.shoulder=0;controls._shoulder=0;
       player.group.visible=true;player.group.position.set(home.x,0,home.z);
       returnPos.copy(player.group.position);velY=0;onGround=true;
@@ -2651,7 +2651,7 @@ async function runInteriorAcceptance({ cycles = 1, holdMs = 320 } = {}) {
     }
     area = 'city';
     interiors.deactivate?.();
-    setPreparedProductionWorldVisible(true);
+    setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
     controls.bounds = null;
     player.group.visible = true;
     player.group.position.copy(originalPosition);
@@ -2981,7 +2981,7 @@ function syncCurrentWorldTown(position) {
    : 'Entered '+(town?.name||'Starter Town')+'.');
 }
 function openRegionalTravel(node){
- const found=activateNode(state,player.group.position);if(!found)return;saveNow();
+ const found=activateNode(state,player.group.position);if(!found)return;minimap?.setFastTravelUnlocked?.(state.world.fastTravelUnlocked);saveNow();
  const choices=unlockedNodes(state).filter(n=>n.id!==node.id).map(n=>({label:'Fast travel · '+n.name,onPick:()=>{const dest=travelDestination(state,n.id);if(!dest||inCar||inBoat||state.wanted>0){notify('Fast travel unavailable while wanted or in a vehicle.');return;}player.group.position.set(dest.x,0,dest.z);controls.snapTo(player.group.position,player.eyeHeight);syncCurrentWorldTown(dest);saveNow();notify('Arrived at '+dest.name);}}));
  if(node.id==='casino-strip')choices.push({label:'Enter existing Casino Strip gameplay preview',onPick:travelToStrip});
  choices.push({label:'Close',onPick:()=>{}});
@@ -3971,7 +3971,7 @@ function downPlayer(reason) {
   if (inCar) exitCar();
   area = 'city';
   interiors?.deactivate?.();
-  setPreparedProductionWorldVisible(true);
+  setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
   controls.bounds = null;
   player.group.visible = true;
   player.group.position.set(safeRespawn.x, 0, safeRespawn.z);
@@ -6389,7 +6389,7 @@ function handleInteraction(clicked = false) {
     return;
   }
   const currentPos=inCar?(drivingVehicle||car)?.g.position:player?.group.position;
-  if(regionalSurface&&area==='city'&&!inCar&&!inBoat){
+  if(regionalSurface&&currentPos&&area==='city'&&!inCar&&!inBoat){
     const node=FAST_TRAVEL_NODES.find(n=>Math.hypot(n.x-currentPos.x,n.z-currentPos.z)<5);
     if(node){showPrompt('Travel point · '+node.name+' (E)','e',[{label:'Travel point',onClick:()=>openRegionalTravel(node)}]);if(controls.consumePress('e')||clicked)openRegionalTravel(node);return;}
   }
@@ -6534,7 +6534,7 @@ function teleportTo(which) {
   const goCity = (x, z) => {
     area = 'city';
     interiors?.deactivate?.();
-    setPreparedProductionWorldVisible(true);
+    setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
     controls.bounds = null;
     player.group.visible = true;
     player.group.position.set(x, 0, z);
