@@ -76,3 +76,31 @@ for(let seed=0;seed<97;seed++){
 }
 const cstate=G.startChallenge('circuits',0);assert(!G.moveChallenge(cstate,''));assert(!G.moveChallenge(cstate,null));const exhausted=G.startChallenge('claw');for(let i=0;i<30;i++)G.moveChallenge(exhausted,i%2?'left':'right');assert(exhausted.done&&!exhausted.won);
 console.log('[casino-strip] actual game board output and 97 seeded crane/circuit solutions verified');
+
+import * as Canon from '../src/runtime/CasinoStripCanonicalStory.js';
+import {STRIP_INTERIOR_IDS} from '../src/world/CasinoStripInteriors.js';
+assert.deepEqual([...STRIP_INTERIOR_IDS].sort(),HERO_SITES.map(s=>s.id).sort());
+for(const choice of ['a','b']){
+ let state={money:0,day:1};
+ for(const m of Canon.STORY_ARCS){
+  assert.equal(m.chapters.length,8);assert(!Canon.startStory(state,m.id,'invalid'));assert(Canon.startStory(state,m.id,m.home));assert(!Canon.startStory(state,m.id,m.home));
+  let steps=0;
+  while(Canon.chapterState(state,m.id).chapter<9){
+   assert(++steps<30);const p=Canon.chapterState(state,m.id),t=Canon.storyTarget(m,p);assert(HERO_SITES.some(s=>s.id===t.site));
+   if(t.kind==='game'){
+    assert(!Canon.storyGameWin(state,m.id,'invalid',t.game));
+    if(G.CHALLENGES[t.game])assert(play(t.game).won);
+    else{const a=L.ACTIVITIES[t.game];assert(a);const session=L.startActivity(t.game);(a.sequence||a.questions).forEach((v,i)=>a.timed?L.rhythmHit(session,v,1+i*.85):L.answer(session,a.sequence?v:v[2]));assert(L.claim({money:0},session));}
+    assert(Canon.storyGameWin(state,m.id,t.site,t.game));
+   }else{assert(!Canon.storyEvent(state,m.id,'invalid',t.kind));const arg=t.kind==='choose'?choice:t.kind==='clue'?t.index:undefined;assert(Canon.storyEvent(state,m.id,t.site,t.kind,arg));}
+   state=JSON.parse(JSON.stringify(state));
+  }
+  assert.equal(Canon.chapterState(state,m.id).choice,choice);
+  assert.equal(Canon.storySummary(state).unlocks.includes(m.repeatable.id),true);
+  const t=Canon.storyTarget(m,Canon.chapterState(state,m.id));
+  for(let i=0;i<3;i++)assert(Canon.storyGameWin(state,m.id,t.site,t.game));
+  const money=state.money;assert(!Canon.storyGameWin(state,m.id,t.site,t.game));assert.equal(state.money,money);
+ }
+ assert.equal(Canon.storySummary(state).completed,80);
+}
+console.log('[casino-strip] all 80 chapter paths, both choices, event gates, reload, repeatable caps and 24 interior registrations passed');
