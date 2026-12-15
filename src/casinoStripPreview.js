@@ -16,6 +16,7 @@ import {buildStripInterior} from './world/CasinoStripInteriors.js';
 import {RETRO_GAMES} from './runtime/RetroArcade.js';
 import {mountRetro} from './ui/RetroArcadeCabinet.js';
 import {CHANCE_GAMES,CHANCE_RULES,settleChance} from './runtime/StripChanceGames.js';
+import {chanceArt} from './ui/StripChanceArt.js';
 import {sellAsset,resaleQuote,paidBasis,beginArcadeRun,settleArcadeRun,abandonArcadeRun} from './runtime/WorldEconomy.js';
 import {DEALER_CARS} from './interiors.js';
 import {HARBOR_HOME_PRICE} from './runtime/HarborTownServices.js';
@@ -316,10 +317,9 @@ function chanceTable(id){
  const refresh=()=>{selection.textContent='Selection: '+choices.find(v=>v[1]===choice)[0]+' · Stake '+stake+' DB';};
  for(const [name,val] of choices)button(name,()=>{choice=val;refresh();},selector);
  for(const n of CHANCE_RULES.stakes)button(n+' DB',()=>{stake=n;customStake.value=String(n);refresh();},selector);
- const board=document.createElement('div');board.className='chance-board';board.setAttribute('aria-live','polite');$('panel').append(board);
+ const board=document.createElement('div');board.className='chance-board';board.setAttribute('aria-live','polite');board.innerHTML=chanceArt(id);$('panel').append(board);
  const round=practice=>{const result=settleChance(game,id,choice,stake,{practice,persist});if(!result.ok){board.textContent='Round unavailable: '+result.reason.replaceAll('-',' ');return;}
-  board.replaceChildren();const symbols=id==='fish-match'?['◉','✹','✦','◆']:['✦','◆','☾','●'];
-  for(const n of result.dice||result.symbols||[]){const el=document.createElement('span');el.className='chance-symbol';el.textContent=result.dice?String(n):symbols[n];if(!result.dice)el.style.color=['#79e5df','#f6c762','#ea79b6','#a4a5ff'][n];board.append(el);}
+  board.innerHTML=chanceArt(id,result);
   const d=document.createElement('p');d.textContent=(result.sum?'Total '+result.sum+' · ':'')+(practice?'Practice result · '+result.multiplier+'×':(result.net>=0?'+':'')+result.net+' DB · Balance '+game.money);board.append(d);};
  refresh();button('Free practice round',()=>round(true));
  {button('Wager selected DreamBucks',()=>round(false));const d=document.createElement('p');d.textContent='No daily round limit. Only wallet cash may be wagered; bank savings and borrowed money are not available to games.';$('panel').append(d);}
