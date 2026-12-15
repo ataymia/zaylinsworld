@@ -31,6 +31,7 @@ let returning=false,exteriorReturn=null;
 const persist=()=>{if(!shared)return true;const p=exteriorReturn||position;progress.visit={active:!returning,x:p.x,z:p.z};return saveState(game);};
 let panel=false,tracked=null,yaw=0,session=null,epoch=0,challengeInput=null;
 const arrivalFromHarbor=new URLSearchParams(location.search).get('arrival')==='harbor';
+if(arrivalFromHarbor){const url=new URL(location.href);url.searchParams.delete('arrival');history.replaceState(null,'',url.href);}
 const savedVisit=progress.visit;const position=!arrivalFromHarbor&&savedVisit?.active&&walkable(savedVisit.x,savedVisit.z,.45)?{x:savedVisit.x,z:savedVisit.z}:{...ARRIVAL},keys=new Set();
 if(shared&&game.world){game.world.discoveredTowns=[...new Set([...(game.world.discoveredTowns||[]),'casino-strip'])];}
 const scene=new THREE.Scene();scene.background=new THREE.Color('#101022');scene.fog=new THREE.FogExp2('#101022',.00085);
