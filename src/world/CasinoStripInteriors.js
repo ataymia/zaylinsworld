@@ -35,7 +35,7 @@ export function buildStripInterior(scene,site){
  const arcade=(x,z,i)=>{box(x,.85,z,1.25,1.7,.9,['#624c8a','#3b7890','#914f79'][i%3],true);box(x,1.45,z+.48,.93,.61,.06,new THREE.MeshStandardMaterial({color:'#163349',emissive:'#467a9d',emissiveIntensity:.55}));box(x,.85,z+.58,1.2,.14,.6,accent);for(let k=0;k<3;k++)cyl(x-.3+k*.3,.95,z+.68,.07,.07,['#ec709f','#5ee4d8','#eac966'][k]);};
  if(kind==='arcade'){for(let i=0;i<6;i++)arcade(-8+(i%3)*2.6,-3+Math.floor(i/3)*3,i);for(let i=0;i<3;i++)arcade(6+i*2,0,i);sign('FREE SKILL GAMES',0,3.4,-9.65,6);}
  else if(kind==='games'){for(const x of [-7,7])for(const z of [-2,3]){table(x,z);for(const k of [-1,1])chair(x+k*1.5,z);cyl(x,.8,z,.45,.07,'#417460');}}
- else if(kind==='theater'||kind==='studio'){box(0,.3,-3,9,.6,3,wood,true);for(const x of [-5.5,5.5])box(x,2.1,-4,.55,4,3,'#702e57');for(const x of [-7,7])for(const z of [0,2.5,5])chair(x,z);}
+ else if(kind==='theater'||kind==='studio'){box(-6.5,.3,-3,5,.6,3,wood,true);for(const x of [-9.5,-3.5])box(x,2.1,-4,.55,4,3,'#702e57');for(const x of [-7,7])for(const z of [0,2.5,5])chair(x,z);}
  else if(kind==='hotel'||kind==='terminal'||kind==='bank'){for(const x of [-7,7]){sofa(x,-1);table(x,2);sofa(x,5);}}
  else if(kind==='fashion'){for(const x of [-8,8])for(const z of [-2,3]){box(x,.05,z,3,.1,1.4,wood,true);box(x,1.4,z,.08,2.8,.08,gold);box(x,2.15,z,2.6,.08,.08,gold);for(let i=0;i<5;i++)box(x+(i-2)*.48,1.65,z,.4,.83,.12,['#c49b5d','#674373','#2d344c','#d9b3bc','#bc5197'][i]);}}
  else if(kind==='market'||kind==='prizes'){for(const x of [-7,7])for(const z of [-3,1,5])shelf(x,z);}
