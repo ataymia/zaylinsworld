@@ -15,7 +15,7 @@ import {createStripCombat} from './runtime/CasinoStripCombat.js';
 import {buildStripInterior} from './world/CasinoStripInteriors.js';
 import {RETRO_GAMES} from './runtime/RetroArcade.js';
 import {mountRetro} from './ui/RetroArcadeCabinet.js';
-import {CHANCE_GAMES,CHANCE_RULES,settleChance} from './runtime/StripChanceGames.js';
+import {CHANCE_GAMES,CHANCE_RULES,settleChance,dealerReference,diceOdds} from './runtime/StripChanceGames.js';
 import {chanceArt} from './ui/StripChanceArt.js';
 import {sellAsset,resaleQuote,paidBasis,beginArcadeRun,settleArcadeRun,abandonArcadeRun} from './runtime/WorldEconomy.js';
 import {DEALER_CARS} from './interiors.js';
@@ -309,18 +309,24 @@ function chanceMenu(){
 function chanceTable(id){
  const def=CHANCE_GAMES.find(g=>g.id===id);if(!def)return;open(def.name,def.description+' '+def.odds);
  button('Back to game hall',chanceMenu);
- const choices=id==='rocket-dice'?[['Low','low'],['Seven','seven'],['High','high']]:id==='star-reels'?[['Three symbols',null]]:id==='fish-match'?[['Moonfish',0],['Sunfish',1],['Starfish',2],['Reef fish',3]]:[['Cyan',0],['Gold',1],['Pink',2],['Violet',3]];
- let choice=choices[0][1],stake=5;
+ const choices=id==='rocket-dice'?[['Lower','low'],['Higher','high']]:['star-reels','constellation-reels'].includes(id)?[['Symbols',null]]:id==='fish-match'?[['Moonfish',0],['Sunfish',1],['Starfish',2],['Reef fish',3]]:[['Cyan',0],['Gold',1],['Pink',2],['Violet',3]];
+ let choice=choices[0][1],stake=5,reference=id==='rocket-dice'?dealerReference():null;
  const selector=document.createElement('div');selector.className='retro-buttons';$('panel').append(selector);
- const customStake=document.createElement('input');customStake.type='number';customStake.min='1';customStake.step='1';customStake.placeholder='Custom DB stake';selector.append(customStake);customStake.onchange=()=>{stake=Number(customStake.value);refresh();};
+ const customStake=document.createElement('input');customStake.type='number';customStake.min='1';customStake.step='1';customStake.placeholder='Custom DB stake';selector.append(customStake);customStake.oninput=()=>{stake=Number(customStake.value);refresh();};
  const selection=document.createElement('p');$('panel').append(selection);
- const refresh=()=>{selection.textContent='Selection: '+choices.find(v=>v[1]===choice)[0]+' · Stake '+stake+' DB';};
+ const chart=document.createElement('div');chart.className='chance-paytable';$('panel').append(chart);
+ const refresh=()=>{selection.textContent=(reference!==null?'Dealer reference: '+reference+' · ':'')+'Selection: '+choices.find(v=>v[1]===choice)[0]+' · Stake '+stake+' DB';chart.replaceChildren();
+ const line=(t)=>{const p=document.createElement('p');p.textContent=t;chart.append(p);};
+ const n=Number.isSafeInteger(stake)&&stake>0?stake:0;
+ if(id==='star-reels'||id==='constellation-reels'){const unit=id==='constellation-reels'?n/5:n;line('Payout chart'+(id==='constellation-reels'?' · per line; total stake split across five lines':''));if(id==='constellation-reels'&&n%5)line('Enter a multiple of 5 DB.');line('Three matching: '+unit*6+' DB');line('Exactly two matching: '+unit+' DB');line('All different: 0 DB');}
+ if(id==='rocket-dice'){const o=diceOdds(reference,choice);line('Correct prediction: '+Math.floor(n*o.numerator/o.denominator)+' DB · '+o.win+'/36 outcomes');line('Equal: '+n+' DB returned · '+o.tie+'/36');line('Wrong: 0 DB · '+o.lose+'/36');}
+ };
  for(const [name,val] of choices)button(name,()=>{choice=val;refresh();},selector);
  for(const n of CHANCE_RULES.stakes)button(n+' DB',()=>{stake=n;customStake.value=String(n);refresh();},selector);
  const board=document.createElement('div');board.className='chance-board';board.setAttribute('aria-live','polite');board.innerHTML=chanceArt(id);$('panel').append(board);
- const round=practice=>{const result=settleChance(game,id,choice,stake,{practice,persist});if(!result.ok){board.textContent='Round unavailable: '+result.reason.replaceAll('-',' ');return;}
+ const round=practice=>{const result=settleChance(game,id,id==='rocket-dice'?{reference,direction:choice}:choice,stake,{practice,persist});if(!result.ok){board.textContent='Round unavailable: '+result.reason.replaceAll('-',' ');return;}
   board.innerHTML=chanceArt(id,result);
-  const d=document.createElement('p');d.textContent=(result.sum?'Total '+result.sum+' · ':'')+(practice?'Practice result · '+result.multiplier+'×':(result.net>=0?'+':'')+result.net+' DB · Balance '+game.money);board.append(d);};
+  const d=document.createElement('p');d.textContent=(result.sum?'Total '+result.sum+' · ':'')+(practice?'Practice result · '+result.multiplier+'×':(result.net>=0?'+':'')+result.net+' DB · Balance '+game.money);board.append(d);if(id==='rocket-dice'){reference=dealerReference();refresh();}};
  refresh();button('Free practice round',()=>round(true));
  {button('Wager selected DreamBucks',()=>round(false));const d=document.createElement('p');d.textContent='No daily round limit. Only wallet cash may be wagered; bank savings and borrowed money are not available to games.';$('panel').append(d);}
 }
