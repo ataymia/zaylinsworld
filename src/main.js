@@ -5239,6 +5239,7 @@ function talkToInterior(npc) {
       openDialogue({ name: npc.name + ' · City Garage', text: 'Whip looking beat up? I can patch the dents and get you running clean again.',
         choices: [
           { label: 'Repair my ride', onPick: () => { repairVehicle(); return undefined; } },
+          {label:'Auto Haus sales & trade-ins',onPick:()=>{openAutoHausOutlet('City Garage');return 'keep';}},
           { label: 'Just browsing', onPick: () => {} },
         ] });
       break;
@@ -5246,6 +5247,8 @@ function talkToInterior(npc) {
       openDialogue({ name: npc.name + ' · 6twelve', text: 'Welcome to 6twelve! Grab a snack, cop a cold drink, or fill up at the pumps out front.',
         choices: [
           { label: 'Buy a snack ($5)', onPick: () => { buySnack(); return 'keep'; } },
+          {label:'DreamBank ATM',onPick:bankOpts},
+          {label:'Auto Haus sales & trade-ins',onPick:()=>{openAutoHausOutlet('6twelve');return 'keep';}},
           { label: 'Grab a drink ($3)', onPick: () => { buyDrink(); return 'keep'; } },
           { label: 'Just looking', onPick: () => {} },
         ] });
