@@ -398,6 +398,24 @@ export function buildFishingHarbor(scene){
    businessColliders.set(action.id,colliders[colliders.length-1]);
  }
  const decoration=decorate(group,colliders);
+ // Destination signs are mounted on verified roadside ground, never the travel lane.
+ const directions=[
+  {x:0,z:-1460,label:'FISHING HARBOR / CASINO STRIP SHUTTLE NORTH'},
+  {x:0,z:-1740,label:'CASINO STRIP SHUTTLE - VIA HARBOR MASTER'},
+  {x:0,z:-2100,label:'CASINO STRIP SHUTTLE - CONTINUE TO HARBOR MASTER'},
+  {x:0,z:-2350,label:'CASINO STRIP SHUTTLE - HARBOR MASTER WEST'},
+  {x:-35,z:-2450,label:'CASINO STRIP SHUTTLE - PRESS E TO TRAVEL'},
+ ];
+ for(const [i,d] of directions.entries()){
+  const z=d.z-HARBOR_SHIFT_Z;
+  let site=null;
+  for(const dx of [16,-16,24,-24,35,-35,45,-45]){const x=d.x+dx;if(roadClearAt(x,z,1.5,.6,3)&&!occupiedAt(colliders,x,z,1.5,.6,2)){site={x,z};break;}}
+  if(!site)continue;
+  const {x}=site;block(group,'FH_shuttle_sign_post_'+i,x,2.1,z,.24,4.2,.24,mat('#454f50'));
+  const s=makeTextSprite(d.label);s.position.set(x,4.65,z);s.scale.set(23,4.3,1);group.add(s);
+  colliders.push(new THREE.Box3(new THREE.Vector3(x-.2,0,z-.2),new THREE.Vector3(x+.2,4.2,z+.2)));
+ }
+
  const sidewalks=harborSidewalks(group);
  const people=[]; // real scheduled avatars now own Harbor population; no mannequin duplicates
  const signals=buildHarborSignals(group);
