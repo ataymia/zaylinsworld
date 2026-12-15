@@ -28,24 +28,26 @@ export function buildWorldSurface(scene){
   }
  }
  for(const [c,items] of tiles)addBatch('regional-ground-'+c,plane,c,items);
- const asphalt=[],foot=[],shoulder=[],paint=[],junctions=[],rails=[];
- for(const r of FOUNDATION_ROADS){
+ const asphalt=[],foot=[],shoulder=[],paint=[],junctions=[],rails=[];const segmentSeen=new Set();
+ const renderRoads=[...FOUNDATION_ROADS].sort((a,b)=>b.width-a.width);
+ for(const r of renderRoads){
   for(let i=1;i<r.points.length;i++){
    const a=r.points[i-1],b=r.points[i],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);if(L<.1)continue;
+   const key=[a.x+','+a.z,b.x+','+b.z].sort().join('|');if(segmentSeen.has(key))continue;segmentSeen.add(key);
    const yaw=Math.atan2(dx,dz),x=(a.x+b.x)/2,z=(a.z+b.z)/2;
    const item={x,z,y:.015,w:r.width,h:.07,d:L+.4,yaw};
    (r.footOnly?foot:asphalt).push(item);
    if(!r.footOnly){
     shoulder.push({...item,y:-.012,w:r.width+4,h:.03});
     for(let t=12;t<L-5;t+=32)paint.push({x:a.x+dx*t/L,z:a.z+dz*t/L,y:.062,w:.24,h:.018,d:8,yaw});
-    if(r.tier==='bridge')for(const side of [-1,1])rails.push({x:x+side*dz/L*(r.width/2+1),z:z-side*dx/L*(r.width/2+1),y:.4,w:.25,h:.8,d:L,yaw});
+    if(r.tier==='bridge')for(const side of [-1,1])rails.push({x:x+side*dz/L*(r.width/2+1),z:z-side*dx/L*(r.width/2+1),y:.06,w:.28,h:.03,d:L,yaw});
    }
    for(const p of [a,b])junctions.push({x:p.x,z:p.z,y:.017,w:r.width,h:.065,d:r.width});
   }
  }
  addBatch('road-shoulders',box,'#a6a594',shoulder);addBatch('asphalt-network',box,'#343c43',asphalt);addBatch('footpaths',box,'#b8a38b',foot);
  addBatch('junctions',new THREE.CylinderGeometry(.5,.5,1,20),'#343c43',junctions);
- addBatch('lane-markings',box,'#e3cf8b',paint);addBatch('bridge-edge-markers',box,'#a3b2b8',rails);
+ addBatch('lane-markings',box,'#e3cf8b',paint);addBatch('bridge-edge-markings',box,'#a3b2b8',rails);
  // Blueprint outlines remain unobtrusive ground paint, never placeholder blocks.
  const lines=[];for(const p of [...WORLD_PARCELS.filter(p=>!p.existing),...ACTIVITY_RESERVES]){
   const c=p.kind?.includes('course')?'#cfe19d':'#c6bda3';
