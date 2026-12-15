@@ -158,10 +158,31 @@ function journal(){
  for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p),site=HERO_SITES.find(x=>x.id===(target?.site||m.home));button(m.name+' · '+(p?.stage||'Available')+' → '+site.name,()=>{tracked={...door(site),name:site.name};close();});}
 }
 function boutique(){
- open('Plaza Boutique','Exclusive Strip collection. Purchases equip immediately and persist in your shared wardrobe.');
- const host=document.createElement('div');host.className='strip-fitting-room';$('panel').append(host);fittingRoom.show(host,game.custom);
- const items=['formal','tops','shoes','bottoms'].flatMap(x=>retailStock(x,'casino-strip')).filter(v=>v.town==='casino-strip');for(const item of new Map(items.map(v=>[v.id,v])).values()){
-  const owned=game.custom?.retailUnlocks?.includes(item.id);const row=document.createElement('div');row.className='strip-retail-row';$('panel').append(row);button('Preview '+item.name,()=>{const custom=JSON.parse(JSON.stringify(game.custom));const trial={money:1e9,custom};if(buyAndEquipRetail(trial,item.id,'casino-strip').ok)fittingRoom.show(host,trial.custom);},row);button(item.name+' · '+(owned?'Equip':item.price+' DB'),()=>{const r=buyAndEquipRetail(game,item.id,'casino-strip');if(!r.ok){say('Not enough DreamBucks.');return;}window.__ZW_ACTIVE_CUSTOM__=game.custom;applyPlayerSkin(player,renderer).catch(()=>{});persist();say(item.name+' equipped');boutique();},row);
+ open('Plaza Boutique','Try on the actual skinned garment first. Previewing does not charge or change your outfit.');
+ const host=document.createElement('div');host.className='strip-fitting-room';$('panel').append(host);const details=document.createElement('p');$('panel').append(details);
+ let selected=null,request=0;const token=epoch;
+ const buy=button('Select an item to try on',async()=>{
+  const item=selected;if(!item||epoch!==token)return;buy.disabled=true;
+  const oldCustom=JSON.parse(JSON.stringify(game.custom)),oldMoney=game.money;
+  const r=buyAndEquipRetail(game,item.id,'casino-strip');if(!r.ok){say('Not enough DreamBucks.');buy.disabled=false;return;}
+  window.__ZW_ACTIVE_CUSTOM__=game.custom;
+  const fit=await applyPlayerSkin(player,renderer);
+  const slot=item.group==='tailored-slacks'?'modularBottom':['oxford-shoes','platform-sneakers'].includes(item.group)?'modularShoes':'modularTop';
+  if(!fit||!player.modularPlayer?.wearableAudit?.[slot]?.fitted){game.custom=oldCustom;game.money=oldMoney;window.__ZW_ACTIVE_CUSTOM__=oldCustom;await applyPlayerSkin(player,renderer);say('Item could not be fitted. No charge.');if(epoch===token)buy.disabled=false;return;}
+  if(!persist()){game.custom=oldCustom;game.money=oldMoney;window.__ZW_ACTIVE_CUSTOM__=oldCustom;await applyPlayerSkin(player,renderer);say('Save failed. Purchase reversed.');if(epoch===token)buy.disabled=false;return;}
+  say(item.name+' equipped');if(epoch===token)boutique();
+ });buy.disabled=true;
+ const items=['formal','tops','shoes','bottoms'].flatMap(x=>retailStock(x,'casino-strip')).filter(v=>v.town==='casino-strip');
+ for(const item of new Map(items.map(v=>[v.id,v])).values()){
+  const owned=game.custom?.retailUnlocks?.includes(item.id);
+  button(item.name+' · '+(owned?'Owned':item.price+' DB'),async()=>{
+   const seq=++request;selected=null;buy.disabled=true;const trial={money:1e9,custom:JSON.parse(JSON.stringify(game.custom))};
+   if(!buyAndEquipRetail(trial,item.id,'casino-strip').ok)return;
+   const slot=item.group==='tailored-slacks'?'modularBottom':['oxford-shoes','platform-sneakers'].includes(item.group)?'modularShoes':'modularTop';
+   details.textContent=item.name+' · '+item.price+' DB';const ok=await fittingRoom.show(host,trial.custom,slot);
+   if(epoch!==token||seq!==request||!ok)return;
+   selected=item;buy.textContent=owned?'Equip owned item':'Buy and equip · '+item.price+' DB';buy.disabled=false;
+  });
  }
 }
 function prizes(){
