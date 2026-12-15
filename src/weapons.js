@@ -11,6 +11,7 @@
 //  reload time and auto/semi firing. HUD reflects the equipped weapon + ammo.
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import {recordReceipt} from './runtime/WorldEconomy.js';
 import { loadSlotModel } from './manifest.js';
 import { WEAPON_CATALOG, weaponById as catWeaponById, AMMO_TYPES } from './config/weaponCatalog.js';
 import { applyUpgrades, upgradeById } from './config/weaponUpgrades.js';
@@ -143,6 +144,7 @@ export function buyWeapon(id) {
   }
   if (deps.state.money < w.price) { deps.notify('Not enough cash for ' + w.name); return false; }
   deps.state.money -= w.price;
+  recordReceipt(deps.state,'weapon',id,w.price);
   deps.state.ownedWeapons.push(id);
   magState(id);                                   // initialise loaded magazine
   if (w.ammoType) addReserve(w.ammoType, w.reserve);   // grant starter reserve
