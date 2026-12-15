@@ -14,7 +14,7 @@ export function startChallenge(id,seed=0){
  if(id==='dispatch')Object.assign(s,{x:0,y:0,carrying:false,order:0,bags:[[0,3],[4,0],[1,4]],rooms:[[4,4],[0,0],[4,2]],walls:[[2,1],[2,2],[2,3]]});
  if(id==='circuits'){
   // Snake the circuit across all six cells. Alternate top/bottom entrance by seed.
-  const reverse=seed%2===1,goal=reverse?[1,1,3,1,1,2]:[1,1,2,1,1,3],shapes=['straight','straight','elbow','straight','straight','elbow'];
+  const reverse=seed%2===1,goal=[1,1,2,1,1,3],shapes=['straight','straight','elbow','straight','straight','elbow'];
   Object.assign(s,{goal,shapes,entry:reverse?3:0,exit:reverse?0:3,tiles:goal.map((v,i)=>mod(v+1+(seed+i)%3,4))});
  }
  return s;
