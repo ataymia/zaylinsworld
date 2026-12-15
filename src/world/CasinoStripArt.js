@@ -77,6 +77,15 @@ function building(s){const g=new THREE.Group();g.name=s.id;g.position.set(s.x,0,
    if(s.kind==='apartment'&&seed%4===0)label(g,'OPEN LATE',0,h*.72,d*.4+.28,Math.min(w*.65,18),5,'#ffdc83');
   }
  }
+ if(['hotel','gamehall','arcade','show'].includes(s.kind)){
+  // Elevated destination billboards on both sides of the building.
+  const sw=Math.min(w*.78,80),sh=Math.min(11,h*.20),sy=s.kind==='hotel'?h-5:h+sh*.48;
+  const z=s.kind==='hotel'?d*.245:front-.8;
+  mass(0,sy,z,sw+.8,sh+.8,.65,C.dark);
+  label(g,s.name,0,sy,z+.36,sw,sh,'#ffdb8a');
+  mass(0,sy,z-.36,sw+.4,.45,.2,accent);
+  for(let j=0;j<15;j++){const x=(j-7)*sw/15;mass(x,sy+sh*.51,z+.38,.42,.45,.32,marquee[(j+seed)%4]);}
+ }
  if(s.activity)label(g,s.name,0,Math.min(h-2,s.kind==='hotel'?10:s.kind==='gamehall'?13:s.kind==='show'?14:Math.max(5,h*.65)),front+.6,Math.min(w*.86,62),Math.min(5,h*.25));
  bake(g);return g;}
 function strip(g,a,b,w,y,m){const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<.01)return;const o=box(g,(a[0]+b[0])/2,y,(a[1]+b[1])/2,w,.12,l+.15,m);o.rotation.y=Math.atan2(dx,dz);}
