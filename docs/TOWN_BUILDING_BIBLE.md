@@ -1,5 +1,5 @@
 # Zaylins World — Town Building Bible
-Version 2.2 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
+Version 2.3 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
 
 ## 1. Start here
 Read the current town blueprint, world map, canonical story pack, latest integration branch, asset inventory, existing controls, save schema and previous town acceptance reports before writing code. Resolve contradictions against the live runtime and document them. Preserve established naming and world coordinates. Never substitute a generic grid or empty grass for an authored town. Build one connectable regular town at a time; special postgame towns last.
@@ -32,11 +32,11 @@ Fill in: town ID/name, theme, references, silhouette, palette/materials, signatu
 - A local browser save is not tamper-proof. Do not claim competitive or monetary integrity until server-side validation exists.
 
 ## 4b. Banking and motor services
-- One protected DreamBank balance per save; keep existing DreamBucks as wallet cash on migration. Deposit and withdraw at physical ATMs and bank desks. No direct spending from savings. Defeat and arrest forfeit carried cash, not bank savings or permanent property. Test both paths and reload/travel.
+- One protected DreamBank balance per save; keep existing DreamBucks as wallet cash on migration. Deposit and withdraw at physical ATMs and bank desks. Ordinary goods and services offer explicit cash or DreamBank debit-card checkout; card spending deducts savings directly, not by temporarily moving funds into the wallet. Chance wagers remain wallet-only. Defeat and arrest forfeit carried cash, not bank savings or permanent property. Test both paths and reload/travel.
 - Place visible, mapped, accessible ATMs at fuel stations, commercial centers, transit, hotels and other high-traffic entrances; distribute across every district and measure walking distance. Do not block doors, streets or sidewalks.
-- Every town must have a drive-up fuel forecourt with actual pumps, prices, vehicle fuel consumption and repair services. Repair and fuel must update shared vehicle condition; no free full repair or refill by summoning.
+- Every town must have a drive-up fuel forecourt with actual pumps, prices, vehicle fuel consumption and repair services. Repair and fuel must update shared vehicle condition; usable cars summon free with their existing condition. A totaled or empty-tank car requires a confirmed paid roadside recovery; quote the necessary service before moving the car. Cash or card may pay, but insufficient funds deny emergency recovery. No automatic repair/refill exploit.
 - Provide multiple Auto Haus outlets in each town, using shared ownership, showroom, buy/sell and service systems. Reserve customization stations and unlock customization only when that feature ships. Do not present a future menu as working customization.
-- Arcade and chance games have no daily round/loss cap. Paid entry and payouts remain transactional; practice has no monetary reward. Chance wagers cannot exceed carried cash or use bank funds directly, overdrafts or loans. Debt education should be separate from wagering.
+- Arcade and chance games have no daily round/loss cap. Paid entry and payouts remain transactional; practice has no monetary reward. Chance wagers cannot exceed carried cash or use bank funds directly, overdrafts or loans. The sole future debt exception is verified damage to another player's property, never wagers or purchases. Multiplayer liability requires authoritative actor/owner attribution, a unique incident ID, actual repair cost, duplicate-claim prevention, and an auditable debt balance; it cannot be assessed from an untrusted client report. Do not advertise this as live until multiplayer authority and repayment are implemented.
  
 ## 5. Actual-art evidence and fidelity contract (mandatory)
 - Reference images are for planning only. Never present stock, generated concept art, a palette swatch, a wireframe, a source file, or a successful syntax check as proof of finished game art.
