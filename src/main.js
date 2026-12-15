@@ -2889,13 +2889,11 @@ function enterCar(vehicle = car, opts = {}) {
     const copCar = !!vehicle.isCop;
     const witnessed = witnessesNear(vehicle.g.position, 16);
     if (copCar) {
-      state.wanted = Math.min(5, (state.wanted || 0) + 2);
-      state.heat = Math.min(100, (state.heat || 0) + 20);
+      recordCrime(state,'police-vehicle-theft',{stars:2,heat:20,position:vehicle.g.position});
       console.log(`[crime] STOLE A POLICE CRUISER → wanted=${state.wanted}`);
       notify('🚨 You jacked a cop car! Wanted +2');
     } else if (witnessed > 0) {
-      state.wanted = Math.min(5, (state.wanted || 0) + 1);
-      state.heat = Math.min(100, (state.heat || 0) + 8);
+      recordCrime(state,'reported-vehicle-theft',{stars:1,heat:8,position:vehicle.g.position});
       console.log(`[crime] grand theft auto WITNESSED by ${witnessed} → wanted=${state.wanted}`);
       notify('🚨 Car theft witnessed! Wanted +1');
     } else {
@@ -2918,8 +2916,8 @@ function enterCar(vehicle = car, opts = {}) {
 function witnessesNear(pos, radius) {
   let n = 0;
   for (const npc of cityNPCs) {
-    if (npc.av.group.visible === false) continue;
-    if (npc.av.group.position.distanceTo(pos) <= radius) n++;
+    if (npc.av.group.visible === false||npc.downed) continue;
+    if (npc.av.group.position.distanceTo(pos) <= radius&&segmentClear(npc.av.group.position,pos)) n++;
   }
   return n;
 }
@@ -2947,8 +2945,7 @@ function robNearestNpc() {
   best.hitT = 0.25; best.panic = 2.6;                  // victim recoils + flees
   const witnesses = witnessesNear(pp, 22);
   const gain = armed ? 2 : 1;
-  state.wanted = Math.min(5, (state.wanted || 0) + gain);
-  state.heat = Math.min(100, (state.heat || 0) + (armed ? 22 : 12));
+  recordCrime(state,'civilian-robbery',{stars:gain,heat:armed?22:12,position:pp});
   notify(`💰 Robbed a civilian for $${haul}! ${witnesses > 1 ? 'You were seen — police alerted.' : 'Wanted +' + gain}`);
   missionEvent('rob-done');
   saveNow();
@@ -3699,7 +3696,7 @@ function updateCar(dt) {
     state.heat = Math.min(100, (state.heat || 0) + (trafficOffense.schoolZone ? 12 : 8));
     const noticed = policeUnits.some(u=>Math.hypot(u.av.group.position.x-v.g.position.x,u.av.group.position.z-v.g.position.z)<65&&segmentClear(u.av.group.position,v.g.position))||policeCars.some(u=>Math.hypot(u.g.position.x-v.g.position.x,u.g.position.z-v.g.position.z)<65&&segmentClear(u.g.position,v.g.position));
     if (noticed) {
-      state.wanted = Math.max(1, state.wanted || 0);
+      recordCrime(state,trafficOffense.type,{stars:state.wanted?0:1,heat:0,position:v.g.position});
       state.crimeRecord.official.push({
         id: `traffic-${Date.now()}`,
         type: trafficOffense.type,
@@ -3733,9 +3730,8 @@ function updateCar(dt) {
     applyCarDamageVisual(v);
     notify('💥 Crash! Car damage ' + Math.floor(v.damage) + '%');
     // a hard wreck draws police attention
-    if (sev > 24) {
-      state.heat = Math.min(100, (state.heat || 0) + 6);
-      state.wanted = Math.min(5, (state.wanted || 0) + 1);
+    if (sev > 24&&(witnessesNear(v.g.position,35)>0||copsCanSeePlayer())) {
+      recordCrime(state,'reported-reckless-driving',{stars:1,heat:6,position:v.g.position});
       notify('🚨 Reckless driving reported! Wanted +1');
     }
   }
@@ -4028,8 +4024,7 @@ function onWeaponShot(hitAny, isMelee) {
   if (hitAny) flashHitMarker();                  // brief ✕ marker when a shot lands
   if (isMelee) { triggerMeleeSwing(); if (hitAny) missionEvent('fight'); return; }
   if (area !== 'city') return;
-  if ((state.wanted || 0) < 1) { state.wanted = 1; notify('🚨 Shots fired! Police alerted.'); }
-  state.heat = Math.min(100, (state.heat || 0) + 6);
+  const pp=player.group.position;if(witnessesNear(pp,65)>0||copsCanSeePlayer()){if(!state.wanted){recordCrime(state,'reported-shots',{stars:1,heat:6,position:pp});notify('Shots reported. Police alerted.');}else state.heat=Math.min(100,(state.heat||0)+6);}
 }
 // Flash the centre hit-marker for a moment so the player gets clear feedback that
 // their shot connected.
@@ -4045,13 +4040,11 @@ function flashHitMarker() {
 // A target died from weapon damage.
 function onWeaponKill(tg) {
   if (tg.kind === 'civ') {
-    state.wanted = Math.min(5, (state.wanted || 0) + 2);
-    state.heat = Math.min(100, (state.heat || 0) + 25);
+    recordCrime(state,'civilian-assault',{stars:2,heat:25,position:player.group.position});
     downNpc(tg.ref);
     notify('🚨 Civilian down! Wanted +2');
   } else if (tg.kind === 'cop') {
-    state.wanted = Math.min(5, (state.wanted || 0) + 1);
-    state.heat = Math.min(100, (state.heat || 0) + 20);
+    recordCrime(state,'officer-assault',{stars:1,heat:20,position:player.group.position});
     const i = policeUnits.indexOf(tg.ref);
     if (i >= 0) removeFootCop(i);
     notify('🚓 Officer down! Wanted +1');
@@ -6736,7 +6729,7 @@ function animate() {
   if (eating) updateEating();
   if (hairGame) updateHairline();
 
-  updateHUD(state, locationLabel());
+  updateHUD(state, locationLabel(),regionalPursuit);
   // car HUD (speed / fuel / damage) while driving
   if(inBoat){
     const boat=ensureBoatState(state);
