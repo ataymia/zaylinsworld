@@ -3,6 +3,7 @@ import {retailStock,buyAndEquipRetail,RETAIL_SLOTS} from './runtime/ClothingReta
 //  main.js — Zaylin's World 3D : bootstrap, game loop, full interaction wiring
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import {newPursuit,stepPursuit,policyFor,chooseDispatchPoint,recordCrime} from './runtime/RegionalPursuit.js';
 import {WORLD_ROADS,FAST_TRAVEL_NODES,townAt,surfaceValid,clampSurface,activateNode,unlockedNodes,travelDestination} from './config/WorldSurfacePlan.js';
 import {buildWorldSurface} from './world/WorldSurface.js';
 import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle,recoveryQuote,recoverVehicle,paymentBalance,debitPayment} from './runtime/WorldBank.js';
@@ -318,6 +319,7 @@ let parkedCruisers = [];       // HQ cruisers parked at the police post (stealab
 let parkedCivilianCars = [];   // marked parking stalls, not free re-entry vehicles
 let abandonedCars = [];        // cars the player stole then stepped out of (re-enterable)
 let policePost = null;         // { deskPos, faceDir } from buildCity (Phase 3J)
+let regionalPursuit=newPursuit(),lastCrimeSequence=0;
 let policeAccum = 0;           // spawn pacing
 let bustTimer = 0;             // seconds a cop has been on top of the player
 let policeGrace = 0;           // seconds before a bust can happen after wanted starts
@@ -2981,11 +2983,11 @@ function syncCurrentWorldTown(position) {
    : 'Entered '+(town?.name||'Starter Town')+'.');
 }
 function openRegionalTravel(node){
- const found=activateNode(state,player.group.position);if(!found)return;minimap?.setFastTravelUnlocked?.(state.world.fastTravelUnlocked);saveNow();
- const choices=unlockedNodes(state).filter(n=>n.id!==node.id).map(n=>({label:'Fast travel · '+n.name,onPick:()=>{const dest=travelDestination(state,n.id);if(!dest||inCar||inBoat||state.wanted>0){notify('Fast travel unavailable while wanted or in a vehicle.');return;}player.group.position.set(dest.x,0,dest.z);controls.snapTo(player.group.position,player.eyeHeight);syncCurrentWorldTown(dest);saveNow();notify('Arrived at '+dest.name);}}));
+ const found=activateNode(state,pursuitPosition());if(!found)return;minimap?.setFastTravelUnlocked?.(state.world.fastTravelUnlocked);saveNow();
+ const choices=unlockedNodes(state).filter(n=>n.id!==node.id).map(n=>({label:'Fast travel · '+n.name,onPick:()=>{const dest=travelDestination(state,n.id);if(!dest||inBoat)return;if(inCar)exitCar();if(state.wanted>0){regionalPursuit=newPursuit();regionalPursuit.lastKnown={x:dest.x,z:dest.z};wantedPrev=0;}player.group.position.set(dest.x,0,dest.z);controls.snapTo(player.group.position,player.eyeHeight);syncCurrentWorldTown(dest);saveNow();notify('Arrived at '+dest.name);}}));
  if(node.id==='casino-strip')choices.push({label:'Enter existing Casino Strip gameplay preview',onPick:travelToStrip});
  choices.push({label:'Close',onPick:()=>{}});
- openDialogue({name:node.name+' · Fast travel',text:'Travel point unlocked. Visit each destination on foot before fast travel becomes available. '+choices.length+' options.',choices});
+ openDialogue({name:node.name+' · Fast travel',text:'Travel point unlocked. Visit each destination before fast travel becomes available. Vehicles stay behind; wanted stars are retained. '+choices.length+' options.',choices});
 }
 function harborGatewayNear(position) {
  if(!position)return null;
@@ -3695,7 +3697,7 @@ function updateCar(dt) {
         : 'Red-light violation';
     state.stats.trafficViolations = (state.stats.trafficViolations || 0) + 1;
     state.heat = Math.min(100, (state.heat || 0) + (trafficOffense.schoolZone ? 12 : 8));
-    const noticed = (state.wanted || 0) > 0 || Math.random() < (trafficOffense.schoolZone ? 0.75 : 0.55);
+    const noticed = policeUnits.some(u=>Math.hypot(u.av.group.position.x-v.g.position.x,u.av.group.position.z-v.g.position.z)<65&&segmentClear(u.av.group.position,v.g.position))||policeCars.some(u=>Math.hypot(u.g.position.x-v.g.position.x,u.g.position.z-v.g.position.z)<65&&segmentClear(u.g.position,v.g.position));
     if (noticed) {
       state.wanted = Math.max(1, state.wanted || 0);
       state.crimeRecord.official.push({
@@ -3989,7 +3991,7 @@ function clearWanted() {
   policeWarned = false;
   wantedPrev = 0;
   copCoolTimer = 0;
-  despawnAllPolice();
+  regionalPursuit=newPursuit();despawnAllPolice();
 }
 
 // Targets handed to the weapon raycaster: civilians + cops, each with onHit().
@@ -4138,31 +4140,14 @@ function updateNpcHealthBars(dt) {
 // clearly as police) and drop it on a ring around the player.
 // Where a foot cop ENTERS from: prefer the police station front, else a point
 // offscreen from the player (never on top of them). Returns a world {x,z}.
-function copSpawnPoint() {
-  const pp = player.group.position;
-  if (starterTownNavigationEnabled) {
-    return starterTownNavigation.dispatchPoint(pp, {
-      preferredLocationId: 'police-station',
-      preferChance: 0.55,
-      minDistance: 30,
-      maxDistance: 46,
-    });
-  }
-  // Prefer the police HQ if it's a sensible distance away (so cops walk in from
-  // the station like a real patrol dispatch) — but only ~55% of the time so the
-  // rest arrive from offscreen roads as if a nearby patrol was redirected.
-  if (policePost && policePost.deskPos && Math.random() < 0.55) {
-    const d = Math.hypot(policePost.deskPos.x - pp.x, policePost.deskPos.z - pp.z);
-    if (d > 14 && d < 90) {
-      const jx = (Math.random() - 0.5) * 4, jz = (Math.random() - 0.5) * 4;
-      return { x: policePost.deskPos.x + jx, z: policePost.deskPos.z + 2 + jz };
-    }
-  }
-  // offscreen ring: far enough that they appear to arrive, never spawn-camping
-  const ang = Math.random() * Math.PI * 2, R = 30 + Math.random() * 8;
-  return { x: pp.x + Math.cos(ang) * R, z: pp.z + Math.sin(ang) * R };
+function pursuitPosition(){return inCar?(drivingVehicle||car).g.position:player.group.position;}
+function copSpawnPoint(){
+ const pp=pursuitPosition(),origin=regionalPursuit.lastKnown||pp;
+ const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ const candidates=[];
+ for(const r of (regionalSurface?WORLD_ROADS:STARTER_TOWN_RUNTIME_PLAN.routes)){if(r.footOnly)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],len=Math.hypot(b.x-a.x,b.z-a.z);if(Math.min(Math.hypot(a.x-origin.x,a.z-origin.z),Math.hypot(b.x-origin.x,b.z-origin.z))>len+360)continue;for(let d=0;d<len;d+=25){const t=d/Math.max(1,len);candidates.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});}}}
+ return chooseDispatchPoint(candidates,origin,{visible:p=>frustum.intersectsSphere(new THREE.Sphere(new THREE.Vector3(p.x,1,p.z),5)),valid:p=>(regionalSurface?surfaceValid(p):starterTownBoundaryGuard.isInsidePlayable(p,2))&&!blocksFootPosition(p,2)&&!((inFishingHarbor(p)||onFishingHighway(p))?harborWorld?.colliders||[]:cityColliders).some(b=>p.x+2>b.min.x&&p.x-2<b.max.x&&p.z+2>b.min.z&&p.z-2<b.max.z),occupied:p=>Math.hypot(p.x-pp.x,p.z-pp.z)<75||[...policeCars.map(v=>v.g.position),...policeUnits.map(u=>u.av.group.position),...traffic.map(v=>v.g.position)].some(q=>Math.hypot(p.x-q.x,p.z-q.z)<7)});
 }
-
 const LIVE_POLICE_POOL_MARK = 'starter-town-live-police-v1';
 
 function registerLivePolicePool(id, options) {
@@ -4238,6 +4223,7 @@ function createPooledFootCop() {
   // swapped on top async via applyCopSkin so the officer reads clearly as police
   // — the procedural body stays as a guaranteed fallback if the GLB fails.
   const av = buildAvatar({ ...defaultCustom(), top: 'hoodie-red', accessory: 'shades', jewelry: 'none' });
+  av.group.scale.setScalar(1);
   const navy = new THREE.MeshStandardMaterial({ color: '#16224d', roughness: 0.7, metalness: 0.1 });
   const vest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.66, 0.36), navy);
   vest.position.y = 1.28; av.group.add(vest);
@@ -4254,9 +4240,7 @@ function createPooledFootCop() {
     hitT: 0,
     navigation: null,
   };
-  applyCopSkin(av, renderer)
-    .then((name) => { if (name) { unit.realSkin = name; debug.set('copSkin', name); } })
-    .catch(() => { /* keep procedural uniformed cop */ });
+  // Stable uniformed procedural rig: no asynchronous model swaps during pursuit.
   return unit;
 }
 
@@ -4271,20 +4255,20 @@ function resetPooledFootCop(unit, context = {}) {
   unit.cellId = context.cellId || null;
   unit.districtId = context.districtId || worldRegistry.districtAt(sp)?.id || null;
   unit.av.group.position.set(sp.x, 0, sp.z);
-  unit.av.group.rotation.set(0, 0, 0);
+  unit.av.group.rotation.set(0, 0, 0);unit.av.group.scale.setScalar(1);
   unit.av.group.visible = true;
   const parts = unit.av.parts;
   for (const limb of [parts?.leftLeg, parts?.rightLeg, parts?.leftArm, parts?.rightArm]) {
     if (limb) limb.rotation.x = 0;
   }
   unit.navigation = starterTownNavigationEnabled
-    ? starterTownNavigation.createFollower({ allowService: true })
+    ? crossTownNavigation.createFollower({ allowService: true })
     : null;
   return unit;
 }
 
 function spawnFootCop(at) {
-  const sp = at || copSpawnPoint();        // `at` lets a bailed-out driver become a cop on the spot
+  const sp = at || copSpawnPoint();if(!sp)return null;        // `at` lets a bailed-out driver become a cop on the spot
   const pools = initializePolicePools();
   const context = { position: sp, districtId: worldRegistry.districtAt(sp)?.id || null };
   const unit = pools.foot
@@ -4323,7 +4307,7 @@ function resetPooledPoliceCar(c, context = {}) {
   c.fuel = 100;
   c.stolen = false;
   c.parked = false;
-  c._crashCD = 0;
+  c._crashCD = 0;c._deployed=false;
   c._lodDt = 0;
   c.cellId = context.cellId || null;
   c.districtId = context.districtId || worldRegistry.districtAt(spawn)?.id || null;
@@ -4332,7 +4316,7 @@ function resetPooledPoliceCar(c, context = {}) {
   c.g.visible = true;
   c.spawn.set(spawn.x, 0, spawn.z);
   c.navigation = starterTownNavigationEnabled
-    ? starterTownNavigation.createFollower({ allowService: true })
+    ? crossTownNavigation.createFollower({ allowService: true })
     : null;
   // Re-try the validated police kit after preload; the named overlay survives
   // visual swaps and remains available on every reuse.
@@ -4344,13 +4328,7 @@ function resetPooledPoliceCar(c, context = {}) {
 
 // Build/acquire a heavier patrol cruiser that chases the player's car/feet.
 function spawnCopCar() {
-  const pp = player.group.position;
-  const spawn = starterTownNavigationEnabled
-    ? copSpawnPoint()
-    : (() => {
-        const ang = Math.random() * Math.PI * 2, R = 28;
-        return { x: pp.x + Math.cos(ang) * R, z: pp.z + Math.sin(ang) * R };
-      })();
+  const spawn=copSpawnPoint();if(!spawn)return null;
   const pools = initializePolicePools();
   const context = { position: spawn, districtId: worldRegistry.districtAt(spawn)?.id || null };
   const c = pools.vehicles
@@ -4419,7 +4397,8 @@ function segmentClear(from, to) {
   const steps = Math.max(2, Math.ceil(dist / 1.5));
   for (let i = 1; i < steps; i++) {
     _losP.copy(_losA).lerp(_losB, i / steps);
-    for (const c of cityColliders) {
+    if(blocksFootPosition(_losP,.2))return false;
+    for (const c of (inFishingHarbor(_losP)||onFishingHighway(_losP)?harborWorld?.colliders||[]:cityColliders)) {
       if (_losP.x >= c.min.x && _losP.x <= c.max.x &&
           _losP.z >= c.min.z && _losP.z <= c.max.z &&
           1.0 >= c.min.y && 1.0 <= c.max.y) return false;
@@ -4428,202 +4407,61 @@ function segmentClear(from, to) {
   return true;
 }
 // True if ANY active officer/cruiser can see the player within the search radius.
-const COP_SEARCH_RADIUS = 60;
-function copsCanSeePlayer() {
-  const pp = player.group.position;
-  for (const u of policeUnits) {
-    const g = u.av.group.position;
-    if (Math.hypot(pp.x - g.x, pp.z - g.z) <= COP_SEARCH_RADIUS && segmentClear(g, pp)) return true;
-  }
-  for (const c of policeCars) {
-    const g = c.g.position;
-    if (Math.hypot(pp.x - g.x, pp.z - g.z) <= COP_SEARCH_RADIUS && segmentClear(g, pp)) return true;
-  }
-  return false;
+const COP_SEARCH_RADIUS=85;
+function copsCanSeePlayer(){const p=pursuitPosition();return [...policeUnits.map(u=>u.av.group.position),...policeCars.map(c=>c.g.position)].some(q=>Math.hypot(p.x-q.x,p.z-q.z)<COP_SEARCH_RADIUS&&segmentClear(q,p));}
+function policeMove(pos,target,speed,dt,radius){
+ const before=pos.clone(),dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz);
+ if(d<.01)return 0;
+ const n=Math.min(d,speed*dt);pos.x+=dx/d*n;pos.z+=dz/d*n;
+ resolveCollision(pos,radius,(inFishingHarbor(pos)||onFishingHighway(pos))?harborWorld?.colliders:cityColliders);
+ resolveFootMovement(pos,before,radius);if(regionalSurface&&!surfaceValid(pos))pos.copy(before);
+ return Math.hypot(pos.x-before.x,pos.z-before.z);
 }
-
-function updatePolice(dt) {
-  if (area !== 'city' || !player) { if (policeUnits.length || policeCars.length) despawnAllPolice(); return; }
-  const wanted = state.wanted || 0;
-  if (wanted === 0) {
-    if (policeUnits.length || policeCars.length) despawnAllPolice();
-    bustTimer = 0; policeGrace = 0; policeWarned = false; wantedPrev = 0; copHiddenTimer = 0;
-    return;
+function updatePolice(dt){
+ if(area!=='city'||!player)return;
+ const stars=state.wanted||0;if(!stars){if(policeUnits.length||policeCars.length)despawnAllPolice();regionalPursuit=newPursuit();wantedPrev=0;return;}
+ const p=pursuitPosition(),cfg=policyFor(stars),seen=copsCanSeePlayer();
+ const reported=wantedPrev<stars||lastCrimeSequence!==(state.crimeSequence||0);
+ lastCrimeSequence=state.crimeSequence||0;wantedPrev=stars;
+ const stopped=!inCar||Math.abs((drivingVehicle||car).speed)<1.5;
+ const contact=policeUnits.some(u=>u.health>0&&Math.hypot(u.av.group.position.x-p.x,u.av.group.position.z-p.z)<2.15&&segmentClear(u.av.group.position,p));
+ const result=stepPursuit(regionalPursuit,{stars,dt,position:p,seen,contact,stopped,reported});
+ if(reported)notify('Police dispatch · '+stars+' star'+(stars===1?'':'s')+' · response incoming');
+ if(regionalPursuit.phase==='search'&&!regionalPursuit.searchNotice){regionalPursuit.searchNotice=true;notify('Police searching last known location.');}
+ if(contact&&stopped&&regionalPursuit.contact>0&&!policeWarned){policeWarned=true;notify('Police contact · move away or be arrested.');}
+ if(!contact)policeWarned=false;
+ if(result.arrest){bustPlayer();return;}
+ if(result.clearStar){state.wanted=Math.max(0,stars-1);state.heat=Math.max(0,(state.heat||0)-25);notify(state.wanted?'Police search cooling · '+state.wanted+' stars':'You escaped police.');if(!state.wanted){clearWanted();missionEvent('lost-cops');}saveNow();return;}
+ const target=regionalPursuit.lastKnown||p;
+ if(regionalPursuit.age>=cfg.delay&&regionalPursuit.dispatch>=cfg.delay){
+  regionalPursuit.dispatch=0;
+  if(policeCars.length<cfg.cars)spawnCopCar();
+  else if(!inCar&&policeUnits.length<cfg.foot&&regionalPursuit.unseen<5)spawnFootCop();
+ }
+ for(let i=policeUnits.length-1;i>=0;i--){
+  const u=policeUnits[i],g=u.av.group;if(u.health<=0){removeFootCop(i);continue;}
+  const distance=Math.hypot(g.position.x-p.x,g.position.z-p.z);if(distance>850){removeFootCop(i);continue;}
+  const close=Math.hypot(g.position.x-target.x,g.position.z-target.z)<1.5;
+  const direct=segmentClear(g.position,target),path=direct?target:crossTownNavigation.follow(u.navigation||(u.navigation=crossTownNavigation.createFollower({allowService:true})),g.position,target,{now:clock.elapsedTime*1000,replanMs:900,targetTolerance:8,waypointRadius:2.5,finalApproachDistance:3,allowService:true}).waypoint;
+  const dx=path.x-g.position.x,dz=path.z-g.position.z;if(!close){g.rotation.y=Math.atan2(dx,dz);policeMove(g.position,path,cfg.run,dt,.48);}
+  u.t+=dt;g.position.y=close?0:Math.abs(Math.sin(u.t*12))*.035;const stride=close?0:Math.sin(u.t*12)*.7;
+  const parts=u.av.parts;if(parts?.leftLeg&&parts?.rightLeg&&parts?.leftArm&&parts?.rightArm){parts.leftLeg.rotation.x=stride;parts.rightLeg.rotation.x=-stride;parts.leftArm.rotation.x=-stride;parts.rightArm.rotation.x=stride;}
+ }
+ for(let i=policeCars.length-1;i>=0;i--){
+  const c=policeCars[i],g=c.g,d=Math.hypot(g.position.x-p.x,g.position.z-p.z);
+  if(d>1100){removeCopCar(i);continue;}
+  if(c.lightBar){c.lightBar.material.color.setHex(Math.floor(clock.elapsedTime*6)%2?0xff3030:0x3060ff);c.lightBar.material.emissive.setHex(Math.floor(clock.elapsedTime*6)%2?0xff1010:0x1040ff);}
+  if(c.damage>=100||(!inCar&&d<12&&segmentClear(g.position,p))||(inCar&&stopped&&d<9)){
+   c.speed=0;if(!c._deployed&&policeUnits.length<cfg.foot){const at={x:g.position.x+Math.cos(g.rotation.y)*2.7,z:g.position.z-Math.sin(g.rotation.y)*2.7};if(!regionalSurface||surfaceValid(at)){spawnFootCop(at);c._deployed=true;}}continue;
   }
-
-  // The MOMENT you first become wanted, start a grace window so you can't be
-  // busted instantly — you get time to react and run. Severity scales the words.
-  if (wantedPrev === 0) {
-    policeGrace = wanted >= 2 ? 4 : 7;     // low wanted = longer warning window
-    policeWarned = false;
-    notify(wanted >= 2 ? '🚨 Police are chasing you — get distance to lose them!'
-                       : '🚓 Police are investigating — keep your distance.');
-  }
-  wantedPrev = wanted;
-  policeGrace = Math.max(0, policeGrace - dt);
-
-  // first responder appears — a single cop at 1★ (slow, investigating), two at 2★+
-  if (policeUnits.length === 0 && policeCars.length === 0) {
-    spawnFootCop();
-    if (wanted >= 2) spawnFootCop();
-  }
-
-  // Line-of-sight evasion: track how long the player has been out of every cop's
-  // sight (behind cover or beyond the search radius). While hidden, the police
-  // stop calling in reinforcements and the heat cools off much faster.
-  const seen = (policeUnits.length + policeCars.length) > 0 ? copsCanSeePlayer() : false;
-  if (seen) copHiddenTimer = 0; else copHiddenTimer += dt;
-  const hidden = copHiddenTimer > 3;
-  debug.set('copHidden', hidden ? copHiddenTimer.toFixed(1) + 's' : 'seen');
-
-  // spawn pacing — more stars ⇒ more units, cruisers appear at 3★+. At 1★ we keep
-  // it to a lone officer so a tiny mistake isn't an instant dogpile. While the
-  // player is hidden, hold reinforcements (the search has lost the trail).
-  policeAccum += dt;
-  const staffing = policeStaffingFor(wanted);
-  const wantFoot = staffing.foot;
-  const wantCars = staffing.vehicles;
-  // Wanted can fall while units are still active, and stealing a pursuit car
-  // makes its driver bail out. Release the farthest excess response objects so
-  // the live chase always returns to the intended 1–5 star staffing budget.
-  while (policeCars.length > wantCars) {
-    removeCopCar(farthestPoliceIndex(policeCars, (entry) => entry.g.position));
-  }
-  while (policeUnits.length > wantFoot) {
-    removeFootCop(farthestPoliceIndex(policeUnits, (entry) => entry.av.group.position));
-  }
-  if (policeAccum > 1.6 && !hidden) {
-    policeAccum = 0;
-    if (policeUnits.length < wantFoot) spawnFootCop();
-    if (policeCars.length < wantCars) spawnCopCar();
-  }
-
-  const pp = player.group.position;
-  let nearest = Infinity;
-  // foot cops are deliberately slower than a sprinting player (6.2) at low wanted
-  // so escape is always possible on this map; they speed up as stars climb.
-  const copSpeed = wanted <= 1 ? 2.6 : wanted === 2 ? 3.3 : 4.1;
-  const canBust = policeGrace <= 0;            // grace window must elapse first
-
-  // foot cops chase + (eventually) bust
-  for (let i = policeUnits.length - 1; i >= 0; i--) {
-    const u = policeUnits[i];
-    if (u.health <= 0) { removeFootCop(i); continue; }
-    if (u.hitT > 0) u.hitT -= dt;
-    const g = u.av.group;
-    const dx = pp.x - g.position.x, dz = pp.z - g.position.z;
-    const d = Math.hypot(dx, dz) || 1;
-    nearest = Math.min(nearest, d);
-    const relevance = policeSimulationBudget(d, 'foot');
-    if (relevance.recycle) { removeFootCop(i); continue; }
-    let policeDt = dt;
-    if (relevance.interval > 0) {
-      u._lodDt = (u._lodDt || 0) + dt;
-      if (u._lodDt < relevance.interval) continue;
-      policeDt = Math.min(0.28, u._lodDt);
-      u._lodDt = 0;
-    } else {
-      u._lodDt = 0;
-    }
-    const pursuit = u.navigation
-      ? starterTownNavigation.follow(u.navigation, g.position, pp, {
-          now: clock.elapsedTime * 1000,
-          replanMs: 650,
-          targetTolerance: 8,
-          waypointRadius: 2.7,
-          finalApproachDistance: 9,
-          allowService: true,
-        })
-      : { waypoint: pp, routed: false };
-    const moveDx = pursuit.waypoint.x - g.position.x;
-    const moveDz = pursuit.waypoint.z - g.position.z;
-    const moveDistance = Math.hypot(moveDx, moveDz) || 1;
-    if (d > 1.3) {
-      const sp = copSpeed * policeDt;
-      g.position.x += moveDx / moveDistance * sp;
-      g.position.z += moveDz / moveDistance * sp;
-    }
-    g.rotation.y = Math.atan2(moveDx, moveDz);
-    u.t = (u.t || 0) + policeDt; g.position.y = Math.abs(Math.sin(u.t * 8)) * 0.04;
-    const stride = Math.sin(u.t * 8) * (d > 1.3 ? 0.55 : 0);
-    const parts = u.av.parts;
-    if (parts?.leftLeg && parts?.rightLeg && parts?.leftArm && parts?.rightArm) {
-      parts.leftLeg.rotation.x = stride;
-      parts.rightLeg.rotation.x = -stride;
-      parts.leftArm.rotation.x = -stride * 0.8;
-      parts.rightArm.rotation.x = stride * 0.8;
-    }
-    resolveCollision(g.position, 0.5, cityColliders); g.position.y = Math.abs(Math.sin(u.t * 8)) * 0.04;
-    // Busting takes a sustained corner (≈5s) and only after the grace window. At
-    // 1★ the player gets an explicit warning before the clock even starts.
-    if (!inCar && d < 1.9 && canBust) {
-      if (!policeWarned) { policeWarned = true; notify('⚠️ You were warned — keep moving or you’ll be busted!'); }
-      bustTimer += dt;
-      if (bustTimer > 5) { bustPlayer(); return; }
-    } else if (d >= 2.4) {
-      bustTimer = Math.max(0, bustTimer - dt * 0.8);   // breaking contact cools the bust clock
-    }
-  }
-  if (inCar) bustTimer = 0;
-
-  // cruisers chase (heavier, faster, flashing lights)
-  for (let i = policeCars.length - 1; i >= 0; i--) {
-    const c = policeCars[i];
-    const target = (inCar && drivingVehicle) ? drivingVehicle.g.position : pp;
-    const dx = target.x - c.g.position.x, dz = target.z - c.g.position.z;
-    const d = Math.hypot(dx, dz) || 1;
-    nearest = Math.min(nearest, d);
-    if (c.lightBar) c.lightBar.material.color.setHex((Math.floor(clock.elapsedTime * 6) % 2) ? 0xff3030 : 0x3060ff);
-    const relevance = policeSimulationBudget(d, 'vehicle');
-    if (relevance.recycle) { removeCopCar(i); continue; }
-    let policeDt = dt;
-    if (relevance.interval > 0) {
-      c._lodDt = (c._lodDt || 0) + dt;
-      if (c._lodDt < relevance.interval) continue;
-      policeDt = Math.min(0.24, c._lodDt);
-      c._lodDt = 0;
-    } else {
-      c._lodDt = 0;
-    }
-    const pursuit = c.navigation
-      ? starterTownNavigation.follow(c.navigation, c.g.position, target, {
-          now: clock.elapsedTime * 1000,
-          replanMs: 700,
-          targetTolerance: 12,
-          waypointRadius: 5,
-          finalApproachDistance: 12,
-          allowService: true,
-        })
-      : { waypoint: target, routed: false };
-    const moveDx = pursuit.waypoint.x - c.g.position.x;
-    const moveDz = pursuit.waypoint.z - c.g.position.z;
-    c.g.rotation.y = lerpAngle(c.g.rotation.y, Math.atan2(moveDx, moveDz), Math.min(1, policeDt * 2.4));
-    const fwd = new THREE.Vector3(Math.sin(c.g.rotation.y), 0, Math.cos(c.g.rotation.y));
-    c.speed = Math.min(18, (c.speed || 0) + 11 * policeDt);
-    if (d < 6) c.speed *= 0.88;
-    c.g.position.addScaledVector(fwd, c.speed * policeDt); c.g.position.y = 0;
-    resolveCollision(c.g.position, 1.6, cityColliders);
-    (c.g.userData.wheels || []).forEach(w => { w.rotation.x += c.speed * policeDt; });
-  }
-
-  // de-escalation: lose them by getting distance OR by breaking line-of-sight.
-  // Distance still works (nearest > 48) but hiding behind cover now also cools
-  // the heat — once unseen for a few seconds the trail goes cold much quicker.
-  const cooling = nearest > 48 || hidden || (policeUnits.length + policeCars.length) === 0;
-  const coolNeed = hidden ? 5 : 9;             // hidden cools roughly twice as fast
-  if (cooling) {
-    copCoolTimer += dt;
-    if (copCoolTimer > coolNeed) {
-      copCoolTimer = 0;
-      state.wanted = Math.max(0, wanted - 1);
-      state.heat = Math.max(0, (state.heat || 0) - 30);
-      notify(state.wanted === 0 ? '🕶️ You lost the cops.' : 'Wanted dropped to ' + state.wanted);
-      if (state.wanted === 0) { despawnAllPolice(); missionEvent('lost-cops'); }
-      saveNow();
-    }
-  } else {
-    copCoolTimer = Math.max(0, copCoolTimer - dt * 0.6);
-  }
+  const path=crossTownNavigation.follow(c.navigation||(c.navigation=crossTownNavigation.createFollower({allowService:true})),g.position,target,{now:clock.elapsedTime*1000,replanMs:900,targetTolerance:12,waypointRadius:6,finalApproachDistance:12,allowService:true}).waypoint;
+  const dx=path.x-g.position.x,dz=path.z-g.position.z,dist=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
+  g.rotation.y=lerpAngle(g.rotation.y,yaw,Math.min(1,dt*3));
+  c.speed=Math.min(cfg.drive,Math.max(0,c.speed||0)+18*dt,Math.max(3,dist*2.5));
+  const moved=policeMove(g.position,path,c.speed,dt,1.45);if(moved<.02)c.speed=0;
+  (g.userData.wheels||[]).forEach(w=>w.rotation.x+=moved);
+ }
+ debug.set('policePhase',regionalPursuit.phase);debug.set('policeContact',regionalPursuit.contact.toFixed(1));
 }
 
 // Reflect accumulated damage on a vehicle: charred panels, a lean, and smoke.
@@ -6389,9 +6227,9 @@ function handleInteraction(clicked = false) {
     return;
   }
   const currentPos=inCar?(drivingVehicle||car)?.g.position:player?.group.position;
-  if(regionalSurface&&currentPos&&area==='city'&&!inCar&&!inBoat){
+  if(regionalSurface&&currentPos&&area==='city'&&!inBoat&&(!inCar||Math.abs((drivingVehicle||car).speed)<1.5)){
     const node=FAST_TRAVEL_NODES.find(n=>Math.hypot(n.x-currentPos.x,n.z-currentPos.z)<5);
-    if(node){showPrompt('Travel point · '+node.name+' (E)','e',[{label:'Travel point',onClick:()=>openRegionalTravel(node)}]);if(controls.consumePress('e')||clicked)openRegionalTravel(node);return;}
+    if(node){showPrompt('Travel point · '+node.name+' (E)','e',[{label:'Travel point',onClick:()=>openRegionalTravel(node)}]);if(controls.consumePress('f')&&inCar){exitCar();return;}if(controls.consumePress('e')||clicked)openRegionalTravel(node);return;}
   }
   const gateway=regionalSurface?null:harborGatewayNear(currentPos);
   if(gateway && (!inCar || Math.abs((drivingVehicle||car)?.speed||0)<1.5)){
@@ -7191,6 +7029,7 @@ window.ZW = Object.assign(window.ZW || {}, {
   }),
   recurringNpcSchedule: () => recurringCharacterScheduleSnapshot(),
   policePools: () => policePoolSnapshot(),
+  pursuitReport:()=>({phase:regionalPursuit.phase,contact:regionalPursuit.contact,unseen:regionalPursuit.unseen,wanted:state.wanted,foot:policeUnits.map(u=>({x:u.av.group.position.x,z:u.av.group.position.z,scale:u.av.group.scale.x})),cars:policeCars.map(c=>({x:c.g.position.x,z:c.g.position.z,speed:c.speed}))}),
   acceptance: Object.freeze({
     start: (label = 'manual-acceptance') => acceptanceTelemetry.start(label),
     stop: (note = '') => acceptanceTelemetry.stop(note),
