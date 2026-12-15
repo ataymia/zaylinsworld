@@ -11,6 +11,7 @@ import {buildAvatar,defaultCustom} from './avatar.js';
 import {applyNpcSkins,applyPlayerSkin} from './avatarSkin.js';
 import {createDrivableCar} from './npc.js';
 import {buildCar} from './vehicles.js';
+import {registerOwnedVehicle} from './runtime/StarterTownLife.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {challengeArt} from './ui/CasinoChallengeArt.js';
 import {createClothingPreview} from './ui/ClothingPreview.js';
@@ -61,7 +62,8 @@ for(let i=0;i<WALK_POOL;i++){
 for(let i=0;i<CAR_POOL;i++){const color=['#3c6387','#b86358','#e4d8c8','#4c5364','#d4ae5a','#1f2232','#f0f0f2','#692f66'][i%8],type=['sedan','coupe','sedan','super','hatch'][i%5];const g=buildCar(type,color);scene.add(g);g.visible=false;carSlots.push({c:{g,wheels:g.userData.wheels},actor:null});}
 let cart=createDrivableCar(scene,6,1210,'#d4ae5a');let driving=false;
 function selectStripCar(def,x,z){const old=cart.g;scene.remove(old);const g=buildCar(def.id,def.color);g.position.set(x,0,z);g.rotation.y=old.rotation.y;scene.add(g);cart={g,wheels:g.userData.wheels,speed:0,damage:0,stripSpeed:def.speed};}
-const savedStripCar=Q.STRIP_CARS.find(v=>v.id===progress.activeCar&&progress.cars?.includes(v.id));if(savedStripCar)selectStripCar(savedStripCar,6,1210);
+const savedStripCar=Q.STRIP_CARS.find(v=>v.id===progress.activeCar&&progress.cars?.includes(v.id));if(savedStripCar){selectStripCar(savedStripCar,6,1210);if(shared)registerOwnedVehicle(game,savedStripCar.id,{name:savedStripCar.name,source:'gateway-motors',makeActive:!game.vehicleState?.activeVehicleId});}
+if(shared)for(const id of progress.cars||[]){const def=Q.STRIP_CARS.find(v=>v.id===id);if(def&&!game.ownedCars?.includes(id))registerOwnedVehicle(game,id,{name:def.name,source:'gateway-motors',makeActive:false});}
 function dealership(){
  open('Gateway Motors','Inspect the actual car before purchasing. Your purchase is not a stock photo or a substitute model.');
  const host=document.createElement('div');host.className='strip-car-preview';$('panel').append(host);
@@ -69,6 +71,7 @@ function dealership(){
  let selected=null;
  const buy=button('Select a vehicle to inspect',()=>{
   const def=selected;if(!def||!Q.buyStripCar(game,def.id)){say('Not enough DreamBucks.');return;}
+  if(shared)registerOwnedVehicle(game,def.id,{name:def.name,source:'gateway-motors',makeActive:true});
   const spot=ROADS.find(r=>r.id==='gateway').points[1];selectStripCar(def,spot[0]+3,spot[1]-3);
   tracked={x:cart.g.position.x,z:cart.g.position.z,name:def.name};persist();close();say(def.name+' ready at Gateway Road. Follow the marker and press F.');
  });buy.disabled=true;
