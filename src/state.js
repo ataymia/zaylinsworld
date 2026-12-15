@@ -44,7 +44,7 @@ function safePosition(position, fallback, townId = 'starter-town') {
   const bounds = town?.worldBounds;
   // The highway is a legitimate route between saved town bounds. Preserve
   // mid-drive progress instead of resetting a traveler to Dreamdrop.
-  if(Math.abs(next.x) <= 70 && next.z <= -1000 && next.z >= -1500) return next;
+  if(Math.abs(next.x)<=450 && next.z<=-980 && next.z>=-1500)return next;
   if (bounds && (next.x < bounds.minX - 400 || next.x > bounds.maxX + 400
     || next.z < bounds.minZ - 400 || next.z > bounds.maxZ + 400)) {
     const recovery = worldRegistry.spawn('safe-recovery');
