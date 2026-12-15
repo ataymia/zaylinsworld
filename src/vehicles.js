@@ -108,25 +108,31 @@ const TYPES = {
   },
 };
 
+// Casino-exclusive body geometry. These are authored silhouettes, not just paint.
+const STRIP_TYPES={
+ 'aurora-executive':{...TYPES.sedan,width:1.98,tub:[[2.55,.63],[2.48,.36],[2.18,.28],[-2.35,.28],[-2.55,.42],[-2.55,.83],[-1.85,.96],[.65,.96],[1.48,.76]],glass:[[.65,.96],[.16,1.39],[-1.52,1.39],[-2.02,.94]],glassW:1.8,axle:[1.65,-1.65],track:.98,rim:'#d1b477',spokes:12},
+ 'velvet-gt':{...TYPES.coupe,width:1.94,tub:[[2.2,.52],[2.1,.29],[1.9,.24],[-1.95,.24],[-2.2,.42],[-2.2,.75],[-1.05,.86],[.46,.85],[1.34,.63]],glass:[[.46,.85],[-.16,1.20],[-1.12,1.17],[-1.85,.83]],glassW:1.73,axle:[1.43,-1.45],rim:'#b0a7c4',spokes:9,chrome:false},
+ 'neon-apex':{...TYPES.super,width:2.10,tub:[[2.46,.36],[2.36,.18],[2.1,.12],[-2.15,.12],[-2.4,.35],[-2.4,.76],[-1.13,.79],[.30,.71],[1.65,.46]],glass:[[.30,.71],[-.22,1.07],[-1.05,1.05],[-1.52,.77]],glassW:1.79,axle:[1.53,-1.56],track:1.04,rim:'#33323c',spokes:10,paint:{clearcoat:1,rough:.16,metal:.66,cc:.025}},
+};
 export const CAR_TYPES = Object.keys(TYPES);
 
 export function buildCar(type = 'hatch', color = '#3a8d54') {
-  const s = TYPES[type] || TYPES.hatch;
+  const s = STRIP_TYPES[type] || TYPES[type] || TYPES.hatch;
+  const isExotic=type==='super'||type==='neon-apex';
   const g = new THREE.Group();
   const pm = paintMat(color, s.paint);
 
   // body + greenhouse
-  g.add(bodyMesh(s.tub, s.width, pm, type === 'super' ? 0.03 : 0.06));
+  g.add(bodyMesh(s.tub, s.width, pm, isExotic ? 0.03 : 0.06));
   const glassGeoMat = glassMat();
   const cabin = bodyMesh(s.glass, s.glassW, glassGeoMat, 0.02);
   g.add(cabin);
   // body-colour roof cap so the greenhouse isn't pure glass
-  const roof = bodyMesh(s.glass.map(([x, y]) => [x, y]), s.glassW * 1.005, pm, 0.02);
-  roof.scale.y = 1.0; roof.position.y = 0.02;
+  // The glass cabin remains visible; only the thin roof slab uses body paint.
   // thin roof slab on top of cabin
   const roofTop = s.glass.reduce((a, p) => Math.max(a, p[1]), 0);
   const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(s.glassW * 0.96,
-    type === 'super' ? 0.04 : 0.06, Math.abs(s.glass[1][0] - s.glass[2][0]) + 0.1), pm);
+    isExotic ? 0.04 : 0.06, Math.abs(s.glass[1][0] - s.glass[2][0]) + 0.1), pm);
   roofSlab.position.set(0, roofTop + 0.005, (s.glass[1][0] + s.glass[2][0]) / 2);
   roofSlab.castShadow = true; g.add(roofSlab);
 
@@ -146,7 +152,7 @@ export function buildCar(type = 'hatch', color = '#3a8d54') {
       const arch = new THREE.Mesh(new THREE.TorusGeometry(s.wheelR + 0.06, 0.06, 8, 16, Math.PI),
         s.carbon ? carbonMat() : pm);
       arch.position.set(sx * (s.track + s.tireW / 2 - 0.02), s.wheelR + 0.02, z);
-      arch.rotation.y = Math.PI / 2; arch.rotation.x = Math.PI; g.add(arch);
+      arch.rotation.y = Math.PI / 2; g.add(arch);
     });
   });
 
@@ -155,7 +161,7 @@ export function buildCar(type = 'hatch', color = '#3a8d54') {
 
   // headlights (front, +Z) + taillights (rear, -Z)
   [-1, 1].forEach(sx => {
-    const hl = lamp('#eaf4ff', '#cfe4ff', 0.34, type === 'super' ? 0.1 : 0.16, 0.9);
+    const hl = lamp('#eaf4ff', '#cfe4ff', 0.34, isExotic ? 0.1 : 0.16, 0.9);
     hl.position.set(sx * s.width * 0.32, s.tub[0][1] - 0.04, frontZ - 0.02); g.add(hl);
     const tl = lamp('#3a0a0a', '#ff2a2a', 0.4, 0.12, 1.0);
     tl.position.set(sx * s.width * 0.3, s.tub[5][1] - 0.06, rearZ + 0.02); g.add(tl);
@@ -214,6 +220,27 @@ export function buildCar(type = 'hatch', color = '#3a8d54') {
     cap.position.set(sx * (s.width / 2 + 0.16), s.glass[0][1] - 0.02, s.glass[0][0] - 0.12); g.add(cap);
   });
 
+  if(STRIP_TYPES[type]){
+    const accent=type==='aurora-executive'?'#e5c987':type==='velvet-gt'?'#b7a2da':'#ff62c4';
+    const metal=new THREE.MeshStandardMaterial({color:accent,metalness:.65,roughness:.24});
+    const rubber=carbonMat();
+    const detail=(name,w,h,d,x,y,z,material)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.name=name;mesh.position.set(x,y,z);g.add(mesh);return mesh;};
+    // Exterior handles, sill trim and contrasting brake calipers on both sides.
+    for(const sign of [-1,1]){
+      const x=sign*(s.width/2+.025);
+      for(const z of type==='aurora-executive'?[.13,-1.05]:[-.15])detail('strip-door-handle',.055,.045,.19,x,.78,z,metal);
+      detail('strip-side-sill',.055,.055,2.35,x,.29,-.02,metal);
+      for(const z of s.axle)detail('strip-brake-caliper',.085,.19,.12,sign*(s.track+s.tireW*.33),s.wheelR+.04,z-.13,metal);
+      if(type==='neon-apex'){
+        const led=lamp('#ff9cdf','#ff50b9',.22,.055,1.5);led.name='apex-front-led';led.position.set(sign*.65,.31,frontZ+.025);g.add(led);
+        detail('apex-rear-diffuser-fin',.075,.19,.48,sign*.48,.20,rearZ+.18,rubber);
+      }
+    }
+    if(type==='aurora-executive'){for(let j=-4;j<=4;j++)detail('aurora-grille-slat',.034,.14,.04,j*.095,.56,frontZ+.04,metal);}
+    if(type==='velvet-gt'){detail('velvet-rear-trim',s.width*.71,.04,.06,0,.65,rearZ-.015,metal);}
+    if(type==='neon-apex'){detail('apex-carbon-center',.19,.045,1.16,0,.36,1.58,rubber);detail('apex-rear-diffuser',1.48,.08,.30,0,.18,rearZ+.09,rubber);}
+    g.name='strip-vehicle:'+type;
+  }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData.wheels = wheelDefs;
   g.userData.type = type;
