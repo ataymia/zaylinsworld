@@ -16,6 +16,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - run: node tools/check-world-surface.mjs
       - run: node tools/check-casino-strip.mjs
       - run: npm run build
         env:
