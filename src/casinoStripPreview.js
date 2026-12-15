@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle} from './runtime/WorldBank.js';
+import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle,recoveryQuote,recoverVehicle,paymentBalance,debitPayment} from './runtime/WorldBank.js';
 import {buildATM,planATMs} from './world/WorldATM.js';
 import {buildStripFuelBay,inStripFuelBay,STRIP_FUEL_BAY} from './world/StripFuelBay.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -284,8 +284,8 @@ function stripService(){
  const s=HERO_SITES.find(s=>s.id==='luckyline'),d=door(s);
  if(!inStripFuelBay(cart.g.position.x,cart.g.position.z)){tracked={x:STRIP_FUEL_BAY.x,z:STRIP_FUEL_BAY.z,name:'LuckyLine fuel & repair'};say('Drive into the marked LuckyLine fuel & repair bay.');return;}
  open('LuckyLine Fuel & Repair','Fuel '+Math.round(cart.fuel??100)+'% · Damage '+Math.round(cart.damage??0)+'%.');
- for(const kind of ['fuel','repair','both'])button(kind+' · '+serviceQuote(cart,kind)+' DB',()=>{
- const r=serviceVehicle(game,cart,kind,()=>{const record=game.vehicleState?.stored?.[cart.vehicleId];if(record){record.fuel=cart.fuel;record.damage=cart.damage;}return persist();});
+ for(const kind of ['fuel','repair','both'])for(const method of ['cash','card'])button(kind+' · '+serviceQuote(cart,kind)+' DB · '+method,()=>{
+ const r=serviceVehicle(game,cart,kind,()=>{const record=game.vehicleState?.stored?.[cart.vehicleId];if(record){record.fuel=cart.fuel;record.damage=cart.damage;}return persist();},method);
  say(r.ok?'Vehicle serviced · '+r.cost+' DB':r.reason);stripService();
  });
 }
@@ -359,12 +359,12 @@ function wardrobe(){
   }
  }
 }
-function summonCar(){
+function summonCar(method=null){
  if(driving||interior||combat.transformed)return;
  if(!progress.activeCar||!progress.cars?.includes(progress.activeCar)){say('Select an owned Strip vehicle at Gateway Motors first.');return;}
  const def=Q.STRIP_CARS.find(v=>v.id===progress.activeCar);if(!def)return;
  let best=null,dist=Infinity;for(const r of ROADS)for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((position.x-a[0])*dx+(position.z-a[1])*dz)/(dx*dx+dz*dz))),p={x:a[0]+dx*t,z:a[1]+dz*t},d=Math.hypot(p.x-position.x,p.z-position.z);if(d<dist&&walkable(p.x,p.z,2)&&onRoad(p.x,p.z,-2)){best={...p,yaw:Math.atan2(dx,dz)};dist=d;}}
- if(!best||dist>100){say('Approach a road before summoning.');return;}selectStripCar(def,best.x,best.z);cart.g.rotation.y=best.yaw;say(def.name+' is nearby. F to enter.');
+ if(!best||dist>100){say('Approach a road before summoning.');return;}const record=game.vehicleState?.stored?.[def.id]||{fuel:100,damage:0};const q=recoveryQuote(record);if(q.cost&&method===null){open('Auto Haus · emergency recovery','Repair/refuel fee: '+q.cost+' DB.');for(const m of ['cash','card'])button('Pay '+q.cost+' DB · '+m,()=>summonCar(m));return;}if(q.cost){const r=recoverVehicle(game,record,method,persist);if(!r.ok){say('Recovery refused: '+r.reason);return;}}close();selectStripCar(def,best.x,best.z);cart.g.rotation.y=best.yaw;say(def.name+' is nearby. F to enter.');
 }
 function destinations(){open('Strip destinations','Choose a landmark to mark on the map.');button('LuckyLine Fuel & Repair',()=>{tracked={x:STRIP_FUEL_BAY.x,z:STRIP_FUEL_BAY.z,name:'Fuel & repair'};close();});for(const p of stripATMs)button('ATM · '+p.id,()=>{tracked={x:p.x,z:p.z,name:'DreamBank ATM'};close();});for(const s of HERO_SITES)button(s.name,()=>{tracked={...door(s),name:s.name};close();});}
 const k=s=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}[s]||s.toLowerCase());
