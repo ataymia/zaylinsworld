@@ -1,5 +1,6 @@
 // Harbor service rooms use the existing authored exterior GLBs and world offsets.
 // Each entry defines a reachable entrance, a named host and real local services.
+import {recordReceipt} from './WorldEconomy.js';
 const room=(id,name,npc,x,z,w,d,theme,text,actions)=>Object.freeze({
  id:'fh-'+id,assetId:id,name,npc,x,z:z+2600+d/2+4,w,d,theme,text,actions:Object.freeze(actions)
 });
@@ -19,12 +20,12 @@ export const HARBOR_ROOMS=Object.freeze([
  room('village-apartments','Harbor Village Apartments','Rosa Bennett',960,-4635,63,52,'home','Make a home by the coast. Residents can rest, recover and change their clothes.',[action('housing','Purchase residence'),action('rest','Rest at my Harbor residence'),action('wardrobe','Change outfit')]),
  room('dock-room','Harbor Dock Room','Darius Cole',-750,-5300,30,27,'workshop','The dock crews keep the seafood moving. Learn the cold-chain shift at Harbor Catch Market, then come back ready for another day.',[action('dispatch','Work Dockside Dispatch'),action('patrol-info','Water safety and rescue')]),
 ]);
-export const HARBOR_HOME_PRICE=180;
+export const HARBOR_HOME_PRICE=16000;
 export function buyHarborHome(state){
  const f=state.fishing||(state.fishing={});
  if(f.harborHome===true)return {ok:false,reason:'owned'};
  if(!Number.isFinite(state.money)||state.money<HARBOR_HOME_PRICE)return {ok:false,reason:'money'};
- state.money-=HARBOR_HOME_PRICE;f.harborHome=true;return {ok:true};
+ state.money-=HARBOR_HOME_PRICE;f.harborHome=true;state.properties??={owned:[]};state.properties.owned=[...new Set([...(state.properties.owned||[]),'fishing-harbor:residence'])];recordReceipt(state,'property','fishing-harbor:residence',HARBOR_HOME_PRICE);return {ok:true};
 }
 export function restHarborHome(state){
  if(state.fishing?.harborHome!==true)return false;
