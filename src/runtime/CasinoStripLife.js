@@ -1,4 +1,5 @@
-// Kid-safe skill activities. No wagering, real money, or randomized paid rewards.
+// Free skill activities. Chance games live separately and never accept real money.
+import {recordReceipt} from './WorldEconomy.js';
 export const ACTIVITIES={
  odds:{name:'Odds Match',reward:35,tickets:4,questions:[['Which is most likely?',['1 in 8','1 in 2','1 in 4'],1],['A bag has 3 blue and 1 red. Chance of red?',['1 in 4','3 in 4','1 in 2'],0],['Two fair coin outcomes: chance of heads?',['25%','75%','50%'],2],['Which outcome is certain?',['Roll a 7 on a six-sided die','Roll 1–6','Roll a 6'],1]]},
  table:{name:'Table Setup',reward:40,tickets:5,questions:[['Guest A needs a blue card and two gold tokens. Choose tray.',['Blue card + two gold','Gold card + two blue','Blue card + one gold'],0],['Which table is ready?',['Missing rule card','Complete rule card and four seats','Broken chair'],1],['A child needs instructions. What comes first?',['Ask for payment','Explain the rules clearly','Rush the round'],1]]},
@@ -26,6 +27,6 @@ export function rhythmTick(s,elapsed){
  let advanced=false;while(!s.done&&elapsed>1+s.index*.85+.26){answer(s,-1);advanced=true;}return advanced;
 }
 export function claim(state,s){const a=ACTIVITIES[s?.id];if(!a||!s.done||s.claimed)return null;const list=a.sequence||a.questions;if(s.index!==list.length||s.correct<Math.ceil(list.length*.75))return null;const p=ensureCasino(state),day=Number.isFinite(state.day)?Math.floor(state.day):1,key=s.id+':'+day,n=p.completed[key]||0;s.claimed=true;const reward=n<3?a.reward:0,tickets=n<3?a.tickets:0;p.completed[key]=n+1;p.records[s.id]=Math.max(p.records[s.id]||0,s.correct);state.money=(Number.isFinite(state.money)?state.money:0)+reward;p.tickets+=tickets;return {reward,tickets,practice:n>=3};}
-export const HOMES={'lofts':850,'dorms':250};
-export function buyHome(state,id){const p=ensureCasino(state),cost=HOMES[id];if(!cost||p.homes.includes(id)||!Number.isFinite(state.money)||state.money<cost)return false;state.money-=cost;p.homes.push(id);return true;}
+export const HOMES={'lofts':24000,'dorms':6500};
+export function buyHome(state,id){const p=ensureCasino(state),cost=HOMES[id];if(!cost||p.homes.includes(id)||!Number.isFinite(state.money)||state.money<cost)return false;state.money-=cost;p.homes.push(id);recordReceipt(state,'property','casino-strip:'+id,cost);return true;}
 export function rest(state){state.stats??={};state.stats.energy=100;return true;}
