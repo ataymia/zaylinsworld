@@ -19,6 +19,7 @@ import {createStripVehiclePreview} from './ui/StripVehiclePreview.js';
 import * as L from './runtime/CasinoStripLife.js';
 import * as G from './runtime/CasinoStripChallenges.js';
 import * as Q from './runtime/CasinoStripMissions.js';
+import * as S from './runtime/CasinoStripCanonicalStory.js';
 import {retailStock,buyAndEquipRetail} from './runtime/ClothingRetail.js';
 const $=id=>document.getElementById(id),state=loadState();
 const shared=!!state,game=state||{money:500,day:1,stats:{energy:100},custom:defaultCustom()};
@@ -112,10 +113,10 @@ applyNpcSkins(npcs,renderer).catch(()=>{});
 function close(){epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();vehiclePreview.clear();$('panel').style.display='none';$('panel').replaceChildren();}
 function open(title,desc){close();keys.clear();panel=true;const el=$('panel');el.style.display='block';const h=document.createElement('h2');h.textContent=title;el.append(h);const p=document.createElement('p');p.textContent=desc;el.append(p);button('Close',close);}
 function button(text,fn,parent=$('panel')){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;}
-let activitySite=null;
-function recordWin(id){if(activitySite)Q.recordMissionWin(game,activitySite,id);}
+let activitySite=null,storyAssignment=null;
+function recordWin(id){if(activitySite)Q.recordMissionWin(game,activitySite,id);if(storyAssignment){const arc=storyAssignment;storyAssignment=null;if(S.storyGameWin(game,arc,activitySite,id))say('Story objective recorded. Check Missions.');}}
 function finish(s){const result=L.claim(game,s);if(result)recordWin(s.id);if(result){if(!persist())say('Save failed. Return to Harbor without claiming further rewards.');else say(result.practice?'Practice completed. Daily reward limit reached.':'Earned '+result.reward+' DB and '+result.tickets+' tickets.');}else say('Practice again to score at least 75%.');open('Results',s.correct+' correct out of '+s.index+'. '+(result?'Reward recorded.':'Keep practicing.'));}
-function activity(id,site=near()?.id){activitySite=site;if(G.CHALLENGES[id])return challenge(id);const a=L.ACTIVITIES[id];if(!a)return;open(a.name,'Free skill challenge. Earn fixed rewards for a score of at least 75%; three paid completions per game day.');const s=L.startActivity(id);session=s;
+function activity(id,site=near()?.id,storyId=null){activitySite=site;storyAssignment=storyId;if(G.CHALLENGES[id])return challenge(id);const a=L.ACTIVITIES[id];if(!a)return;open(a.name,'Free skill challenge. Earn fixed rewards for a score of at least 75%; three paid completions per game day.');const s=L.startActivity(id);session=s;
  if(a.timed){
  const instructions=document.createElement('p');instructions.textContent='Tap the matching pad when the beat ring lights. Late and incorrect hits count as misses. Early taps before the window are ignored.';$('panel').append(instructions);
  const grid=document.createElement('div');grid.className='pads';$('panel').append(grid);const colors=['#e746a5','#36c6d8','#efc45c','#7650bd'];const start=performance.now(),token=epoch;
@@ -131,7 +132,7 @@ function challenge(id){
  const root=document.createElement('div');$('panel').append(root);
  const draw=()=>{
   if(session!==s||epoch!==token)return;
-  if(s.done){const result=G.claimChallenge(game,s);if(result){recordWin(id);persist();}open(a.name+' · Results',s.won?'Success! '+result.reward+' DB · '+result.tickets+' tickets':'Try again. Score '+s.score);button('Retry',()=>activity(id,activitySite));return;}
+  if(s.done){const result=G.claimChallenge(game,s);if(result){recordWin(id);persist();}open(a.name+' · Results',s.won?'Success! '+result.reward+' DB · '+result.tickets+' tickets':'Try again. Score '+s.score);button('Retry',()=>activity(id,activitySite,storyAssignment));return;}
   root.replaceChildren();const info=document.createElement('p');info.textContent=id==='lanes'?'Road '+s.row+'/20 · Stars '+s.score+' · Damage '+s.damage+'/3':id==='claw'?'Prizes '+s.score+'/3 · Grabs '+s.attempts+'/6':id==='dispatch'?'Deliveries '+s.order+'/3 · Moves '+s.moves+'/55 · '+(s.carrying?'Deliver to suite':'Find bag'):'Moves '+s.moves+'/18';root.append(info);
   const board=document.createElement('div');board.className='casino-art-board';board.innerHTML=challengeArt(s);root.append(board);
   const commands=document.createElement('div');commands.className='casino-game-commands';root.append(commands);
@@ -156,8 +157,26 @@ function missionPanel(m,s){
  if(p.stage==='return'){open(m.name,'Assignment complete. Report to '+m.leadNpcName+'.');if(s.id===m.home)button('Report outcome',()=>{const reward=Q.finishMission(game,m.id,s.id);if(reward){persist();missionPanel(m,s);}});return;}
  open(m.name,'Completed · '+p.title+' · '+p.reward+' DB awarded. '+(p.choice==='a'?m.routeA:m.routeB));
 }
+function canonicalPanel(m,s){
+ const p=S.chapterState(game,m.id),t=S.storyTarget(m,p),chapter=p?.chapter||1,quest=m.chapters[chapter-1];
+ const site=HERO_SITES.find(x=>x.id===t.site);
+ open(quest?.title||m.name+' · Repeatable contracts',quest?.summary||m.unlock);
+ const change=(kind,arg)=>{if(S.storyEvent(game,m.id,s.id,kind,arg)){persist();canonicalPanel(m,s);}};
+ if(!p){if(s.id===m.home)button('Meet '+m.leadNpcName,()=>{if(S.startStory(game,m.id,s.id)){persist();canonicalPanel(m,s);}});return;}
+ const label=document.createElement('p');label.textContent='Chapter '+Math.min(chapter,8)+'/8 · '+(p.choice?'Route '+p.choice.toUpperCase():'Undecided');$('panel').append(label);
+ if(s.id!==t.site){button('Mark '+site.name,()=>{tracked={...door(site),name:site.name};close();});return;}
+ if(t.kind==='game'||t.kind==='repeat'){button('Begin '+(G.CHALLENGES[t.game]||L.ACTIVITIES[t.game]).name,()=>activity(t.game,s.id,m.id));return;}
+ if(t.kind==='rules'){const d=document.createElement('p');d.textContent=m.leadNpcName+': Our work requires '+m.skill+'. Follow the instructions, keep the rules clear, and never pressure a guest.';$('panel').append(d);button('Discuss the rules',()=>change('rules'));return;}
+ if(t.kind==='clue'){const [,,line]=m.evidence[t.index],d=document.createElement('p');d.textContent=m.evidence[t.index][1]+': '+line;$('panel').append(d);button('Record this evidence',()=>change('clue',t.index));return;}
+ if(t.kind==='compare'){for(const [,name,line] of m.evidence){const d=document.createElement('p');d.textContent=name+': '+line;$('panel').append(d);}button('Compare accounts with '+m.leadNpcName,()=>change('compare'));return;}
+ if(t.kind==='choose'){for(const choice of ['a','b']){const effect=choice==='a'?m.consequence.routeA:m.consequence.routeB;button(effect.label+' · '+(choice==='a'?'Build trust':'Risk public trust'),()=>change('choose',choice));}return;}
+ if(t.kind==='confirm'){const effect=p.choice==='a'?m.consequence.routeA:m.consequence.routeB;const d=document.createElement('p');d.textContent=effect.longTermWorldChange;$('panel').append(d);button('Confirm the outcome',()=>change('confirm'));return;}
+ if(t.kind==='aftermath'){const effect=p.choice==='a'?m.consequence.routeA:m.consequence.routeB;const d=document.createElement('p');d.textContent=m.leadNpcName+': '+effect.immediateDialogue;$('panel').append(d);button('Discuss what changed',()=>change('aftermath'));return;}
+ if(t.kind==='register')button('Unlock '+m.unlock,()=>change('register'));
+}
 function journal(){
- open('Strip mission journal','Track active stories and completed titles.');
+ open('Strip mission journal',S.storySummary(game).completed+'/80 canonical chapters completed. Track the next physical objective.');
+ for(const m of S.STORY_ARCS){const p=S.chapterState(game,m.id),t=S.storyTarget(m,p),site=HERO_SITES.find(x=>x.id===t.site);button(m.name+' · '+(p?.chapter===9?'Complete':p?'Chapter '+p.chapter:'Available')+' → '+site.name,()=>{tracked={...door(site),name:site.name};close();});}
  for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p),site=HERO_SITES.find(x=>x.id===(target?.site||m.home));button(m.name+' · '+(p?.stage||'Available')+' → '+site.name,()=>{tracked={...door(site),name:site.name};close();});}
 }
 function boutique(){
@@ -195,7 +214,8 @@ function prizes(){
 function near(){return HERO_SITES.map(s=>({s,d:Math.hypot(position.x-door(s).x,position.z-door(s).z)})).filter(x=>x.d<13).sort((a,b)=>a.d-b.d)[0]?.s;}
 function harbor(){if(shared&&!persist()){say('Could not save. Try again.');return;}location.href=new URL('./index.html',document.baseURI).href;}
 function interact(){if(panel){close();return;}const s=near();if(!s){say('Approach a named entrance.');return;}open(s.name,s.npc+': '+({bellhop:'Welcome to Grand Aurora. Help our guests find their rooms.',arcade:'Ready for a skill challenge?',odds:'Learn probability without risking your money.',cue:'The show is almost ready. We need your timing.',repair:'We keep the Strip’s lights running.',transit:'The Harbor shuttle is ready.',housing:'A quieter place to call home.'}[s.activity]||'Welcome to the Strip. How can we help?'));
- for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p);if(m.home===s.id||target?.site===s.id)button((m.home===s.id?m.leadNpcName+': ':'Assignment: ')+m.name,()=>missionPanel(m,s));}
+ for(const m of S.STORY_ARCS){const p=S.chapterState(game,m.id),target=S.storyTarget(m,p);if(m.home===s.id||target?.site===s.id&&p)button('Story · '+m.name,()=>canonicalPanel(m,s));}
+ for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p);if(p&&(m.home===s.id||target?.site===s.id))button('Legacy assignment · '+m.name,()=>missionPanel(m,s));}
  if(L.ACTIVITIES[s.activity])button('Start '+L.ACTIVITIES[s.activity].name,()=>activity(s.activity,s.id));
  const extra={'ticket-town':['claw','lanes'],'grand-aurora':['dispatch'],'operations':['circuits']}[s.id]||[];for(const id of extra)button('Play '+G.CHALLENGES[id].name,()=>activity(id,s.id));
  if(s.activity==='fashion')button('Shop exclusive fashion and shoes',boutique);
