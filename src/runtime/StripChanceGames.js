@@ -18,7 +18,7 @@ export function chanceOutcome(id,choice,draw=secureInt){
 }
 export function settleChance(state,id,choice,stake,{practice=true,persist=()=>true,draw=secureInt}={}){
  if(!CHANCE_GAMES.some(g=>g.id===id))return {ok:false,reason:'unknown'};
- if(!practice&&(!state.settings?.fictionalChanceWagers||!CHANCE_RULES.stakes.includes(stake)||!Number.isFinite(state.money)||state.money<stake))return {ok:false,reason:'unavailable-or-insufficient'};
+ if(!practice&&(!CHANCE_RULES.stakes.includes(stake)||!Number.isFinite(state.money)||state.money<stake))return {ok:false,reason:'unavailable-or-insufficient'};
  const day=Math.max(1,Math.floor(state.day||1)),p=state.casinoStrip??={};p.chanceDays??={};
  const ledger=p.chanceDays[day]??={rounds:0,net:0};
  if(!practice&&(ledger.rounds>=CHANCE_RULES.dailyRoundLimit||ledger.net-stake< -CHANCE_RULES.dailyLossLimit))return {ok:false,reason:'daily-limit'};
