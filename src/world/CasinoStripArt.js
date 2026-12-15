@@ -7,7 +7,7 @@ const mats=new Map();
 const M=(color,emissive=false)=>{const key=color+emissive;if(!mats.has(key))mats.set(key,new THREE.MeshStandardMaterial({color,roughness:.78,metalness:0.08,...(emissive?{emissive:color,emissiveIntensity:1.2}:{})}));return mats.get(key);};
 const glow=(color,intensity=1.6)=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:intensity,roughness:.5});
 const marquee=[glow('#f568cf'),glow('#49dafa'),glow('#ffc965'),glow('#9874ff')];
-const litWindows=[glow('#ffd9a4',.85),glow('#96d6ff',.62),glow('#ffefd5',.7)];
+const litWindows=[glow('#b28a54',.22),glow('#5888ac',.18),glow('#c5a47d',.20)];
 const glassTower=new THREE.MeshStandardMaterial({color:'#23314a',roughness:.32,metalness:.42});
 const signCache=new Map();
 const C={road:M(PALETTE.road),walk:M('#a5a0a1'),ground:M('#393444'),glass:M('#26394c'),light:M('#f6db9a',true),dark:M('#282638'),cream:M(PALETTE.cream),cyan:M(PALETTE.cyan,true),pink:M(PALETTE.magenta,true),gold:M(PALETTE.gold,true),navy:M(PALETTE.navy),green:M('#5a755d'),metal:M('#555967'),white:M('#e5e0cf')};
@@ -22,7 +22,7 @@ function building(s){const g=new THREE.Group();g.name=s.id;g.position.set(s.x,0,
  const mass=(x,y,z,a,b,c,m=C.dark)=>box(g,x,y,z,a,b,c,m);
  const glass=(x,y,z,a,b,c=.25)=>mass(x,y,z,a,b,c,C.glass);
  const seed=[...s.id].reduce((a,v)=>a+v.charCodeAt(0),0);
- const windowMat=(x,y,side=0)=>{const n=Math.abs(Math.floor(x*7+y*11+seed*13+side*17))%11;return n<7?litWindows[n%3]:C.glass;};
+ const windowMat=(x,y,side=0)=>{const n=Math.abs(Math.floor(x*7+y*11+seed*13+side*17))%11;return n<5?litWindows[n%3]:C.glass;};
  const stripIdentity=s.skyline||['core','hotel','arcade','show'].includes(s.district);
  const accent=marquee[seed%marquee.length];
  const windowRows=(width,depth,height,step=5,start=5,offsetZ=0)=>{for(let y=start;y<height-2;y+=step){for(let x=-width/2+3;x<width/2-2;x+=5.5){mass(x,y,offsetZ+depth/2+.13,3.5,Math.min(3.2,step-1),.25,windowMat(x,y));mass(x,y,offsetZ-depth/2-.13,3.5,Math.min(3.2,step-1),.25,windowMat(x,y,1));}for(let z=-depth/2+3;z<depth/2-2;z+=5.5){mass(-width/2-.13,y,z+offsetZ,.25,Math.min(3.2,step-1),3.5,windowMat(z,y,2));mass(width/2+.13,y,z+offsetZ,.25,Math.min(3.2,step-1),3.5,windowMat(z,y,3));}}};
