@@ -1,3 +1,4 @@
+import {debitPayment} from './WorldBank.js';
 import {recordReceipt} from './WorldEconomy.js';
 import {STRIP_CARS} from '../config/stripVehicleCatalog.js';
 import {CASINO_STRIP_STORY_PACK} from '../config/story/packs/casinoStripStoryPack.js';
@@ -26,4 +27,4 @@ export const PRIZES=Object.freeze([{id:'neon-star',name:'Neon Star Trophy',cost:
 export function redeemPrize(state,id){const p=state.casinoStrip??={},item=PRIZES.find(v=>v.id===id);p.prizes??=[];if(!item||p.prizes.includes(id)||!(p.tickets>=item.cost))return false;p.tickets-=item.cost;p.prizes.push(id);return true;}
 
 export {STRIP_CARS};
-export function buyStripCar(state,id){const p=state.casinoStrip??={},car=STRIP_CARS.find(x=>x.id===id);p.cars??=[];if(!car)return false;if(!p.cars.includes(id)){if(!(state.money>=car.cost))return false;state.money-=car.cost;p.cars.push(id);recordReceipt(state,'vehicle',id,car.cost);}p.activeCar=id;return true;}
+export function buyStripCar(state,id,method='cash'){const p=state.casinoStrip??={},car=STRIP_CARS.find(x=>x.id===id);p.cars??=[];if(!car)return false;if(!p.cars.includes(id)){if(!debitPayment(state,car.cost,method))return false;p.cars.push(id);recordReceipt(state,'vehicle',id,car.cost);}p.activeCar=id;return true;}
