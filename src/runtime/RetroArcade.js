@@ -61,7 +61,7 @@ export function retroAction(s,key,down=true){
  const d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[key];
  if(s.type==='maze'&&d){s.nextDir=d;}
  if(s.type==='snake'&&d&&!(d[0]===-s.dir[0]&&d[1]===-s.dir[1]))s.nextDir=d;
- if(s.type==='crossing'&&d){s.x=clamp(s.x+d[0]*20,10,310);s.y=clamp(s.y+d[1]*23,11,220);s.score=Math.max(s.score,Math.min(s.goal,Math.floor((220-s.y)/23)));if(s.y<=12){s.score=s.goal;end(s,true);}}
+ if(s.type==='crossing'&&d){if(s.cool>0)return false;s.cool=.14;s.x=clamp(s.x+d[0]*20,10,310);s.y=clamp(s.y+d[1]*23,11,220);if(s.objects.some(o=>Math.abs(o.y-s.y)<12&&Math.abs(o.x-s.x)<o.w/2+7)){lose(s);s.x=160;s.y=220;return true;}s.score=Math.max(s.score,Math.min(s.goal,Math.floor((220-s.y)/23)));if(s.y<=12){s.score=s.goal;end(s,true);}}
  if(s.type==='jump'&&key==='action'&&s.y>=202)s.vy=-260;
  if(s.type==='stack'&&key==='action'){const prev=s.stack.at(-1),left=Math.max(s.x,prev.x),right=Math.min(s.x+s.width,prev.x+prev.w);if(right-left<8){end(s,false);return true;}s.stack.push({x:left,w:right-left,y:prev.y-15});s.width=right-left;s.score++;s.x=0;s.dx=1;if(s.score>=s.goal)end(s,true);}
  if(s.type==='memory'||s.type==='lights'){
