@@ -73,7 +73,7 @@ export const WORLD_ROADS=[...authored,...REGIONAL_ROADS.filter(r=>r.id!=='r-st-f
 export const FOUNDATION_ROADS=[...WORLD_ROADS.filter(r=>r.regional||newTowns.some(id=>r.id.startsWith(id+':'))||r.id.startsWith('casino-strip:')||r.id.startsWith('dungeon-outskirts:'))];
 
 const segmentDistance=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p.x-a.x-dx*t,p.z-a.z-dz*t);};
-export function roadClear(p,radius=0,roads=WORLD_ROADS){return roads.every(r=>r.points.slice(1).every((b,i)=>segmentDistance(p,r.points[i],b)>r.width/2+radius));}
+export function roadClear(p,radius=0,roads=WORLD_ROADS){return roads.every(r=>r.points.slice(1).every((b,i)=>segmentDistance(p,r.points[i],b)>(r.width||ROAD_TIERS[r.tier]?.width||12)/2+radius));}
 export function onRegionalDeck(p,pad=0){return REGIONAL_ROADS.some(r=>r.tier==='bridge'&&r.points.slice(1).some((b,i)=>segmentDistance(p,r.points[i],b)<=r.width/2+pad));}
 export function townAt(p){return DISTRICTS.find(t=>Math.abs(p.x-t.origin.x)<=t.bounds.w/2&&Math.abs(p.z-t.origin.z)<=t.bounds.h/2)||null;}
 export function surfaceValid(p){return Number.isFinite(p?.x)&&Number.isFinite(p?.z)&&p.x>=WORLD_SURFACE_BOUNDS.minX&&p.x<=WORLD_SURFACE_BOUNDS.maxX&&p.z>=WORLD_SURFACE_BOUNDS.minZ&&p.z<=WORLD_SURFACE_BOUNDS.maxZ&&(!inFishingHarbor(p)||p.z>=HARBOR_SHORE_Z-8||onHarborPier(p)||headlandContains(p)||onRegionalDeck(p));}
@@ -89,9 +89,9 @@ const useNames={
 };
 export const ACTIVITY_RESERVES=[
  {id:'obby-main-course',town:'obby-canyon',name:'Obby Canyon course reserve',x:10400,z:-10830,w:1300,d:650,kind:'pedestrian-course'},
- {id:'obby-training',town:'obby-canyon',name:'Checkpoint practice course',x:10860,z:-10000,w:230,d:180,kind:'pedestrian-course'},
+ {id:'obby-training',town:'obby-canyon',name:'Checkpoint practice course',x:11040,z:-10180,w:150,d:140,kind:'pedestrian-course'},
  {id:'dungeon-shaft',town:'dungeon-outskirts',name:'Dungeon shaft reserve',x:10400+SHAFT.x,z:-5200+SHAFT.z,w:SHAFT.rx*2,d:SHAFT.rz*2,kind:'future-dungeon'},
- {id:'aqualume-moonpool',town:'aqualume',name:'Future submerged access reserve',x:3000,z:-7800,w:160,d:160,kind:'future-underwater'}
+ {id:'aqualume-moonpool',town:'aqualume',name:'Future submerged access reserve',x:3205,z:-7590,w:160,d:160,kind:'future-underwater'}
 ];
 const overlap=(a,b,p=12)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+p&&Math.abs(a.z-b.z)<(a.d+b.d)/2+p;
 const fixedLots=[
