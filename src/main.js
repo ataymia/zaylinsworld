@@ -41,6 +41,8 @@ import {ensureHarborRaceRecord,beginBuoyRace,tickBuoyRace,abortBuoyRace,BUOY_RAC
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
 import {townParkingSites} from './config/townParkingPlan.js';
 import { preloadVehicles, swapVehicleVisual, TRAFFIC_FLEET, DRIVABLE_DEFAULT, DEALER_FLEET } from './vehicleKit.js';
+import {buildCar} from './vehicles.js';
+import {stripCarById} from './config/stripVehicleCatalog.js';
 import { buildCity, colliders as cityColliders } from './world.js';
 import { buildInteriors, DEALER_CARS, JEWELRY_STOCK, GEAR_STOCK } from './interiors.js';
 import {
@@ -1355,7 +1357,17 @@ async function applyVehicleModels() {
   // save falls back to the guaranteed Kamaro model.
   const activeVehicleId = state.vehicleState?.activeVehicleId || state.activeCar;
   const activeVehicleDef = DEALER_CARS.find((entry) => entry.id === activeVehicleId);
-  const starterGlb = car && swapVehicleVisual(car, activeVehicleDef?.kitModel || DRIVABLE_DEFAULT) ? 1 : 0;
+  const stripDef=stripCarById(activeVehicleId);
+  let starterGlb=0;
+  if(car&&stripDef&&state.ownedCars.includes(stripDef.id)){
+    const authored=buildCar(stripDef.id,stripDef.color);
+    for(const child of [...car.g.children])car.g.remove(child);
+    for(const child of [...authored.children])car.g.add(child);
+    car.g.userData.type=authored.userData.type;
+    car.g.userData.wheels=authored.userData.wheels;car.wheels=authored.userData.wheels;
+    car.g.userData.usingModel=false;car.g.userData.stripVehicleId=stripDef.id;
+    applyCarDamageVisual(car);
+  }else starterGlb=car&&swapVehicleVisual(car,activeVehicleDef?.kitModel||DRIVABLE_DEFAULT)?1:0;
   // dealership showroom — each car gets its OWN unique model (price-tiered), so a
   // $3.5k hatch never shares a body with a $92k supercar.
   const dealer = interiors && interiors.byId['dealership'];
