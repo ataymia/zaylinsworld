@@ -1,3 +1,4 @@
+import {WORLD_ROADS,REGIONAL_ROADS,WORLD_PARCELS,ACTIVITY_RESERVES,FAST_TRAVEL_NODES,surfaceValid,townAt} from './config/WorldSurfacePlan.js';
 // ───────────────────────────────────────────────────────────────────────────
 //  minimap.js — corner radar/minimap for the city.
 //
@@ -119,7 +120,7 @@ export function initMinimap({
   largeWorldMode = largeWorld;
   starterRoutes = minimapRoadPlan({largeWorld,routes});
   // Both town networks and the intervening connection stay visible in radar.
-  routeLayout=largeWorld ? [...starterRoutes,...ALL_FISHING_ROUTES] : starterRoutes;
+  routeLayout=largeWorld ? WORLD_ROADS.map(r=>({...r,width:r.width||ROAD_TIERS[r.tier]?.width||9})) : starterRoutes;
   districtLayout = largeWorld ? districts : [];
   expandedView = largeWorld ? 1220 : 70;
   selectDestination = onSelectDestination;
@@ -172,8 +173,7 @@ export function initMinimap({
       if (hit && hit.distance < worldView * 0.075) selectTown?.(hit.town);
       return;
     }
-    if (largeWorldMode && ((Math.abs(position.x) <= 1000 && Math.abs(position.z) <= 1000)
-      || inFishingHarbor(position) || onFishingHighway(position))) {
+    if (largeWorldMode && surfaceValid(position)) {
       selectDestination?.({ x: position.x, z: position.z });
     }
   });
@@ -184,19 +184,13 @@ export function initMinimap({
 }
 
 export function setActiveTown(townId) {
-  if(townId!== 'fishing-harbor' && townId!=='starter-town') return;
-  if(activeTownId===townId)return;
-  activeTownId=townId;
-  // All canonical road layers remain available for through-town waypoints.
-  routeLayout=[...starterRoutes,...ALL_FISHING_ROUTES];
-  cityCenter=activeTownId==='fishing-harbor'?{x:0,z:-2600}:{x:0,z:0};
-  expandedView=activeTownId==='fishing-harbor'?1280:1220;
+ const town=WORLD_TOWNS.find(t=>t.id===townId);if(!town||activeTownId===townId)return;
+ activeTownId=townId;
+ if(followTravelCorridor){cityCenter={...town.origin};expandedView=Math.max(town.bounds.w,town.bounds.h)*.58;}
 }
 export function focusTown(townId) {
- if(!expanded || !WORLD_TOWNS.some(t=>t.id===townId&&t.playable))return false;
- mapMode='city';cityCenter=townId==='fishing-harbor'?{x:0,z:-2600}:{x:0,z:0};
- expandedView=townId==='fishing-harbor'?1280:1220;
- followTravelCorridor=false;resize();return true;
+ const town=WORLD_TOWNS.find(t=>t.id===townId);if(!expanded||!town)return false;
+ mapMode='city';cityCenter={...town.origin};expandedView=Math.max(town.bounds.w,town.bounds.h)*.58;followTravelCorridor=false;resize();return true;
 }
 export function setMarkers(list) { markers = list || []; }
 
@@ -240,7 +234,7 @@ function resize() {
 
 export function toggleExpand() {
   expanded = !expanded;
-  if (expanded) { mapMode='city';followTravelCorridor=true;cityCenter=activeTownId==='fishing-harbor'?{x:0,z:-2600}:{x:0,z:0}; }
+  if (expanded) { mapMode='city';followTravelCorridor=true;cityCenter={...(WORLD_TOWNS.find(t=>t.id===activeTownId)?.origin||{x:0,z:0})}; }
   resize();
 }
 export function toggleMapLevel() {
@@ -259,8 +253,7 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
   if (!ctx) return;
   lastPlayerPosition = { x: playerPos.x, z: playerPos.z };
   canvas.dataset.orientation=expanded?'north-up':'heading-up';canvas.dataset.heading=String(headingRad);
-  if(expanded && mapMode==='city' && followTravelCorridor && Math.abs(playerPos.x)<90
-     && playerPos.z<-950 && playerPos.z>-1500){
+  if(expanded && mapMode==='city' && followTravelCorridor && !townAt(playerPos)){
     cityCenter={x:playerPos.x,z:playerPos.z};expandedView=550;
   }
   const { css, center, scale } = mapProjection(playerPos);
@@ -330,6 +323,7 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
       }
     }
   }
+  if(largeWorldMode){for(const p of [...WORLD_PARCELS.filter(p=>!p.existing),...ACTIVITY_RESERVES]){const x=px(p.x-p.w/2),y=py(p.z-p.d/2);if(x>css+80||y>css+80||x+p.w*scale<-80||y+p.d*scale<-80)continue;ctx.fillStyle=p.kind?.includes('course')?'#5e7649':'#6b716c';ctx.fillRect(x,y,p.w*scale,p.d*scale);if(expanded&&scale>.45&&p.kind!=='reserved-infill'){ctx.font='9px system-ui';ctx.fillStyle='#f4ecd7';ctx.textAlign='center';ctx.fillText(p.name,px(p.x),py(p.z),p.w*scale);}}}
   // Solid, contrasted street hierarchy. First draw all outlines, then all
   // pavement, so crossings join cleanly without a line through the junction.
   ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([]);
@@ -434,6 +428,7 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
     }
   }
 
+  if(largeWorldMode)for(const n of FAST_TRAVEL_NODES){const x=px(n.x),y=py(n.z);ctx.fillStyle='#174b52';ctx.strokeStyle='#9ef5df';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,expanded?6:5,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#e0f9e8';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('T',x,y);}
   // traffic blips
   ctx.fillStyle = '#ffce54';
   for (const c of traffic) {
@@ -492,26 +487,8 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
 function drawWorldOverview(playerPos, css, px, py) {
   ctx.fillStyle = '#112337';
   ctx.fillRect(0, 0, css, css);
-  const gateways = new Map();
-  for (const town of WORLD_TOWNS) for (const gateway of town.gateways || []) {
-    gateways.set(gateway.id, { town, node: gateway.node });
-  }
-  // Draw planned travel corridors as dashed lines, never as drivable roads.
-  ctx.save();
-  ctx.lineWidth = 2;
-  for (const link of WORLD_CONNECTIONS) {
-    const from = gateways.get(link.from), to = gateways.get(link.to);
-    if (!from || !to) continue;
-    const open=from.town.playable && to.town.playable;const shuttle=link.id==='fh-cs';
-    ctx.setLineDash(open ? [] : shuttle?[3,3]:[6,5]);
-    ctx.strokeStyle = open ? '#71db99' : shuttle?'#70d8ef': link.tier === 'underwater' ? '#3d91b6' : '#7e9ba3';
-    ctx.beginPath();
-    ctx.moveTo(px(from.node.x), py(from.node.z));
-    ctx.lineTo(px(to.node.x), py(to.node.z));
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-  ctx.restore();
+  ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';
+  for(const r of REGIONAL_ROADS){ctx.strokeStyle=r.tier==='bridge'?'#73d1e5':'#d5c18a';ctx.beginPath();ctx.moveTo(px(r.points[0].x),py(r.points[0].z));for(const p of r.points.slice(1))ctx.lineTo(px(p.x),py(p.z));ctx.stroke();}
   for (const town of WORLD_TOWNS) {
     const x = px(town.origin.x), y = py(town.origin.z);
     const w = Math.max(14, town.bounds.w * css / (worldView * 2));
@@ -530,7 +507,7 @@ function drawWorldOverview(playerPos, css, px, py) {
     ctx.font = '10px system-ui';
     ctx.fillStyle = (town.playable||town.shuttlePlayable) ? '#73f2bb' : '#f0c58c';
     ctx.textBaseline = 'top';
-    ctx.fillText(town.playable ? 'PLAYABLE' : town.shuttlePlayable?'OPEN · SHUTTLE':'PLANNED · NOT BUILT', x, y + h / 2 + 4);
+    ctx.fillText(town.id==='aqualume'?'SURFACE ACCESS':town.playable?'OPEN':'ROAD FOUNDATION', x, y + h / 2 + 4);
   }
   const x = px(playerPos.x), y = py(playerPos.z);
   ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
@@ -540,14 +517,14 @@ function drawWorldOverview(playerPos, css, px, py) {
   ctx.fillRect(0, 0, css, 37);
   ctx.font = '11px system-ui'; ctx.fillStyle = '#edf3ff';
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  ctx.fillText('WORLD MAP · click town: route · visit to unlock streets', 9, 12);
+  ctx.fillText('WORLD MAP · select town for road directions', 9, 12);
   ctx.fillStyle = 'rgba(36,88,110,.96)';
   roundRect(ctx, css - 124, 6, 116, 27, 7); ctx.fill();
   ctx.fillStyle = '#f4fdff'; ctx.font = 'bold 11px system-ui';
   ctx.textAlign = 'center'; ctx.fillText('← CITY MAP', css - 66, 15);
   ctx.fillStyle = '#b1c2dd'; ctx.font = '10px system-ui';
   ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-  ctx.fillText('Solid: open route · dashed: planned future connection.', 9, css - 12);
+  ctx.fillText('Gold: highway · cyan: bridge · T: travel point', 9, css - 12);
 }
 
 function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
