@@ -1,5 +1,5 @@
 # Zaylins World — Town Building Bible
-Version 2.0 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
+Version 2.1 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
 
 ## 1. Start here
 Read the current town blueprint, world map, canonical story pack, latest integration branch, asset inventory, existing controls, save schema and previous town acceptance reports before writing code. Resolve contradictions against the live runtime and document them. Preserve established naming and world coordinates. Never substitute a generic grid or empty grass for an authored town. Build one connectable regular town at a time; special postgame towns last.
@@ -19,7 +19,17 @@ Fill in: town ID/name, theme, references, silhouette, palette/materials, signatu
 - All towns have meaningful repeatable jobs, at least three genuinely distinct interactive minigame mechanics (not quizzes with reskins or one-button rewards), difficulty/skill progression, instructions, visible feedback, win/loss, cancellation, retry and bounded rewards. Quizzes may supplement learning.
 - Canonical story pack is source of truth. Physically locate named leads and connect dialogue, objectives, prerequisites, choices, consequences, finale, rewards and unlocked repeatables. Do not mark planned chapters live without tested event hooks. Side missions and an optional non-crime route must exist. No fake completion or reward duplication.
 - Each town has distinctive purchasable clothing, shoes, vehicle variants and local collectibles in the shared inventory/ownership system. Exact local exclusives must not leak into other storefronts; bought items remain usable across towns. Include prices, funds checks, equip/use, persistence and preview. Reuse shared base models with authored variants when appropriate; do not claim unique mesh when only paint differs.
-- Property ownership, rest, services, school/career progression, travel and returning to previous town must work with the same save. No real-money gambling, wagering loops or monetization in the kid-focused world.
+- Property ownership, rest, services, school/career progression, travel and returning to previous town must work with the same save. No real-money wagering, paid currency purchases, cash-out, or convertible rewards. In the Strip only, designated chance games can use actual saved DreamBucks, with transparent odds, bounded stakes and separate free practice.
+
+## 4a. Shared DreamBucks economy and town specialties
+- Every town must have a compelling specialty, not merely a different visual skin. Fishing Harbor is the fishing/marine destination; Casino Strip is the arcade and entertainment capital.
+- Use one saved DreamBucks wallet for all towns, purchases, activity fees, payouts and asset sales. No toggleable money multipliers, test-credit faucets or alternate wallet.
+- Distinguish career/training contracts, free practice, paid arcade games and chance games. Each arcade cabinet paid run costs 1 DB at start, awards nothing below its displayed score minimum, and pays progressively above that minimum. Full success earns a bonus. Practice has no payout or paid leaderboard record. Closing or reloading an unfinished paid run forfeits the coin. Only a valid outstanding run can settle once.
+- Design original game rules, art, audio, names and level layouts; familiar genres are acceptable, copied protected assets are not. Each cabinet has persistent local high scores. Network-wide rankings require authenticated server authority.
+- Chance games use the saved wallet, separate free practice, disclosed fixed odds, secure unbiased draws and transaction rollback. No real-world value, monetization, manipulated odds, auto-play or loss-chasing prompts.
+- Prices and payouts must be calibrated against active play time, difficulty and opportunity cost. Standard towns share a comparable economic baseline; premium districts justify higher prices with scarcity and desirability. Test time-to-purchase, earnings across professions, fitness progression, upkeep and zero-balance recovery.
+- Resale requires verified ownership and recorded purchase-price basis; weapons, vehicles and secondary homes depreciate, with condition affecting vehicle value. Remove ownership and equip/active references atomically and prevent duplicate payouts. Do not confiscate existing balances or retroactively inflate old purchase receipts; protect starter essentials.
+- A local browser save is not tamper-proof. Do not claim competitive or monetary integrity until server-side validation exists.
 
 ## 5. Actual-art evidence and fidelity contract (mandatory)
 - Reference images are for planning only. Never present stock, generated concept art, a palette swatch, a wireframe, a source file, or a successful syntax check as proof of finished game art.
