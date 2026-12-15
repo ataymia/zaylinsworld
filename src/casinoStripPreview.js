@@ -13,8 +13,9 @@ import {buildStripInterior} from './world/CasinoStripInteriors.js';
 import {RETRO_GAMES} from './runtime/RetroArcade.js';
 import {mountRetro} from './ui/RetroArcadeCabinet.js';
 import {CHANCE_GAMES,CHANCE_RULES,settleChance} from './runtime/StripChanceGames.js';
-import {sellAsset,resaleQuote,recordReceipt} from './runtime/WorldEconomy.js';
+import {sellAsset,resaleQuote,paidBasis} from './runtime/WorldEconomy.js';
 import {DEALER_CARS} from './interiors.js';
+import {HARBOR_HOME_PRICE} from './runtime/HarborTownServices.js';
 import {buildAvatar,defaultCustom} from './avatar.js';
 import {applyNpcSkins,applyPlayerSkin} from './avatarSkin.js';
 import {createDrivableCar} from './npc.js';
@@ -85,7 +86,7 @@ function dealership(){
  let selected=null;
  const buy=button('Select a vehicle to inspect',()=>{
   const def=selected;if(!def||!Q.buyStripCar(game,def.id)){say('Not enough DreamBucks.');return;}
-  if(shared)registerOwnedVehicle(game,def.id,{name:def.name,source:'gateway-motors',makeActive:true});if(!game.economyReceipts?.['vehicle:'+def.id])recordReceipt(game,'vehicle',def.id,def.cost);
+  if(shared)registerOwnedVehicle(game,def.id,{name:def.name,source:'gateway-motors',makeActive:true});
   const spot=ROADS.find(r=>r.id==='gateway').points[1];selectStripCar(def,spot[0]+3,spot[1]-3);
   tracked={x:cart.g.position.x,z:cart.g.position.z,name:def.name};persist();close();say(def.name+' ready at Gateway Road. Follow the marker and press F.');
  });buy.disabled=true;
@@ -246,7 +247,7 @@ function interact(){if(panel){close();return;}if(interior?.cabinets?.length){con
  if(s.activity==='security')button('Safety training',()=>activity('pattern',s.id));
  if(s.activity==='parking'){button('Parking dispatch training',()=>activity('bellhop',s.id));button('Shop Strip vehicles',dealership);}
  if(s.activity==='transit')button('Return to Fishing Harbor',harbor);
- if(s.activity==='housing'){const cost=L.HOMES[s.id];if(progress.homes.includes(s.id))button('Sleep until next game day',()=>{L.rest(game);game.day=(game.day||1)+1;game.timeMin=8*60;persist();close();say('Rested. Daily rewards refreshed.');});button(progress.homes.includes(s.id)?'Rest at home':'Buy home · '+cost+' DB',()=>{const ok=progress.homes.includes(s.id)?L.rest(game):L.buyHome(game,s.id);if(ok){if(!game.economyReceipts?.['property:casino-strip:'+s.id])recordReceipt(game,'property','casino-strip:'+s.id,cost);if(progress.homes.includes(s.id)){game.properties??={owned:[]};game.properties.owned=[...new Set([...(game.properties.owned||[]),'casino-strip:'+s.id])];}persist();}say(ok?'Saved.':'Not enough DreamBucks.');close();});}
+ if(s.activity==='housing'){const cost=L.HOMES[s.id];if(progress.homes.includes(s.id))button('Sleep until next game day',()=>{L.rest(game);game.day=(game.day||1)+1;game.timeMin=8*60;persist();close();say('Rested. Daily rewards refreshed.');});button(progress.homes.includes(s.id)?'Rest at home':'Buy home · '+cost+' DB',()=>{const ok=progress.homes.includes(s.id)?L.rest(game):L.buyHome(game,s.id);if(ok){if(progress.homes.includes(s.id)){game.properties??={owned:[]};game.properties.owned=[...new Set([...(game.properties.owned||[]),'casino-strip:'+s.id])];}persist();}say(ok?'Saved.':'Not enough DreamBucks.');close();});}
  if(['hotel','clinic'].includes(s.activity))button('Rest / recover energy',()=>{L.rest(game);persist();close();say('Energy restored.');});
  if(s.activity==='fuel')button('Market snack · 10 DB',()=>{if(game.money<10)return say('Not enough DreamBucks.');game.money-=10;game.stats.hunger=Math.min(100,(game.stats.hunger||0)+25);persist();close();say('Snack purchased.');});
  if(['prizes','exchange'].includes(s.activity))button('Redeem tickets and view prizes',prizes);
@@ -290,7 +291,8 @@ function resaleMenu(){
  for(const id of game.ownedWeapons||[]){const w=combat.weaponById(id);if(w&&w.price>0)assets.push({kind:'weapon',id,name:w.name,price:w.price});}
  for(const id of new Set([...(game.ownedCars||[]),...(progress.cars||[])])){const v=Q.STRIP_CARS.find(v=>v.id===id)||DEALER_CARS.find(v=>v.id===id);if(v)assets.push({kind:'vehicle',id,name:v.name,price:v.cost??v.price,condition:100-(game.vehicleState?.stored?.[id]?.damage||0)});}
  for(const id of progress.homes){assets.push({kind:'property',id:'casino-strip:'+id,name:id==='lofts'?'Neon Lofts':'BrightHouse Dorms',price:L.HOMES[id]});}
- for(const a of assets){const receipt=game.economyReceipts?.[a.kind+':'+a.id],quote=resaleQuote(a.kind,Number.isFinite(receipt)?Math.min(receipt,a.price):a.price,a.condition);
+ if(game.fishing?.harborHome)assets.push({kind:'property',id:'fishing-harbor:residence',name:'Harbor residence',price:HARBOR_HOME_PRICE});
+ for(const a of assets){const quote=resaleQuote(a.kind,paidBasis(game,a.kind,a.id,a.price),a.condition);
   button('Sell '+a.name+' · '+quote+' DB',()=>{open('Confirm resale','Permanently sell '+a.name+' for '+quote+' DB?');button('Cancel',resaleMenu);button('Confirm sale',()=>{const active=progress.activeCar===a.id;const result=sellAsset(game,a,persist);if(!result.ok){say('Sale refused: '+result.reason);resaleMenu();return;}if(a.kind==='weapon'&&combat.currentWeapon()?.id===a.id)combat.equipWeapon('fists');if(a.kind==='vehicle'&&active){scene.remove(cart.g);cart=createDrivableCar(scene,6,1210,'#d4ae5a');}say('Sold '+a.name+' for '+result.value+' DB');resaleMenu();});});}
  if(!assets.length){const d=document.createElement('p');d.textContent='No eligible assets to sell.';$('panel').append(d);}
 }
