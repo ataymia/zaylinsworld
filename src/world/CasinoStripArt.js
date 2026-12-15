@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {ROADS,SITES,HERO_SITES,PARKS,PALETTE,door,onRoad,inside,walkable,BOUNDS,entryPath} from '../config/casinoStripPlan.js';
+import {STRIP_SIGNALS,signalPhase} from '../config/casinoStripPopulation.js';
 const mats=new Map();
 const M=(color,emissive=false)=>{const key=color+emissive;if(!mats.has(key))mats.set(key,new THREE.MeshStandardMaterial({color,roughness:.78,metalness:0.08,...(emissive?{emissive:color,emissiveIntensity:1.2}:{})}));return mats.get(key);};
 const glow=(color,intensity=1.6)=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:intensity,roughness:.5});
@@ -111,8 +112,16 @@ export async function buildCasinoStrip(scene){const group=new THREE.Group();grou
  for(const s of SITES){const walk=entryPath(s);if(walk)strip(publicSpace,[walk.a.x,walk.a.z],[walk.b.x,walk.b.z],3,.14,C.walk);}
  // Signal posts and crossing stripes at actual Strip intersections. Posts are
  // screened against every roadway, not scattered down the centerline.
- for(const [x,z] of [[0,940],[-18,360],[0,100],[26,-510],[26,-850]]){
-  for(const side of [-1,1]){const px=x+side*15,pz=z+22;if(!onRoad(px,pz,1)&&walkable(px,pz,1)){cylinder(publicSpace,px,2.6,pz,.15,5.2,C.metal,.15,10);box(publicSpace,px,5.1,pz,.7,1.55,.6,C.dark);for(let i=0;i<3;i++)box(publicSpace,px,4.6+i*.46,pz+.32,.31,.31,.12,[C.green,C.gold,M('#ba383e',true)][i]);}}
+ const signalHeads=[];
+ for(const [index,[x,z]] of STRIP_SIGNALS.entries()){
+  for(const axis of ['ns','ew'])for(const side of [-1,1]){
+   const px=axis==='ns'?x+side*15:x+side*22,pz=axis==='ns'?z+side*22:z+side*15;
+   if(onRoad(px,pz,1)||!walkable(px,pz,1))continue;
+   cylinder(publicSpace,px,2.6,pz,.15,5.2,C.metal,.15,10);
+   const head=box(publicSpace,px,5.1,pz,.7,1.55,.6,C.dark);if(axis==='ew')head.rotation.y=Math.PI/2;
+   const lamps=['green','amber','red'].map((phase,i)=>{const color=['#45d874','#f2bc47','#ef4958'][i],mat=glow(color,0);mat.color.set('#292936');const o=box(publicSpace,px+(axis==='ew'?side*.32:0),4.6+i*.46,pz+(axis==='ns'?side*.32:0),.31,.31,.12,mat);o.rotation.y=axis==='ew'?Math.PI/2:0;return {phase,color,mat};});
+   signalHeads.push({index,axis,lamps});
+  }
   for(let i=-5;i<=5;i++)box(publicSpace,x+i*1.8,.15,z+22,1.1,.035,3.4,C.white);
  }
  for(const s of HERO_SITES){const p=door(s);const yaw=yawFor[s.face];const dx=Math.sin(yaw),dz=Math.cos(yaw);box(publicSpace,p.x+dx*2,.12,p.z+dz*2,5,.12,5,C.walk);}
@@ -132,5 +141,5 @@ export async function buildCasinoStrip(scene){const group=new THREE.Group();grou
  for(const p of PARKS)for(const dx of [-1,1])props.push({kind:'bench',x:p.x+dx*p.w*.24,z:p.z+6,yaw:0});props.push({kind:'shelter',x:95,z:850,yaw:-Math.PI/2});
  const assetReport={loaded:[],failed:[],placed:0};
  await Promise.all(specs.map(async([kind,file,h])=>{try{const gltf=await loader.loadAsync(base+file),root=gltf.scene;const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<=0)throw Error('invalid source dimensions');const scale=h/size.y;root.scale.multiplyScalar(scale);root.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(root),center=b.getCenter(new THREE.Vector3());for(const p of props.filter(p=>p.kind===kind)){if(onRoad(p.x,p.z,1.5)||!walkable(p.x,p.z,Math.max(1,size.x*scale/2,size.z*scale/2)))continue;const wrapper=new THREE.Group();const clone=root.clone(true);clone.position.sub(new THREE.Vector3(center.x,b.min.y,center.z));wrapper.add(clone);wrapper.position.set(p.x,0,p.z);wrapper.rotation.y=p.yaw;group.add(wrapper);if(kind==='streetlight'){const bulb=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),C.light);bulb.position.set(p.x,h-.25,p.z);group.add(bulb);}assetReport.placed++;}assetReport.loaded.push(file);}catch(e){assetReport.failed.push({file,error:e.message});}}));
- return {group,assetReport,sites:SITES.length,roads:ROADS.length,props,updateSpectacle(time,reducedMotion=false){for(let i=0;i<marquee.length;i++)marquee[i].emissiveIntensity=reducedMotion?1.55:1.55+.32*Math.sin(time*.85+i*Math.PI/2);}};
+ return {group,assetReport,sites:SITES.length,roads:ROADS.length,props,updateSpectacle(time,reducedMotion=false){for(let i=0;i<marquee.length;i++)marquee[i].emissiveIntensity=reducedMotion?1.55:1.55+.32*Math.sin(time*.85+i*Math.PI/2);for(const h of signalHeads){const active=signalPhase(h.index,time,h.axis);for(const l of h.lamps){l.mat.color.set(l.phase===active?l.color:'#292936');l.mat.emissiveIntensity=l.phase===active?1.6:0;}}}};
 }
