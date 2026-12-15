@@ -3,7 +3,7 @@ import {retailStock,buyAndEquipRetail,RETAIL_SLOTS} from './runtime/ClothingReta
 //  main.js — Zaylin's World 3D : bootstrap, game loop, full interaction wiring
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
-import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle} from './runtime/WorldBank.js';
+import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle,recoveryQuote,recoverVehicle,paymentBalance,debitPayment} from './runtime/WorldBank.js';
 import {buildATM,planATMs} from './world/WorldATM.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildAvatar, isGltfHair, HAIRSTYLES, HAIR_COLORS, JEWELRY, defaultCustom } from './avatar.js';
@@ -3562,7 +3562,7 @@ function cancelFishing() {
 // B summons the player's legally owned active vehicle, without creating a stolen
 // duplicate. The familiar starter-spawn planner places it beside the avatar or
 // in the closest usable road lane. No fee or mission prerequisite.
-function summonOwnedCar() {
+function summonOwnedCar(method=null) {
   if (!player || !car || area !== 'city' || inCar) {
     notify('🚗 Summon your car while on foot outdoors.');
     return false;
@@ -3571,6 +3571,10 @@ function summonOwnedCar() {
     notify('🚗 You need an owned vehicle before you can summon one.');
     return false;
   }
+  const current=state.vehicleState.stored[state.vehicleState.activeVehicleId]||car;
+  car.fuel=current.fuel??car.fuel;car.damage=current.damage??car.damage;const quote=recoveryQuote(car);
+  if(quote.cost&&method===null){openDialogue({name:'Auto Haus · roadside recovery',text:'Your car needs '+[quote.repair?'repairs':'',quote.refuel?'fuel':''].filter(Boolean).join(' and ')+'. Full emergency service: '+quote.cost+' DB. No charge for summoning a usable car.',choices:[...['cash','card'].map(m=>({label:'Pay '+quote.cost+' DB by '+m,onPick:()=>summonOwnedCar(m)})),{label:'Cancel',onPick:()=>{}}]});return false;}
+  if(quote.cost){const r=recoverVehicle(state,car,method,()=>saveNow());if(!r.ok){notify('Recovery refused: '+r.reason+'. Earn more or find another ride.');return false;}}
   const position = player.group.position;
   const placed = starterVehicleSpawnNear(position, { facing: player.group.rotation.y });
   car.g.position.set(placed.x, 0, placed.z);
@@ -3583,7 +3587,7 @@ function summonOwnedCar() {
   state.fuel=car.fuel;state.carDamage=car.damage;
   applyCarDamageVisual(car);applyDamageVisual(car);
   resolveCollision(car.g.position, 1.5, inFishingHarbor(car.g.position) ? harborWorld?.colliders : cityColliders);
-  notify('🚗 Your car is nearby. Fuel and damage are unchanged.');
+  notify(quote.cost?'🚗 Emergency service complete. Your car is nearby.':'🚗 Your car is nearby. Fuel and damage are unchanged.');
   saveNow();
   return true;
 }
@@ -3602,10 +3606,10 @@ function refuelCost(v) {
 }
 function openRoadService(v){
  if(!v)return;
- openDialogue({name:'Fuel & Repair',text:'Fuel '+Math.round(v.fuel??100)+'% · damage '+Math.round(v.damage??0)+'%. Services use carried DreamBucks.',choices:[...['fuel','repair','both'].map(kind=>({label:kind+' · '+serviceQuote(v,kind)+' DB',onPick:()=>{
- const r=serviceVehicle(state,v,kind,()=>{if(v===car){state.fuel=v.fuel;state.carDamage=v.damage;updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:v.fuel,damage:v.damage});}return saveNow();});
+ openDialogue({name:'Fuel & Repair',text:'Fuel '+Math.round(v.fuel??100)+'% · damage '+Math.round(v.damage??0)+'%. Services use carried DreamBucks.',choices:[...['fuel','repair','both'].flatMap(kind=>['cash','card'].map(method=>({label:kind+' · '+serviceQuote(v,kind)+' DB · '+method,onPick:()=>{
+ const r=serviceVehicle(state,v,kind,()=>{if(v===car){state.fuel=v.fuel;state.carDamage=v.damage;updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:v.fuel,damage:v.damage});}return saveNow();},method);
  if(r.ok){v._totaledWarned=false;applyCarDamageVisual(v);notify('Service complete · '+r.cost+' DB');}else{if(v===car){state.fuel=v.fuel;state.carDamage=v.damage;updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:v.fuel,damage:v.damage});}notify('Service refused: '+r.reason);}return 'keep';
- }})),{label:'Close',onPick:()=>{}}]});
+ }}))),{label:'Close',onPick:()=>{}}]});
 }
 function refuelVehicle(v) {
   const cost = refuelCost(v);
@@ -5353,21 +5357,16 @@ function openCarMenu(carDef, mesh) {
     name: carDef.name,
     text: `Top speed ~${carDef.top} mph. Price $${carDef.price.toLocaleString()}. ${owned ? 'You already own this whip.' : ''} Repairs: $${Math.round(carDef.price * 0.04).toLocaleString()}. Insurance: $${Math.round(carDef.price * 0.02).toLocaleString()}/mo.`,
     choices: [
-      owned
-        ? { label: 'Make this my ride', onPick: () => { setActiveCar(carDef); notify('Now driving the ' + carDef.name); stopSpin(mesh); } }
-        : (state.money >= carDef.price
-          ? { label: `Buy for $${carDef.price.toLocaleString()}`, onPick: () => { buyCar(carDef); stopSpin(mesh); } }
-          : { label: `Need $${(carDef.price - Math.floor(state.money)).toLocaleString()} more`, onPick: () => 'keep' }),
+      ...(owned?[{label:'Make this my ride',onPick:()=>{setActiveCar(carDef);saveNow();stopSpin(mesh);}}]:['cash','card'].map(method=>({label:'Buy · '+carDef.price+' DB · '+method,onPick:()=>{buyCar(carDef,method);stopSpin(mesh);}}))),
       { label: 'Test drive (free spin)', onPick: () => { notify('🏁 Took the ' + carDef.name + ' for a spin!'); state.stats.fun = Math.min(100, state.stats.fun + 6); return undefined; } },
       { label: 'Close', onPick: () => { stopSpin(mesh); } },
     ],
   });
 }
 function stopSpin(mesh) { if (mesh) mesh.userData.spin = false; }
-function buyCar(carDef) {
+function buyCar(carDef,method='cash') {
   if(state.ownedCars.includes(carDef.id)){setActiveCar(carDef);saveNow();return;}
-  if (state.money < carDef.price) { notify('Not enough money'); return; }
-  state.money -= carDef.price;
+  if (!debitPayment(state,carDef.price,method)) { notify('Not enough '+method+' funds'); return; }
   recordReceipt(state,'vehicle',carDef.id,carDef.price);
   setActiveCar(carDef);
   notify('🔑 Bought the ' + carDef.name + '! Parked outside.');
