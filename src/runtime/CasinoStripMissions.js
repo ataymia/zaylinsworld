@@ -1,3 +1,4 @@
+import {STRIP_CARS} from '../config/stripVehicleCatalog.js';
 import {CASINO_STRIP_STORY_PACK} from '../config/story/packs/casinoStripStoryPack.js';
 // Local mission adaptation of the canonical arcs. The full eight-chapter
 // global quests remain planned until their physical event contracts exist.
@@ -23,5 +24,5 @@ export function finishMission(state,id,site){const m=MISSIONS.find(m=>m.id===id)
 export const PRIZES=Object.freeze([{id:'neon-star',name:'Neon Star Trophy',cost:12},{id:'aurora-pin',name:'Aurora Hotel Pin',cost:18},{id:'arcade-crown',name:'Ticket Town Crown',cost:30},{id:'strip-poster',name:'Strip Showhouse Poster',cost:24}]);
 export function redeemPrize(state,id){const p=state.casinoStrip??={},item=PRIZES.find(v=>v.id===id);p.prizes??=[];if(!item||p.prizes.includes(id)||!(p.tickets>=item.cost))return false;p.tickets-=item.cost;p.prizes.push(id);return true;}
 
-export const STRIP_CARS=Object.freeze([{id:'aurora-executive',name:'Aurora Executive',type:'sedan',color:'#b58c45',cost:1800,speed:34},{id:'velvet-gt',name:'Velvet GT',type:'coupe',color:'#593260',cost:2400,speed:42},{id:'neon-apex',name:'Neon Apex',type:'super',color:'#b82987',cost:3600,speed:50}]);
+export {STRIP_CARS};
 export function buyStripCar(state,id){const p=state.casinoStrip??={},car=STRIP_CARS.find(x=>x.id===id);p.cars??=[];if(!car)return false;if(!p.cars.includes(id)){if(!(state.money>=car.cost))return false;state.money-=car.cost;p.cars.push(id);}p.activeCar=id;return true;}
