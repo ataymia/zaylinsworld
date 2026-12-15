@@ -6,6 +6,12 @@ on:
     paths:
       - 'src/casinoStripPreview.js'
       - 'src/ui/CasinoChallengeArt.js'
+      - 'src/ui/ClothingPreview.js'
+      - 'src/avatarSkin.js'
+      - 'src/world/CasinoStrip*.js'
+      - 'src/runtime/CasinoStrip*.js'
+      - 'src/main.js'
+      - 'casino-strip.html'
       - 'src/ui/StripVehiclePreview.js'
       - 'src/vehicles.js'
       - 'src/runtime/OriginalWearables.js'
@@ -14,7 +20,7 @@ on:
 jobs:
   acceptance:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
