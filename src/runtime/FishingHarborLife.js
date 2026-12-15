@@ -1,3 +1,4 @@
+import {debitPayment} from './WorldBank.js';
 // Fishing is deterministic under an injected random source so timing, catches,
 // prices and save migration can be tested without the browser or Three.js.
 export const FISH_SPECIES=Object.freeze([
@@ -157,8 +158,7 @@ export function sellFishingCatch(state){
  fishing.catches=[];
  return {count,earnings};
 }
-export function buyFishingBait(state,{quantity=8,cost=16}={}){
+export function buyFishingBait(state,{quantity=8,cost=16,method='cash'}={}){
  const f=ensureFishingState(state);
- if(state.money<cost)return false;
- state.money-=cost;f.bait=bounded(f.bait+quantity,0,999);return true;
+ if(!debitPayment(state,cost,method))return false;f.bait=bounded(f.bait+quantity,0,999);return true;
 }
