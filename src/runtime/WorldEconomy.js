@@ -1,6 +1,6 @@
 // Shared economic rules. All amounts are fictional, non-redeemable DreamBucks.
 export const ECONOMY=Object.freeze({
- startingCash:500,baselineWorkPerMinute:50,arcadeDailyCap:450,arcadeWinCap:45,
+ startingCash:500,baselineWorkPerMinute:50,arcadeWinCap:45,
  resale:Object.freeze({weapon:.45,vehicle:.55,property:.65}),
  tiers:Object.freeze({starter:1,regional:1.25,premium:2.5,elite:5}),
 });
@@ -26,7 +26,7 @@ export function beginArcadeRun(state,id,{practice=false,persist=()=>true}={}){
  if(typeof id!=='string'||!id)return {ok:false,reason:'invalid-game'};
  if(practice)return {ok:true,practice:true,id};
  if(!Number.isFinite(state.money)||state.money<ARCADE_ENTRY)return {ok:false,reason:'need-1-DB'};
- const ledger=arcadeLedger(state);if(ledger.total>=ECONOMY.arcadeDailyCap)return {ok:false,reason:'daily-reward-cap'};
+ arcadeLedger(state);
  const p=state.casinoStrip,old=p.arcadeActive,seq=p.arcadeSequence||0;
  const ticket={id,serial:seq+1,day:Math.max(1,Math.floor(state.day||1)),practice:false};
  p.arcadeSequence=ticket.serial;p.arcadeActive=ticket;state.money-=ARCADE_ENTRY;
@@ -38,7 +38,7 @@ export function settleArcadeRun(state,ticket,result,persist=()=>true){
  const p=state.casinoStrip,active=p?.arcadeActive;
  if(!active||active.serial!==ticket.serial||active.id!==ticket.id||result.id!==ticket.id||!result.done||!Number.isFinite(result.score)||!Number.isFinite(result.goal)||!Number.isFinite(result.t)||result.score<0||result.score>result.goal||result.goal<1||result.t<0)return {ok:false,reason:'invalid-or-settled-ticket',payout:0};
  const ledger=arcadeLedger(state,active.day),oldLedger=JSON.parse(JSON.stringify(ledger)),oldMoney=state.money,oldBoard=p.arcadeLeaderboard,oldTickets=p.tickets;
- const payout=Math.max(0,Math.min(arcadeQuote(result.type,result.score,result.goal,result.won),ECONOMY.arcadeDailyCap-ledger.total));
+ const payout=arcadeQuote(result.type,result.score,result.goal,result.won);
  ledger.total+=payout;ledger.games[ticket.id]=(ledger.games[ticket.id]||0)+1;state.money+=payout;if(payout>0)p.tickets=(p.tickets||0)+Math.min(3,Math.floor(payout/10)+1);delete p.arcadeActive;
  const entry={score:result.score,goal:result.goal,won:!!result.won,seconds:Math.round(result.t*10)/10,day:active.day,payout};
  const entries=[...(oldBoard?.[ticket.id]||[]),entry].sort((a,b)=>b.score-a.score||Number(b.won)-Number(a.won)||a.seconds-b.seconds).slice(0,5);
