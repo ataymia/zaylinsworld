@@ -19,7 +19,7 @@ const $=id=>document.getElementById(id),state=loadState();
 const shared=!!state,game=state||{money:500,day:1,stats:{energy:100},custom:defaultCustom()};
 const progress=L.ensureCasino(game),say=s=>$('notice').textContent=s;
 const persist=()=>shared?saveState(game):true;
-let panel=false,tracked=null,yaw=0,session=null,epoch=0;
+let panel=false,tracked=null,yaw=0,session=null,epoch=0,challengeInput=null;
 const position={...ARRIVAL},keys=new Set();
 const scene=new THREE.Scene();scene.background=new THREE.Color('#101022');scene.fog=new THREE.FogExp2('#101022',.00085);
 const hemi=new THREE.HemisphereLight('#929bff','#61536d',1.15);scene.add(hemi);
@@ -40,6 +40,9 @@ const npcs=[],skinNames=['honey','umber','fair','tan','ebony','sand'],hairNames=
 for(let i=0;i<HERO_SITES.length;i++){const s=HERO_SITES[i],p=door(s),custom={...defaultCustom(),skin:skinNames[i%skinNames.length],hair:hairNames[i%hairNames.length],top:s.kind==='hotel'||s.kind==='gamehall'?'suit-navy':s.kind==='warehouse'?'workwear':s.kind==='civic'?'suit-charcoal':['hoodie-red','tee-white','jacket-tan','hoodie-blue'][i%4],bottom:s.kind==='hotel'||s.kind==='civic'?'slacks-navy':s.kind==='warehouse'?'work-pants':'jeans-blue',jewelry:'none',accessory:'none'};const av=buildAvatar(custom,{civilian:true});const offset=s.face==='east'||s.face==='west'?{x:0,z:2.8}:{x:2.8,z:0};av.group.position.set(p.x+offset.x,0,p.z+offset.z);av.group.rotation.y=s.face==='east'?Math.PI/2:s.face==='west'?-Math.PI/2:s.face==='north'?Math.PI:0;scene.add(av.group);npcs.push({id:'casino-'+s.id,name:s.npc,role:s.kind,townId:'casino-strip',av,site:s});}
 // Logical actors cover the entire city; nearby actors receive reusable visual rigs.
 // A fixed render budget keeps the busiest intersections from overwhelming WebGL.
+// Place the canonical story leads beside their actual mission venues.
+for(let i=0;i<Q.MISSIONS.length;i++){const m=Q.MISSIONS[i],s=HERO_SITES.find(v=>v.id===m.home),p=door(s),side=s.face==='east'||s.face==='west'?{x:0,z:-3.2}:{x:-3.2,z:0};const x=p.x+side.x,z=p.z+side.z;if(!walkable(x,z,.6)||onRoad(x,z,.3))continue;const custom={...defaultCustom(),skin:skinNames[(i+2)%skinNames.length],hair:hairNames[(i+1)%hairNames.length],top:['suit-navy','hoodie-blue','suit-charcoal','jacket-tan','tee-white'][i%5],bottom:'slacks-navy',jewelry:'none'};const av=buildAvatar(custom,{civilian:true});av.group.position.set(x,0,z);av.group.rotation.y=s.face==='east'?Math.PI/2:s.face==='west'?-Math.PI/2:s.face==='north'?Math.PI:0;scene.add(av.group);npcs.push({id:m.leadNpcId,name:m.leadNpcName,role:m.leadRole,townId:'casino-strip',av,site:s});}
+const fixedNpcCount=npcs.length;
 const walkers=pedestrianPlan(),traffic=trafficPlan();
 const WALK_POOL=96,CAR_POOL=56,walkerSlots=[],carSlots=[];
 const names=['Jaden','Ari','Kai','Lena','Noel','Rae','Sage','Robin','Micah','Remy','Cleo','Jules'];
@@ -85,7 +88,7 @@ function stepPopulation(dt,time){
 function toggleCart(){if(panel)return;if(driving){driving=false;player.group.visible=true;const side=[{x:position.x+3,z:position.z},{x:position.x-3,z:position.z},{x:position.x,z:position.z+3},{x:position.x,z:position.z-3}].find(p=>walkable(p.x,p.z,.7));if(side)Object.assign(position,side);return;}if(Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8){driving=true;player.group.visible=false;position.x=cart.g.position.x;position.z=cart.g.position.z;say('Local visitor car · WASD drive · F exit');}}
 let assets=null;buildCasinoStrip(scene).then(v=>{assets=v;say(shared?'Welcome to the Strip. Your main save is connected.':'Preview mode: changes are not saved to the main game.');}).catch(e=>say('Town load failed: '+e.message));
 applyNpcSkins(npcs,renderer).catch(()=>{});
-function close(){epoch++;panel=false;session=null;$('panel').style.display='none';$('panel').replaceChildren();}
+function close(){epoch++;panel=false;session=null;challengeInput=null;$('panel').style.display='none';$('panel').replaceChildren();}
 function open(title,desc){close();keys.clear();panel=true;const el=$('panel');el.style.display='block';const h=document.createElement('h2');h.textContent=title;el.append(h);const p=document.createElement('p');p.textContent=desc;el.append(p);button('Close',close);}
 function button(text,fn,parent=$('panel')){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;}
 let activitySite=null;
@@ -93,7 +96,7 @@ function recordWin(id){if(activitySite)Q.recordMissionWin(game,activitySite,id);
 function finish(s){const result=L.claim(game,s);if(result)recordWin(s.id);if(result){if(!persist())say('Save failed. Return to Harbor without claiming further rewards.');else say(result.practice?'Practice completed. Daily reward limit reached.':'Earned '+result.reward+' DB and '+result.tickets+' tickets.');}else say('Practice again to score at least 75%.');open('Results',s.correct+' correct out of '+s.index+'. '+(result?'Reward recorded.':'Keep practicing.'));}
 function activity(id,site=near()?.id){activitySite=site;if(G.CHALLENGES[id])return challenge(id);const a=L.ACTIVITIES[id];if(!a)return;open(a.name,'Free skill challenge. Earn fixed rewards for a score of at least 75%; three paid completions per game day.');const s=L.startActivity(id);session=s;
  if(a.timed){
- const instructions=document.createElement('p');instructions.textContent='Tap the matching pad when the beat ring lights. Early, late and incorrect hits count as misses.';$('panel').append(instructions);
+ const instructions=document.createElement('p');instructions.textContent='Tap the matching pad when the beat ring lights. Late and incorrect hits count as misses. Early taps before the window are ignored.';$('panel').append(instructions);
  const grid=document.createElement('div');grid.className='pads';$('panel').append(grid);const colors=['#e746a5','#36c6d8','#efc45c','#7650bd'];const start=performance.now(),token=epoch;
  const pads=colors.map((color,i)=>{const b=button(['Pink','Cyan','Gold','Violet'][i],()=>{if(epoch!==token||session!==s)return;const t=(performance.now()-start)/1000;L.rhythmTick(s,t);if(!s.done)L.rhythmHit(s,i,t);if(s.done)finish(s);},grid);b.style.background=color;return b;});
  const tick=()=>{if(epoch!==token||session!==s)return;const t=(performance.now()-start)/1000;L.rhythmTick(s,t);if(s.done){finish(s);return;}const delta=1+s.index*.85-t;for(let i=0;i<pads.length;i++)pads[i].classList.toggle('active',i===a.sequence[s.index]&&Math.abs(delta)<=.26);instructions.textContent='Beat '+(s.index+1)+'/'+a.sequence.length+' · Hits '+s.correct+' · '+(Math.abs(delta)<=.26?'NOW':delta>0?'Get ready':'Missed');requestAnimationFrame(tick);};requestAnimationFrame(tick);return;
@@ -126,6 +129,7 @@ function challenge(id){
    if(id==='claw')button('Grab',()=>act('grab'),root);
   }
  };
+ challengeInput=key=>{const action={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[key];if(!action||id==='circuits'||id==='lanes'&& !['left','right'].includes(action))return false;G.moveChallenge(s,action);draw();return true;};
  draw();if(id==='lanes'){const timer=()=>{if(session!==s||epoch!==token||s.done)return;G.moveChallenge(s,'tick');draw();if(!s.done)setTimeout(timer,650);};setTimeout(timer,1100);}
 }
 function missionPanel(m,s){
@@ -175,6 +179,7 @@ function toggleMap(){mapExpanded=!mapExpanded;$('map').classList.toggle('expande
 function cycleCamera(){cameraMode=cameraMode==='third'?'first':cameraMode==='first'?'overhead':'third';$('camera-mode').textContent='Camera: '+cameraMode;say('Camera: '+cameraMode);}
 addEventListener('keydown',e=>{
  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLSelectElement||e.target?.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(panel&&challengeInput?.(e.key)){e.preventDefault();return;}
  const v=k(e.key),action=CASINO_KEYS[v];if(!action){if(!panel&&!e.repeat&&Object.hasOwn(RESERVED_GAME_KEYS,v))say(RESERVED_GAME_KEYS[v]+' is reserved for the main game; not available in this standalone Strip build.');return;}
  if(panel){if(action==='close'&&!e.repeat){e.preventDefault();close();}return;}
  if(['forward','back','left','right','sprint'].includes(action)){keys.add(v);e.preventDefault();return;}
@@ -193,4 +198,4 @@ let last=performance.now(),time=0,frames=0;function frame(now){requestAnimationF
  fill.position.set(position.x,8,position.z);assets?.updateSpectacle(time,reducedMotion.matches);
  if(frames++%8===0){radar();$('stats').textContent=Math.floor(game.money)+' DB · '+progress.tickets+' tickets · '+(shared?'Shared save':'Preview');$('hint').textContent=driving?'WASD · F exit visitor car':Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8?'F · Drive visitor car':near()?'E · '+near().name:'Follow the streets or choose a destination on the map.';}if(composer)composer.render();else renderer.render(scene,camera);}
 requestAnimationFrame(frame);addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
-window.__casinoStrip={get report(){return assets?{...assets.assetReport,sites:assets.sites,roads:assets.roads,npcs:HERO_SITES.length+walkers.length,walkers:walkers.length,traffic:traffic.length,visibleWalkers:walkerSlots.filter(s=>s.actor).length,visibleTraffic:carSlots.filter(s=>s.actor).length,renderBudget:{walkers:WALK_POOL,cars:CAR_POOL}}:null;},get position(){return {...position}},get shared(){return shared},get progress(){return {...progress}},get driving(){return driving;},get money(){return game.money;},...(import.meta.env.DEV?{testVisit(id){const site=HERO_SITES.find(s=>s.id===id);if(!site||driving)return false;const d=door(site);if(!walkable(d.x,d.z))return false;Object.assign(position,d);return true;}}:{})};
+window.__casinoStrip={get report(){return assets?{...assets.assetReport,sites:assets.sites,roads:assets.roads,npcs:fixedNpcCount+walkers.length,walkers:walkers.length,traffic:traffic.length,visibleWalkers:walkerSlots.filter(s=>s.actor).length,visibleTraffic:carSlots.filter(s=>s.actor).length,renderBudget:{walkers:WALK_POOL,cars:CAR_POOL}}:null;},get position(){return {...position}},get shared(){return shared},get progress(){return {...progress}},get driving(){return driving;},get money(){return game.money;},...(import.meta.env.DEV?{testVisit(id){const site=HERO_SITES.find(s=>s.id===id);if(!site||driving)return false;const d=door(site);if(!walkable(d.x,d.z))return false;Object.assign(position,d);return true;}}:{})};
