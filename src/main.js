@@ -42,7 +42,9 @@ import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
 import {townParkingSites} from './config/townParkingPlan.js';
 import { preloadVehicles, swapVehicleVisual, TRAFFIC_FLEET, DRIVABLE_DEFAULT, DEALER_FLEET } from './vehicleKit.js';
 import {buildCar} from './vehicles.js';
-import {stripCarById} from './config/stripVehicleCatalog.js';
+import {stripCarById,STRIP_CARS} from './config/stripVehicleCatalog.js';
+import {sellAsset,resaleQuote,paidBasis,recordReceipt,ECONOMY} from './runtime/WorldEconomy.js';
+import {HOMES as STRIP_HOME_PRICES} from './runtime/CasinoStripLife.js';
 import { buildCity, colliders as cityColliders } from './world.js';
 import { buildInteriors, DEALER_CARS, JEWELRY_STOCK, GEAR_STOCK } from './interiors.js';
 import {
@@ -3055,8 +3057,8 @@ function handleHarborAction(action) {
    const milestones=Math.floor(fishing.totalCaught/5);
    const newRewards=milestones-(fishing.masterRewards||0);
    if(newRewards>0){
-     fishing.masterRewards=milestones;state.money+=newRewards*100;
-     notify('⚓ Harbor Master paid '+(newRewards*100)+' DreamBucks in fishing bonuses!');
+     fishing.masterRewards=milestones;state.money+=newRewards*35;
+     notify('⚓ Harbor Master paid '+(newRewards*35)+' DreamBucks in fishing bonuses!');
    }else notify('⚓ Catch five fish for a 100 DreamBuck bonus. Progress: '+(fishing.totalCaught%5)+'/5.');
    break;
  }
@@ -4695,6 +4697,22 @@ function ammoReserveOf(typeId) { return (state.ammoReserve && state.ammoReserve[
 // Shows everything the player owns and lets them re-equip / holster weapons.
 // Reachable any time with the I key, so a holstered gun can always be pulled back
 // out — no more "lost weapon" state.
+function resaleOpts(){
+ const assets=[];
+ for(const id of state.ownedWeapons||[]){const w=weaponById(id);if(w&&w.price>0)assets.push({kind:'weapon',id,name:w.name,price:w.price});}
+ for(const id of state.ownedCars||[]){const v=DEALER_CARS.find(v=>v.id===id)||STRIP_CARS.find(v=>v.id===id);if(v)assets.push({kind:'vehicle',id,name:v.name,price:v.price??v.cost,condition:100-(state.vehicleState?.stored?.[id]?.damage||0)});}
+ for(const id of state.casinoStrip?.homes||[])assets.push({kind:'property',id:'casino-strip:'+id,name:id==='lofts'?'Neon Lofts':'BrightHouse Dorms',price:STRIP_HOME_PRICES[id]});
+ if(state.fishing?.harborHome)assets.push({kind:'property',id:'fishing-harbor:residence',name:'Harbor residence',price:HARBOR_HOME_PRICE});
+ return {name:'World resale exchange',text:'Liquidate purchased equipment, cars and secondary properties. Starter essentials stay protected.',choices:[...assets.filter(a=>a.id!==state.properties?.primaryResidenceId).map(a=>{
+ const quote=resaleQuote(a.kind,paidBasis(state,a.kind,a.id,a.price),a.condition);return {label:'Sell '+a.name+' · '+quote+' DB',onPick:()=>({name:'Confirm sale',text:'Sell '+a.name+' permanently for '+quote+' DreamBucks?',choices:[{label:'Cancel',onPick:resaleOpts},{label:'Confirm sale',onPick:()=>{
+ if(inCar||inBoat){notify('Exit your vehicle before selling assets.');return resaleOpts();}
+ const active=state.vehicleState?.activeVehicleId===a.id;
+ const result=sellAsset(state,a,saveNow);if(!result.ok){notify('Sale refused: '+result.reason);return resaleOpts();}
+ if(a.kind==='weapon'&&currentWeapon()?.id===a.id)equipWeapon('fists');
+ if(a.kind==='vehicle'&&active){swapVehicleVisual(car,DRIVABLE_DEFAULT);car.damage=0;car.fuel=100;state.carDamage=0;state.fuel=100;car.g.visible=false;applyCarDamageVisual(car);}
+ notify('Sold '+a.name+' for '+result.value+' DB');return resaleOpts();
+ }}]})};}),{label:'Back to inventory',onPick:inventoryOpts}]};
+}
 function inventoryOpts() {
   // Guard every entry: skip ids that don't resolve to a weapon, always include
   // fists, and never assume an item has gun-only fields.
@@ -4724,6 +4742,7 @@ function inventoryOpts() {
       return inventoryOpts();
     } });
   }
+  choices.push({label:'Sell owned assets',onPick:resaleOpts});
   choices.push({ label: 'Close', onPick: () => undefined });
   return {
     name: '🎒 Inventory',
@@ -5311,8 +5330,10 @@ function openCarMenu(carDef, mesh) {
 }
 function stopSpin(mesh) { if (mesh) mesh.userData.spin = false; }
 function buyCar(carDef) {
+  if(state.ownedCars.includes(carDef.id)){setActiveCar(carDef);saveNow();return;}
   if (state.money < carDef.price) { notify('Not enough money'); return; }
   state.money -= carDef.price;
+  recordReceipt(state,'vehicle',carDef.id,carDef.price);
   setActiveCar(carDef);
   notify('🔑 Bought the ' + carDef.name + '! Parked outside.');
   saveNow();
@@ -5468,7 +5489,7 @@ function runWorkShift({ title, jobName, careerId, tasks, basePay, energyCost = 2
     onFinish: (hits, rounds) => {
       const g = grade(hits, rounds);
       const educationMultiplier = careerId ? workPayMultiplier(state, careerId) : 1;
-      const pay = Math.round(basePay * g.mult * educationMultiplier);
+      const pay = Math.round(Math.min(90,basePay) * g.mult * educationMultiplier);
       state.money += pay;
       state.stats.energy = Math.max(0, state.stats.energy - energyCost);
       state.stats.hygiene = Math.max(0, state.stats.hygiene - 8);
@@ -5788,7 +5809,7 @@ function startWorkoutAt(equip) {
     title: `${kind.title} — ${name}: hit your reps in the zone`,
     rounds: kind.rounds, speedBase: kind.speedBase,
     onFinish: (hits, rounds) => {
-      const gain = kind.fit[0] + hits * kind.fit[1];
+      const gain = hits>0?Math.max(1,Math.round((1+hits*.8)*(1-(state.stats.fitness||0)/150))):0;
       state.stats.fitness = Math.min(100, state.stats.fitness + gain);
       state.stats.energy = Math.max(0, state.stats.energy - kind.energy);
       state.stats.hygiene = Math.max(0, state.stats.hygiene - kind.hygiene);
