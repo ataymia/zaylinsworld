@@ -26,19 +26,17 @@ export const REGIONAL_ROADS=[
  region('r-rh-tc','Crestline Highway','highway','rich-hills','tech-city',[[5200,-1200],[5500,-1850],[5500,-2850],[5200,-3500],[5200,-4000]]),
  region('r-rh-do','Foothills Expressway','expressway','rich-hills','dungeon-outskirts',[[6400,0],[7400,-500],[8400,-1500],[9100,-3000],[9400,-4200],[9400,-5200]]),
  region('r-tc-do','Ironroot Highway','highway','tech-city','dungeon-outskirts',[[6400,-5200],[7200,-5400],[8200,-5400],[9400,-5200]]),
- region('r-tc-cs','Neon Crossway','highway','tech-city','casino-strip',[[4000,-5200],[3350,-5600],[2200,-6100],[1200,-7200],[850,-8200],[0,-9100]]),
+ region('r-tc-cs','Neon Crossway','highway','tech-city','casino-strip',[[4000,-5200],[3400,-5500],[2300,-5900],[1200,-6500],[1200,-7200],[850,-8200],[0,-9100]]),
  region('r-do-oc','Ranger Canyon Road','highway','dungeon-outskirts','obby-canyon',[[10400,-6200],[10800,-6900],[10800,-8000],[10400,-9200]]),
  region('r-tc-oc','Mesa Bypass','expressway','tech-city','obby-canyon',[[6400,-5200],[7100,-6500],[7900,-7900],[8700,-9300],[9200,-10400]]),
  region('r-cs-oc','Marigold Mesa Highway','highway','casino-strip','obby-canyon',[[760,-11340],[1400,-11500],[3200,-11200],[4700,-11400],[6800,-11000],[8200,-10400],[9200,-10400]]),
  region('r-cs-sl','Starlight Boulevard','expressway','casino-strip','starline-city',[[0,-11700],[-400,-12600],[-400,-13600],[0,-14300]]),
  region('r-oc-sl','Sunset Scenic Freeway','expressway','obby-canyon','starline-city',[[10400,-11600],[9700,-12900],[7900,-13900],[5900,-14700],[3600,-15100],[1300,-15600]]),
- // Aqualume retains its future underwater gameplay. These are surface access
- // roads to the moonpool reserve, not a claim of functioning submerged cars.
- region('r-tc-aq','Moonpool Access Parkway','highway','tech-city','aqualume',[[4000,-5200],[3700,-5650],[3000,-6300]]),
- region('r-aq-cs','Tideglass Causeway','bridge','aqualume','casino-strip',[[1500,-7800],[1200,-7900],[850,-8200],[0,-9100]]),
+
+ // Aqualume is NOT a surface destination.
 ];
 
-const newTowns=['rich-hills','tech-city','obby-canyon','starline-city','aqualume'];
+const newTowns=['rich-hills','tech-city','obby-canyon','starline-city'];
 const names={
  'rich-hills':['Crestline Boulevard','Estate Drive','Country Club Parkway','Marina Crescent','Legacy Lane'],
  'tech-city':['Voltbyte Avenue','Innovation Boulevard','Circuit Parkway','Pixel Lane','Campus Drive'],
@@ -76,7 +74,7 @@ export const FOUNDATION_ROADS=[...WORLD_ROADS.filter(r=>r.regional||newTowns.som
 const segmentDistance=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p.x-a.x-dx*t,p.z-a.z-dz*t);};
 export function roadClear(p,radius=0,roads=WORLD_ROADS){return roads.every(r=>r.points.slice(1).every((b,i)=>segmentDistance(p,r.points[i],b)>(r.width||ROAD_TIERS[r.tier]?.width||12)/2+radius));}
 export function onRegionalDeck(p,pad=0){return REGIONAL_ROADS.some(r=>r.tier==='bridge'&&r.points.slice(1).some((b,i)=>segmentDistance(p,r.points[i],b)<=r.width/2+pad));}
-export function townAt(p){return DISTRICTS.find(t=>Math.abs(p.x-t.origin.x)<=t.bounds.w/2&&Math.abs(p.z-t.origin.z)<=t.bounds.h/2)||null;}
+export function townAt(p){return DISTRICTS.find(t=>t.id!=='aqualume'&&Math.abs(p.x-t.origin.x)<=t.bounds.w/2&&Math.abs(p.z-t.origin.z)<=t.bounds.h/2)||null;}
 export function surfaceValid(p){return Number.isFinite(p?.x)&&Number.isFinite(p?.z)&&p.x>=WORLD_SURFACE_BOUNDS.minX&&p.x<=WORLD_SURFACE_BOUNDS.maxX&&p.z>=WORLD_SURFACE_BOUNDS.minZ&&p.z<=WORLD_SURFACE_BOUNDS.maxZ&&(!inFishingHarbor(p)||p.z>=HARBOR_SHORE_Z-8||onHarborPier(p)||headlandContains(p)||onRegionalDeck(p));}
 export function clampSurface(p,previous){const b=WORLD_SURFACE_BOUNDS;const next={x:Math.max(b.minX+2,Math.min(b.maxX-2,p.x)),z:Math.max(b.minZ+2,Math.min(b.maxZ-2,p.z))};if(surfaceValid(next))return next;if(previous&&surfaceValid(previous))return {x:previous.x,z:previous.z};return {x:next.x,z:HARBOR_SHORE_Z+4};}
 
@@ -92,7 +90,7 @@ export const ACTIVITY_RESERVES=[
  {id:'obby-main-course',town:'obby-canyon',name:'Obby Canyon course reserve',x:10400,z:-10830,w:1300,d:650,kind:'pedestrian-course'},
  {id:'obby-training',town:'obby-canyon',name:'Checkpoint practice course',x:11040,z:-10180,w:150,d:140,kind:'pedestrian-course'},
  {id:'dungeon-shaft',town:'dungeon-outskirts',name:'Dungeon shaft reserve',x:10400+SHAFT.x,z:-5200+SHAFT.z,w:SHAFT.rx*2,d:SHAFT.rz*2,kind:'future-dungeon'},
- {id:'aqualume-moonpool',town:'aqualume',name:'Future submerged access reserve',x:3205,z:-7590,w:160,d:160,kind:'future-underwater'}
+
 ];
 const overlap=(a,b,p=12)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+p&&Math.abs(a.z-b.z)<(a.d+b.d)/2+p;
 const fixedLots=[
@@ -119,14 +117,14 @@ function lotsFor(t){
 export const WORLD_PARCELS=[...fixedLots,...newTowns.flatMap(id=>lotsFor(byId(id)))];
 export const NEIGHBORHOODS=Object.freeze(newTowns.flatMap(id=>{const t=byId(id),n=names[id];return [[-1,-1,n[0]+' district'],[1,-1,n[1]+' district'],[-1,1,n[3]+' neighborhood'],[1,1,n[4]+' neighborhood']].map(([sx,sz,name])=>({id:id+':'+sx+':'+sz,town:id,name,x:t.origin.x+sx*420,z:t.origin.z+sz*420,w:800,d:800}));}));
 // Reserved underwater topology; this separate layer is never exposed to normal cars.
-export const UNDERWATER_RESERVES=[{id:'aq-fishing-trench',name:'Fishing Harbor dive route',points:[{x:850,z:-3300},{x:2100,z:-7000},{x:3000,z:-7800}],unlock:'gillyfish-gills'},{id:'aq-rich-subroute',name:'Rich Hills submersible route',points:[{x:4200,z:-900},{x:3900,z:-7000},{x:3000,z:-7800}],unlock:'aqualume-discovered'}];
+export const UNDERWATER_RESERVES=[{id:'aq-fishing-trench',name:'Fishing Harbor dive route',points:[{x:850,z:-3300},{x:2100,z:-7000},{x:3000,z:-7800}],unlock:'golden-gillyfish'},];
 
 // Arrival beacons use road-side open ground, not the center of a road.
 const beacon=(id,x,z)=>({id,town:id,name:byId(id).name,x,z});
 export const FAST_TRAVEL_NODES=[
  beacon('starter-town',24,0),beacon('fishing-harbor',24,-1750),beacon('rich-hills',5180,35),
  beacon('tech-city',5180,-5165),beacon('casino-strip',25,-9190),beacon('dungeon-outskirts',10330,-5200),
- beacon('obby-canyon',10365,-10365),beacon('starline-city',-35,-15565),beacon('aqualume',2965,-7765)
+ beacon('obby-canyon',10365,-10365),beacon('starline-city',-35,-15565)
 ];
 export function unlockedNodes(state){return FAST_TRAVEL_NODES.filter(n=>(state.world?.fastTravelUnlocked||[]).includes(n.id));}
 export function activateNode(state,p){const node=FAST_TRAVEL_NODES.find(n=>Math.hypot(n.x-p.x,n.z-p.z)<=5);if(!node)return null;state.world??={};state.world.fastTravelUnlocked??=[];if(!state.world.fastTravelUnlocked.includes(node.id))state.world.fastTravelUnlocked.push(node.id);return node;}
