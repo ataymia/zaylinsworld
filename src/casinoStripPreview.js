@@ -14,6 +14,7 @@ import {buildCar} from './vehicles.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {challengeArt} from './ui/CasinoChallengeArt.js';
 import {createClothingPreview} from './ui/ClothingPreview.js';
+import {createStripVehiclePreview} from './ui/StripVehiclePreview.js';
 import * as L from './runtime/CasinoStripLife.js';
 import * as G from './runtime/CasinoStripChallenges.js';
 import * as Q from './runtime/CasinoStripMissions.js';
@@ -34,7 +35,7 @@ function setNight(value){night=value;const color=value?'#101022':'#8ca3bd';scene
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(renderer.domElement);
 // Real PBR reflection environment, independent of the visible night sky.
 try{const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();const target=pmrem.fromScene(room,.06);scene.environment=target.texture;room.dispose();pmrem.dispose();}catch(e){console.warn('Strip reflection environment unavailable',e);}
-const fittingRoom=createClothingPreview();
+const fittingRoom=createClothingPreview(),vehiclePreview=createStripVehiclePreview();
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,2400);
 // Cap post-process resolution on high-DPI screens. Fall back to standard
 // rendering if the device cannot construct the bloom pipeline.
@@ -59,9 +60,20 @@ for(let i=0;i<WALK_POOL;i++){
 }
 for(let i=0;i<CAR_POOL;i++){const color=['#3c6387','#b86358','#e4d8c8','#4c5364','#d4ae5a','#1f2232','#f0f0f2','#692f66'][i%8],type=['sedan','coupe','sedan','super','hatch'][i%5];const g=buildCar(type,color);scene.add(g);g.visible=false;carSlots.push({c:{g,wheels:g.userData.wheels},actor:null});}
 let cart=createDrivableCar(scene,6,1210,'#d4ae5a');let driving=false;
-function selectStripCar(def,x,z){const old=cart.g;scene.remove(old);const g=buildCar(def.type,def.color);g.position.set(x,0,z);g.rotation.y=old.rotation.y;scene.add(g);cart={g,wheels:g.userData.wheels,speed:0,damage:0,stripSpeed:def.speed};}
+function selectStripCar(def,x,z){const old=cart.g;scene.remove(old);const g=buildCar(def.id,def.color);g.position.set(x,0,z);g.rotation.y=old.rotation.y;scene.add(g);cart={g,wheels:g.userData.wheels,speed:0,damage:0,stripSpeed:def.speed};}
 const savedStripCar=Q.STRIP_CARS.find(v=>v.id===progress.activeCar&&progress.cars?.includes(v.id));if(savedStripCar)selectStripCar(savedStripCar,6,1210);
-function dealership(){open('Gateway Motors','Original Strip trims: exclusive local purchases, available to drive in Casino Strip.');for(const def of Q.STRIP_CARS)button(def.name+' · '+(progress.cars?.includes(def.id)?'Select':def.cost+' DB'),()=>{if(!Q.buyStripCar(game,def.id)){say('Not enough DreamBucks.');return;}const spot=ROADS.find(r=>r.id==='gateway').points[1];selectStripCar(def,spot[0]+3,spot[1]-3);tracked={x:cart.g.position.x,z:cart.g.position.z,name:def.name};persist();close();say(def.name+' ready at Gateway Road. Follow the marker and press F.');});}
+function dealership(){
+ open('Gateway Motors','Inspect the actual car before purchasing. Your purchase is not a stock photo or a substitute model.');
+ const host=document.createElement('div');host.className='strip-car-preview';$('panel').append(host);
+ const details=document.createElement('p');$('panel').append(details);
+ let selected=null;
+ const buy=button('Select a vehicle to inspect',()=>{
+  const def=selected;if(!def||!Q.buyStripCar(game,def.id)){say('Not enough DreamBucks.');return;}
+  const spot=ROADS.find(r=>r.id==='gateway').points[1];selectStripCar(def,spot[0]+3,spot[1]-3);
+  tracked={x:cart.g.position.x,z:cart.g.position.z,name:def.name};persist();close();say(def.name+' ready at Gateway Road. Follow the marker and press F.');
+ });buy.disabled=true;
+ for(const def of Q.STRIP_CARS)button(def.name,()=>{selected=null;buy.disabled=true;const ok=vehiclePreview.show(host,def);if(!ok)return;selected=def;details.textContent=def.name+' · '+def.type+' · Top speed '+def.speed+' world units/s';buy.textContent=progress.cars?.includes(def.id)?'Select owned vehicle':'Buy · '+def.cost+' DB';buy.disabled=false;});
+}
 const animate=(av,gait)=>{if(!av.parts?.leftLeg)return;av.parts.leftLeg.rotation.x=gait;av.parts.rightLeg.rotation.x=-gait;av.parts.leftArm.rotation.x=-gait;av.parts.rightArm.rotation.x=gait;};
 const distance2=p=>(p.x-position.x)**2+(p.z-position.z)**2;
 function selectNearby(actors,slots,radius){
@@ -94,7 +106,7 @@ function stepPopulation(dt,time){
 function toggleCart(){if(panel)return;if(driving){driving=false;player.group.visible=true;const side=[{x:position.x+3,z:position.z},{x:position.x-3,z:position.z},{x:position.x,z:position.z+3},{x:position.x,z:position.z-3}].find(p=>walkable(p.x,p.z,.7));if(side)Object.assign(position,side);return;}if(Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8){driving=true;player.group.visible=false;position.x=cart.g.position.x;position.z=cart.g.position.z;say('Local visitor car · WASD drive · F exit');}}
 let assets=null;buildCasinoStrip(scene).then(v=>{assets=v;say(shared?'Welcome to the Strip. Your main save is connected.':'Preview mode: changes are not saved to the main game.');}).catch(e=>say('Town load failed: '+e.message));
 applyNpcSkins(npcs,renderer).catch(()=>{});
-function close(){epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();$('panel').style.display='none';$('panel').replaceChildren();}
+function close(){epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();vehiclePreview.clear();$('panel').style.display='none';$('panel').replaceChildren();}
 function open(title,desc){close();keys.clear();panel=true;const el=$('panel');el.style.display='block';const h=document.createElement('h2');h.textContent=title;el.append(h);const p=document.createElement('p');p.textContent=desc;el.append(p);button('Close',close);}
 function button(text,fn,parent=$('panel')){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;}
 let activitySite=null;
