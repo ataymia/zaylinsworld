@@ -3,7 +3,8 @@
 // Captures ACTUAL game screenshots, never external references.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {HERO_SITES} from '../src/config/casinoStripPlan.js';
 const out='reports/casino-browser';await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1280,height:900}});
@@ -11,7 +12,7 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const base=process.env.CASINO_TEST_URL||'http://127.0.0.1:5173';
 try{
  await page.goto(base+'/casino-strip.html',{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>window.__casinoStrip?.report,{timeout:120000});
+ await page.waitForFunction(()=>window.__casinoStrip?.report,null,{timeout:120000});
  await page.screenshot({path:out+'/01-arrival-night.png'});
  const visit=async id=>{await page.keyboard.press('Escape');assert(await page.evaluate(id=>window.__casinoStrip.testVisit(id),id));await page.keyboard.press('e');await page.locator('#panel').waitFor({state:'visible'});};
  const snap=async name=>page.screenshot({path:out+'/'+name+'.png'});
@@ -26,14 +27,34 @@ try{
   await page.locator('.strip-car-preview canvas').waitFor();await snap('car-'+name.toLowerCase().replaceAll(' ','-'));
   await page.getByRole('button',{name:'Rotate actual model'}).click();await snap('car-'+name.toLowerCase().replaceAll(' ','-')+'-rotated');
  }
+ await page.keyboard.press('Escape');await page.evaluate(()=>window.__casinoStrip.testVisit('ticket-town'));
+ await page.keyboard.press('m');await page.waitForFunction(()=>window.__casinoStrip.monster.active&&window.__casinoStrip.monster.count>0);await snap('monster-encounter');
+ await page.keyboard.press('t');await page.waitForFunction(()=>window.__casinoStrip.monster.transformed);await snap('monster-form');
+ await page.keyboard.press('t');await page.waitForFunction(()=>!window.__casinoStrip.monster.transformed);
+ await page.keyboard.press('m');await page.waitForFunction(()=>!window.__casinoStrip.monster.active&&window.__casinoStrip.monster.count===0);
+ await page.keyboard.press('i');await page.getByRole('heading',{name:'Inventory',exact:true}).waitFor();await page.keyboard.press('Escape');
+ await page.keyboard.press('c');await page.getByRole('heading',{name:'Wardrobe',exact:true}).waitFor();await page.keyboard.press('Escape');
  await visit('boutique');await page.getByRole('button',{name:'Shop exclusive fashion and shoes'}).click();
  for(const [name,price] of [['Aurora Gold Dinner Jacket',240],['Velvet Night Dinner Jacket',220],['Velvet Night Slacks',125],['Aurora Gold Oxfords',170],['Neon Strip Platforms',150],['Neon Strip Bomber',180]]){
   await page.getByRole('button',{name:name+' · '+price+' DB',exact:true}).click();
   await page.locator('.strip-fitting-room canvas').waitFor({timeout:60000});
   await page.getByRole('button',{name:'Buy and equip · '+price+' DB',exact:true}).waitFor();
   await snap('fashion-'+name.toLowerCase().replaceAll(' ','-'));
+  await page.getByRole('button',{name:'Rotate outfit'}).click();await snap('fashion-'+name.toLowerCase().replaceAll(' ','-')+'-side');
+  if(/Oxfords|Platforms/.test(name)){await page.getByRole('button',{name:'Shoe close-up'}).click();await snap('fashion-'+name.toLowerCase().replaceAll(' ','-')+'-shoe');}
  }
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Day view'}).click();await snap('02-arrival-day');
+ const performanceReports=[];
+ for(const site of HERO_SITES){
+  await visit(site.id);await snap('exterior-'+site.id);
+  await page.getByRole('button',{name:'Enter '+site.name,exact:true}).click();
+  await page.waitForFunction(id=>window.__casinoStrip.interior===id,site.id);
+  await snap('interior-'+site.id);
+  assert(await page.evaluate(id=>window.__casinoStrip.testInterior(id),site.id),'Interior spawn/service clearance '+site.id);
+  performanceReports.push({site:site.id,...await page.evaluate(()=>window.__casinoStrip.performance)});
+  await page.keyboard.press('e');await page.waitForFunction(()=>!window.__casinoStrip.interior);
+ }
+ await writeFile(out+'/performance.json',JSON.stringify({device:'CI Chromium software WebGL; not representative physical hardware',reports:performanceReports},null,2));
  await page.setViewportSize({width:390,height:844});await visit('ticket-town');await page.getByRole('button',{name:'Play Claw Crane'}).click();await page.locator('.casino-art-board svg').waitFor();await snap('mobile-claw');
  assert.deepEqual(errors,[]);console.log('Casino browser screenshot pass',out);
 }finally{await browser.close();}
