@@ -4690,7 +4690,7 @@ function openWeaponShop() {
   openShop({
     title: 'Block Supply',
     sub: 'Pick a tab · buy weapons, ammo & upgrades · equip from Owned · 1–7 hotkeys · R reload · click fire.',
-    getMoney: () => state.money,
+    getMoney: () => state.money,getBank:()=>ensureBank(state).balance,
     tabs: [
       { id: 'Weapons', label: '🔫 Weapons' },
       { id: 'Melee', label: '🏏 Melee & Tools' },
@@ -4707,15 +4707,15 @@ function openWeaponShop() {
       if (tab === 'Owned') return ownedCards();
       return [];
     },
-    onBuy: (item) => {
-      if (item.kind === 'ammo') return buyAmmo(item.id);
+    onBuy: (item,method) => {
+      if (item.kind === 'ammo') return buyAmmo(item.id,method);
       if (item.kind === 'upgrade') {
         if (item.owned) { equipUpgrade(item.weaponId, item.upgradeId); return true; }
-        return buyUpgrade(item.weaponId, item.upgradeId);
+        return buyUpgrade(item.weaponId, item.upgradeId,method);
       }
       if (item.kind === 'equip') { equipWeapon(item.id); return true; }
       // weapon (buy new, or restock if owned)
-      const ok = buyWeapon(item.id);
+      const ok = buyWeapon(item.id,method);
       if (ok && !state.ownedWeapons.includes(item.id)) { /* unreachable */ }
       if (ok && item.kind === 'weapon' && state.equippedWeapon === 'fists') equipWeapon(item.id);
       return ok;
@@ -5279,7 +5279,7 @@ function runHarborRoomService(id,service){
  if(!room||area!==id||!room.actions.some(a=>a.id===service))return;
  const f=ensureFishingState(state);
  switch(service){
-  case 'bait': notify(buyFishingBait(state)?'Eight bait purchased.':'Eight bait cost 16 DreamBucks.');break;
+  case 'bait': openDialogue({name:'Bait checkout',text:'Eight bait · 16 DB',choices:['cash','card'].map(method=>({label:'Pay 16 DB · '+method,onPick:()=>{notify(buyFishingBait(state,{method})?'Eight bait purchased.':'Insufficient funds.');saveNow();}}))});return;
   case 'sell': {const sold=sellFishingCatch(state);notify(sold.count?'Sold '+sold.count+' fish for '+sold.earnings+' DreamBucks.':'Catch fish before selling.');break;}
   case 'master': handleHarborAction({kind:'master'});return;
   case 'story': openHarborStory();return;
@@ -5301,7 +5301,7 @@ function runHarborRoomService(id,service){
   case 'housing':
     if(f.harborHome===true){notify('Your Harbor residence is owned. Visit the village apartments to rest.');return;}
     openDialogue({name:room.npc,text:'Own a permanent Harbor residence for '+HARBOR_HOME_PRICE+' DreamBucks. Rest and change outfits here without losing your Starter Town home.',
-      choices:[{label:'Purchase · '+HARBOR_HOME_PRICE,onPick:()=>{const result=buyHarborHome(state);notify(result.ok?'Harbor residence purchased.':result.reason==='owned'?'Already owned.':'Not enough DreamBucks.');saveNow();}},{label:'Not now',onPick:()=>{}}]});return;
+      choices:[...['cash','card'].map(method=>({label:'Purchase · '+HARBOR_HOME_PRICE+' DB · '+method,onPick:()=>{const result=buyHarborHome(state,method);notify(result.ok?'Harbor residence purchased.':result.reason==='owned'?'Already owned.':'Insufficient funds.');saveNow();}})),{label:'Not now',onPick:()=>{}}]});return;
   case 'rest':
     if(restHarborHome(state)){state.timeMin+=240;notify('Rested at your Harbor residence.');}
     else notify('Purchase a Harbor residence before resting here.');
