@@ -6,15 +6,49 @@ export const ECONOMY=Object.freeze({
 });
 export const PRICE_BANDS=Object.freeze({snack:[8,18],meal:[18,35],clothing:[120,400],shoes:[150,500],basicWeapon:[350,800],starterCar:[3500,6500],sportCar:[9000,18000],home:[15000,35000],luxuryHome:[100000,350000]});
 export function economyPrice(base,tier='starter'){if(!Number.isFinite(base)||base<0)throw new RangeError('Invalid price');return Math.round(base*(ECONOMY.tiers[tier]||1));}
-export function arcadeReward(state,id,score,goal,seconds,won){
- if(!won||!Number.isFinite(score)||score<goal||!Number.isFinite(seconds)||seconds<5)return 0;
- const day=Math.max(1,Math.floor(state.day||1)),p=state.casinoStrip??={};p.arcadeEarnings??={};
- const ledger=p.arcadeEarnings[day]??={total:0,games:{}};
- const n=ledger.games[id]||0;if(n>=3)return 0;
- const base=goal>20?40:goal>10?32:24; // fixed by objective scale, no incentive to idle
- const pay=Math.max(0,Math.min(base,ECONOMY.arcadeDailyCap-ledger.total));
- ledger.games[id]=n+1;ledger.total+=pay;state.money=(state.money||0)+pay;
- return pay;
+// Each paid cabinet session costs exactly 1 DB from the persistent wallet.
+// A paid run can settle only its own outstanding ticket. Practice never issues one.
+export const ARCADE_ENTRY=1;
+export const ARCADE_SCORE_RULES=Object.freeze({
+ maze:.35,shooter:.35,crossing:.5,paddle:.4,snake:.4,stack:.45,dodge:.5,memory:.5,jump:.5,lights:.5,catch:.4,rhythm:.5
+});
+export function arcadeThreshold(type,goal){return Math.max(1,Math.ceil(goal*(ARCADE_SCORE_RULES[type]??.5)));}
+export function arcadeQuote(type,score,goal,won=false){
+ if(!Number.isFinite(score)||!Number.isFinite(goal)||goal<1||score<arcadeThreshold(type,goal))return 0;
+ const ratio=Math.min(1,Math.max(0,score/goal));
+ return Math.min(ECONOMY.arcadeWinCap,Math.max(2,Math.floor(2+ratio*23)+(won?12:0)));
+}
+function arcadeLedger(state,day=Math.max(1,Math.floor(state.day||1))){
+ const p=state.casinoStrip??={};p.arcadeEarnings??={};return p.arcadeEarnings[day]??={total:0,games:{}};
+}
+function saveAttempt(persist){try{return persist()!==false;}catch{return false;}}
+export function beginArcadeRun(state,id,{practice=false,persist=()=>true}={}){
+ if(typeof id!=='string'||!id)return {ok:false,reason:'invalid-game'};
+ if(practice)return {ok:true,practice:true,id};
+ if(!Number.isFinite(state.money)||state.money<ARCADE_ENTRY)return {ok:false,reason:'need-1-DB'};
+ const ledger=arcadeLedger(state);if(ledger.total>=ECONOMY.arcadeDailyCap)return {ok:false,reason:'daily-reward-cap'};
+ const p=state.casinoStrip,old=p.arcadeActive,seq=p.arcadeSequence||0;
+ const ticket={id,serial:seq+1,day:Math.max(1,Math.floor(state.day||1)),practice:false};
+ p.arcadeSequence=ticket.serial;p.arcadeActive=ticket;state.money-=ARCADE_ENTRY;
+ if(!saveAttempt(persist)){state.money+=ARCADE_ENTRY;p.arcadeSequence=seq;p.arcadeActive=old;return {ok:false,reason:'save-failed'};}
+ return {ok:true,...ticket};
+}
+export function settleArcadeRun(state,ticket,result,persist=()=>true){
+ if(!ticket||ticket.practice)return {ok:true,payout:0,net:0,practice:true};
+ const p=state.casinoStrip,active=p?.arcadeActive;
+ if(!active||active.serial!==ticket.serial||active.id!==ticket.id||result.id!==ticket.id||!result.done)return {ok:false,reason:'invalid-or-settled-ticket',payout:0};
+ const ledger=arcadeLedger(state,active.day),oldLedger=JSON.parse(JSON.stringify(ledger)),oldMoney=state.money,oldBoard=p.arcadeLeaderboard;
+ const payout=Math.max(0,Math.min(arcadeQuote(result.type,result.score,result.goal,result.won),ECONOMY.arcadeDailyCap-ledger.total));
+ ledger.total+=payout;ledger.games[ticket.id]=(ledger.games[ticket.id]||0)+1;state.money+=payout;delete p.arcadeActive;
+ const entry={score:result.score,goal:result.goal,won:!!result.won,seconds:Math.round(result.t*10)/10,day:active.day,payout};
+ const entries=[...(oldBoard?.[ticket.id]||[]),entry].sort((a,b)=>b.score-a.score||Number(b.won)-Number(a.won)||a.seconds-b.seconds).slice(0,5);
+ p.arcadeLeaderboard={...(oldBoard||{}),[ticket.id]:entries};
+ if(!saveAttempt(persist)){state.money=oldMoney;Object.assign(ledger,oldLedger);p.arcadeActive=active;p.arcadeLeaderboard=oldBoard;return {ok:false,reason:'save-failed',payout:0};}
+ return {ok:true,payout,net:payout-ARCADE_ENTRY,practice:false};
+}
+export function abandonArcadeRun(state,ticket,persist=()=>true){
+ if(ticket?.practice)return true;const p=state.casinoStrip;if(!p?.arcadeActive||p.arcadeActive.serial!==ticket?.serial)return false;
+ const old=p.arcadeActive;delete p.arcadeActive;if(!saveAttempt(persist)){p.arcadeActive=old;return false;}return true;
 }
 const LEGACY_RECEIPTS=Object.freeze({'vehicle:aurora-executive':1800,'vehicle:velvet-gt':2400,'vehicle:neon-apex':3600,'property:casino-strip:lofts':850,'property:casino-strip:dorms':250,'property:fishing-harbor:residence':180});
 export function paidBasis(state,kind,id,price){const key=kind+':'+id,receipt=state.economyReceipts?.[key];return Number.isFinite(receipt)?Math.min(receipt,price):Math.min(LEGACY_RECEIPTS[key]??price,price);}
