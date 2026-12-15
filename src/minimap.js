@@ -417,6 +417,12 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
   // dynamic markers (gas station ⛽, diner 🍔, etc.)
   for (const m of markers) {
     const x = px(m.x), y = py(m.z);
+    if(m.icon==='ATM'){
+      // Small native map symbol instead of a three-letter label overflowing a dot.
+      const r=expanded?6:5;ctx.save();ctx.translate(x,y);if(!expanded)ctx.rotate(-headingUpRotation(headingRad));
+      ctx.fillStyle='#204c48';roundRect(ctx,-r,-r,r*2,r*2,2);ctx.fill();ctx.strokeStyle='#a7eddb';ctx.lineWidth=1;ctx.stroke();
+      ctx.fillStyle='#d1f7e9';ctx.fillRect(-r+2,-r+2,2*r-4,3);ctx.fillRect(-r+3,1,2*r-6,1.5);ctx.restore();continue;
+    }
     ctx.fillStyle = m.color || '#ffd54a';
     ctx.beginPath(); ctx.arc(x, y, expanded ? 5 : 4, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#0b0e16'; ctx.lineWidth = 1.4; ctx.stroke();
@@ -496,9 +502,9 @@ function drawWorldOverview(playerPos, css, px, py) {
   for (const link of WORLD_CONNECTIONS) {
     const from = gateways.get(link.from), to = gateways.get(link.to);
     if (!from || !to) continue;
-    const open=from.town.playable && to.town.playable;
-    ctx.setLineDash(open ? [] : [6,5]);
-    ctx.strokeStyle = open ? '#71db99' : link.tier === 'underwater' ? '#3d91b6' : '#7e9ba3';
+    const open=from.town.playable && to.town.playable;const shuttle=link.id==='fh-cs';
+    ctx.setLineDash(open ? [] : shuttle?[3,3]:[6,5]);
+    ctx.strokeStyle = open ? '#71db99' : shuttle?'#70d8ef': link.tier === 'underwater' ? '#3d91b6' : '#7e9ba3';
     ctx.beginPath();
     ctx.moveTo(px(from.node.x), py(from.node.z));
     ctx.lineTo(px(to.node.x), py(to.node.z));
@@ -510,21 +516,21 @@ function drawWorldOverview(playerPos, css, px, py) {
     const x = px(town.origin.x), y = py(town.origin.z);
     const w = Math.max(14, town.bounds.w * css / (worldView * 2));
     const h = Math.max(14, town.bounds.h * css / (worldView * 2));
-    ctx.fillStyle = town.playable ? 'rgba(52,139,113,.7)'
+    ctx.fillStyle = (town.playable||town.shuttlePlayable) ? 'rgba(52,139,113,.7)'
       : town.id === 'aqualume' ? 'rgba(49,105,160,.35)'
         : 'rgba(82,97,122,.42)';
-    ctx.strokeStyle = town.playable ? '#63efbd' : '#8a9db4';
+    ctx.strokeStyle = (town.playable||town.shuttlePlayable) ? '#63efbd' : '#8a9db4';
     ctx.lineWidth = town.playable ? 2.5 : 1;
     ctx.fillRect(x - w / 2, y - h / 2, w, h);
     ctx.strokeRect(x - w / 2, y - h / 2, w, h);
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.font = 'bold 12px system-ui';
-    ctx.fillStyle = town.playable ? '#bbffe2' : '#e1e7f2';
+    ctx.fillStyle = (town.playable||town.shuttlePlayable) ? '#bbffe2' : '#e1e7f2';
     ctx.fillText(town.name, x, y - h / 2 - 5);
     ctx.font = '10px system-ui';
-    ctx.fillStyle = town.playable ? '#73f2bb' : '#f0c58c';
+    ctx.fillStyle = (town.playable||town.shuttlePlayable) ? '#73f2bb' : '#f0c58c';
     ctx.textBaseline = 'top';
-    ctx.fillText(town.playable ? 'PLAYABLE' : 'PLANNED · NOT BUILT', x, y + h / 2 + 4);
+    ctx.fillText(town.playable ? 'PLAYABLE' : town.shuttlePlayable?'OPEN · SHUTTLE':'PLANNED · NOT BUILT', x, y + h / 2 + 4);
   }
   const x = px(playerPos.x), y = py(playerPos.z);
   ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
