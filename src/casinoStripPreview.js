@@ -253,18 +253,20 @@ function interact(){if(panel){close();return;}if(interior?.cabinets?.length){con
  if(['prizes','exchange'].includes(s.activity))button('Redeem tickets and view prizes',prizes);
 }
 function retroMenu(){
- open('Ticket Town Retro Arcade','24 original cabinets · 12 gameplay families. Skill games are free, with DreamBucks awarded for wins within daily limits.');
+ open('Ticket Town Retro Arcade','24 original cabinets · 12 gameplay families. Insert 1 DB per paid run. Reach the minimum score to earn a payout. Free practice never earns DreamBucks.');
  for(const def of RETRO_GAMES)button(def.name+' · '+def.type,()=>playRetro(def.id));
 }
 function playRetro(id){
  const def=RETRO_GAMES.find(g=>g.id===id);if(!def)return;
- open(def.name,def.instructions);
- button('Back to arcade',retroMenu);unmountRetro=mountRetro($('panel'),def,game,{persist,onResult:(result,pay)=>{say(result.won?'Arcade victory · '+pay+' DB':'Game over.');button('Play again',()=>playRetro(id));}});
+ open(def.name,def.instructions+' · Wallet: '+game.money+' DB. Paid runs cost 1 DB. Quitting forfeits the coin.');
+ button('Back to arcade',retroMenu);button('Insert 1 DB and play',()=>runRetro(def,false));button('Free practice (no rewards)',()=>runRetro(def,true));
+ const rows=progress.arcadeLeaderboard?.[id]||[];const h=document.createElement('h3');h.textContent='Personal high scores';$('panel').append(h);for(const [i,r] of rows.entries()){const d=document.createElement('p');d.textContent=(i+1)+'. '+r.score+'/'+r.goal+' · '+r.seconds+'s · '+r.payout+' DB';$('panel').append(d);}
+}
+function runRetro(def,practice){
+ open(def.name,def.instructions);button('Back to cabinet',()=>playRetro(def.id));unmountRetro=mountRetro($('panel'),def,game,{persist,practice,onResult:(result,pay)=>{say(practice?'Practice complete':pay?'Earned '+pay+' DB':'No payout');button('Return to cabinet',()=>playRetro(def.id));}});
 }
 function chanceMenu(){
- game.settings??={};open('Family chance games','Free practice is always available. Optional fictional DreamBucks stakes have fixed public odds, no real money, no purchases of credits and no cash-out.');
- const enabled=!!game.settings.fictionalChanceWagers;
- button(enabled?'Disable DreamBucks stakes':'Enable limited fictional stakes',()=>{game.settings.fictionalChanceWagers=!enabled;persist();chanceMenu();});
+ open('Family chance games','Paid rounds wager DreamBucks from your saved wallet. Practice is free and never changes your balance. Fixed public odds; no real cash or cash-out.');
  for(const def of CHANCE_GAMES)button(def.name,()=>chanceTable(def.id));
 }
 function chanceTable(id){
@@ -276,14 +278,14 @@ function chanceTable(id){
  const selection=document.createElement('p');$('panel').append(selection);
  const refresh=()=>{selection.textContent='Selection: '+choices.find(v=>v[1]===choice)[0]+' · Stake '+stake+' DB';};
  for(const [name,val] of choices)button(name,()=>{choice=val;refresh();},selector);
- if(game.settings?.fictionalChanceWagers)for(const n of CHANCE_RULES.stakes)button(n+' DB',()=>{stake=n;refresh();},selector);
+ for(const n of CHANCE_RULES.stakes)button(n+' DB',()=>{stake=n;refresh();},selector);
  const board=document.createElement('div');board.className='chance-board';board.setAttribute('aria-live','polite');$('panel').append(board);
  const round=practice=>{const result=settleChance(game,id,choice,stake,{practice,persist});if(!result.ok){board.textContent='Round unavailable: '+result.reason.replaceAll('-',' ');return;}
   board.replaceChildren();const symbols=id==='fish-match'?['◉','✹','✦','◆']:['✦','◆','☾','●'];
   for(const n of result.dice||result.symbols||[]){const el=document.createElement('span');el.className='chance-symbol';el.textContent=result.dice?String(n):symbols[n];if(!result.dice)el.style.color=['#79e5df','#f6c762','#ea79b6','#a4a5ff'][n];board.append(el);}
   const d=document.createElement('p');d.textContent=(result.sum?'Total '+result.sum+' · ':'')+(practice?'Practice result · '+result.multiplier+'×':(result.net>=0?'+':'')+result.net+' DB · Balance '+game.money);board.append(d);};
  refresh();button('Free practice round',()=>round(true));
- if(game.settings?.fictionalChanceWagers){button('Play with selected stake',()=>round(false));const d=document.createElement('p');d.textContent='Daily limit: 15 rounds or 150 DB net loss. A loss never blocks travel or free activities.';$('panel').append(d);}
+ {button('Wager selected DreamBucks',()=>round(false));const d=document.createElement('p');d.textContent='Daily limit: 15 rounds or 150 DB net loss. A loss never blocks travel or free activities.';$('panel').append(d);}
 }
 function resaleMenu(){
  open('Resale counter','Sell an owned asset for less than its purchase price. Your primary residence and bare fists cannot be sold.');
