@@ -47,7 +47,7 @@ export function startRetro(id,seed=1){
  case 'jump':s.x=62;s.y=202;s.vy=0;s.spawn=0;s.duration=22+l*4;s.goal=s.duration;break;
  case 'lights':s.size=l+3;s.grid=Array(s.size*s.size).fill(false);s.cursor=0;s.goal=s.size*s.size;s.moves=0;s.limit=30;for(let i=0;i<s.size*2;i++)flip(s,Math.floor(rand()*s.grid.length));if(!s.grid.some(Boolean))flip(s,0);s.initialLit=s.grid.filter(Boolean).length;s.goal=s.initialLit;break;
  case 'catch':s.goal=10+l*3;s.spawn=0;s.y=214;break;
- case 'rhythm':s.goal=12+l*4;s.notes=Array.from({length:s.goal},(_,i)=>({lane:Math.floor(rand()*4),at:1+i*(l===1?.68:.49),hit:false,miss:false}));s.goal=Math.ceil(s.notes.length*.75);break;
+ case 'rhythm':s.goal=12+l*4;s.notes=Array.from({length:s.goal},(_,i)=>({lane:Math.floor(rand()*4),at:1+i*(l===1?.68:.49),hit:false,miss:false}));s.winScore=Math.ceil(s.notes.length*.75);s.goal=s.notes.length;break;
  }
  return s;
 }
@@ -111,6 +111,6 @@ export function stepRetro(s,dt){
  if(s.type==='jump'){
   s.score=Math.min(s.goal,Math.floor(s.t));s.vy+=620*dt;s.y=Math.min(202,s.y+s.vy*dt);if(s.y===202)s.vy=0;s.spawn-=dt;if(s.spawn<=0){s.spawn=1.4+s.rand()*.8;s.objects.push({x:335,y:211,h:15+s.rand()*17});}for(const o of s.objects){o.x-=(85+l*20)*dt;if(Math.abs(o.x-s.x)<12&&s.y+10>o.y-o.h){end(s,false);return;}}s.objects=s.objects.filter(o=>o.x>-20);if(s.t>=s.duration){s.score=s.goal;end(s,true);}
  }
- if(s.type==='rhythm'){for(const n of s.notes)if(!n.hit&&s.t>n.at+.22)n.miss=true;if(s.notes.every(n=>n.hit||n.miss))end(s,s.score>=s.goal);}
+ if(s.type==='rhythm'){for(const n of s.notes)if(!n.hit&&s.t>n.at+.22)n.miss=true;if(s.notes.every(n=>n.hit||n.miss))end(s,s.score>=s.winScore);}
 }
 export function retroSnapshot(s){return {id:s.id,type:s.type,score:s.score,goal:s.goal,lives:s.lives,t:s.t,done:s.done,won:s.won};}
