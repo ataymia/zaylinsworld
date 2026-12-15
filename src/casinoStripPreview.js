@@ -6,7 +6,9 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {buildCasinoStrip} from './world/CasinoStripArt.js';
 import {ROADS,HERO_SITES,SITES,ARRIVAL,door,walkable,BOUNDS,sidewalkSegments,TRAFFIC_ROUTES,onRoad} from './config/casinoStripPlan.js';
 import {CASINO_KEYS,RESERVED_GAME_KEYS,pedestrianPlan,pedestrianPose,trafficPlan,trafficPose,mustYieldAtSignal} from './config/casinoStripPopulation.js';
-import {loadState,saveState} from './state.js';
+import {loadState,saveState,defaultState} from './state.js';
+import {PLAYER_AVATAR_CATALOG,ensurePlayerCustom} from './config/playerAvatarCatalog.js';
+import {createStripCombat} from './runtime/CasinoStripCombat.js';
 import {buildAvatar,defaultCustom} from './avatar.js';
 import {applyNpcSkins,applyPlayerSkin} from './avatarSkin.js';
 import {createDrivableCar} from './npc.js';
@@ -22,7 +24,7 @@ import * as Q from './runtime/CasinoStripMissions.js';
 import * as S from './runtime/CasinoStripCanonicalStory.js';
 import {retailStock,buyAndEquipRetail} from './runtime/ClothingRetail.js';
 const $=id=>document.getElementById(id),state=loadState();
-const shared=!!state,game=state||{money:500,day:1,stats:{energy:100},custom:defaultCustom()};
+const shared=!!state,game=state||defaultState();
 const progress=L.ensureCasino(game),say=s=>$('notice').textContent=s;
 const persist=()=>shared?saveState(game):true;
 let panel=false,tracked=null,yaw=0,session=null,epoch=0,challengeInput=null;
@@ -38,7 +40,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(
 // Real PBR reflection environment, independent of the visible night sky.
 try{const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();const target=pmrem.fromScene(room,.06);scene.environment=target.texture;room.dispose();pmrem.dispose();}catch(e){console.warn('Strip reflection environment unavailable',e);}
 const fittingRoom=createClothingPreview(),vehiclePreview=createStripVehiclePreview();
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,2400);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,2400);scene.add(camera);
 // Cap post-process resolution on high-DPI screens. Fall back to standard
 // rendering if the device cannot construct the bloom pipeline.
 try{composer=new EffectComposer(renderer);composer.setPixelRatio(Math.min(devicePixelRatio,1));composer.addPass(new RenderPass(scene,camera));bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.46,.42,.86);composer.addPass(bloom);composer.addPass(new OutputPass());}catch(e){console.warn('Casino bloom unavailable',e);composer=null;bloom=null;}
@@ -61,7 +63,8 @@ for(let i=0;i<WALK_POOL;i++){
  const slot={id:'strip-visitor-rig-'+i,townId:'casino-strip',name:names[i%names.length],av,actor:null};walkerSlots.push(slot);npcs.push(slot);
 }
 for(let i=0;i<CAR_POOL;i++){const color=['#3c6387','#b86358','#e4d8c8','#4c5364','#d4ae5a','#1f2232','#f0f0f2','#692f66'][i%8],type=['sedan','coupe','sedan','super','hatch'][i%5];const g=buildCar(type,color);scene.add(g);g.visible=false;carSlots.push({c:{g,wheels:g.userData.wheels},actor:null});}
-let cart=createDrivableCar(scene,6,1210,'#d4ae5a');let driving=false;
+let cart=createDrivableCar(scene,6,1210,'#d4ae5a');let driving=false,interior=null;
+const combat=createStripCombat({scene,camera,renderer,state:game,position,walkable,notify:say,persist,getPlayer:()=>player,canFight:()=>!panel&&!driving&&!interior,onDefeat:()=>{Object.assign(position,ARRIVAL);say('Recovered at Strip Transit.');}});
 function selectStripCar(def,x,z){const old=cart.g;scene.remove(old);const g=buildCar(def.id,def.color);g.position.set(x,0,z);g.rotation.y=old.rotation.y;scene.add(g);cart={g,wheels:g.userData.wheels,speed:0,damage:0,stripSpeed:def.speed};}
 const savedStripCar=Q.STRIP_CARS.find(v=>v.id===progress.activeCar&&progress.cars?.includes(v.id));if(savedStripCar){selectStripCar(savedStripCar,6,1210);if(shared)registerOwnedVehicle(game,savedStripCar.id,{name:savedStripCar.name,source:'gateway-motors',makeActive:!game.vehicleState?.activeVehicleId});}
 if(shared)for(const id of progress.cars||[]){const def=Q.STRIP_CARS.find(v=>v.id===id);if(def&&!game.ownedCars?.includes(id))registerOwnedVehicle(game,id,{name:def.name,source:'gateway-motors',makeActive:false});}
@@ -107,10 +110,10 @@ function stepPopulation(dt,time){
  for(const slot of walkerSlots){const n=slot.actor;slot.av.group.visible=!!n;if(!n)continue;const p=pedestrianPose(n);slot.av.group.position.set(p.x,0,p.z);slot.av.group.rotation.y=p.yaw;animate(slot.av,Math.sin(time*7+n.t*20)*.48);}
  for(const slot of carSlots){const v=slot.actor;slot.c.g.visible=!!v;if(!v)continue;const p=v.pose;slot.c.g.position.set(p.x,0,p.z);slot.c.g.rotation.y=p.yaw;}
 }
-function toggleCart(){if(panel)return;if(driving){driving=false;player.group.visible=true;const side=[{x:position.x+3,z:position.z},{x:position.x-3,z:position.z},{x:position.x,z:position.z+3},{x:position.x,z:position.z-3}].find(p=>walkable(p.x,p.z,.7));if(side)Object.assign(position,side);return;}if(Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8){driving=true;player.group.visible=false;position.x=cart.g.position.x;position.z=cart.g.position.z;say('Local visitor car · WASD drive · F exit');}}
+function toggleCart(){if(panel||interior||combat.transformed)return;if(driving){driving=false;player.group.visible=true;const side=[{x:position.x+3,z:position.z},{x:position.x-3,z:position.z},{x:position.x,z:position.z+3},{x:position.x,z:position.z-3}].find(p=>walkable(p.x,p.z,.7));if(side)Object.assign(position,side);return;}if(Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8){driving=true;player.group.visible=false;position.x=cart.g.position.x;position.z=cart.g.position.z;say('Local visitor car · WASD drive · F exit');}}
 let assets=null;buildCasinoStrip(scene).then(v=>{assets=v;say(shared?'Welcome to the Strip. Your main save is connected.':'Preview mode: changes are not saved to the main game.');}).catch(e=>say('Town load failed: '+e.message));
 applyNpcSkins(npcs,renderer).catch(()=>{});
-function close(){epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();vehiclePreview.clear();$('panel').style.display='none';$('panel').replaceChildren();}
+function close(){combat.clearInput();epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();vehiclePreview.clear();$('panel').style.display='none';$('panel').replaceChildren();}
 function open(title,desc){close();keys.clear();panel=true;const el=$('panel');el.style.display='block';const h=document.createElement('h2');h.textContent=title;el.append(h);const p=document.createElement('p');p.textContent=desc;el.append(p);button('Close',close);}
 function button(text,fn,parent=$('panel')){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;}
 let activitySite=null,storyAssignment=null;
@@ -212,7 +215,7 @@ function prizes(){
  for(const p of Q.PRIZES)button(p.name+' · '+(progress.prizes?.includes(p.id)?'Collected':p.cost+' tickets'),()=>{if(Q.redeemPrize(game,p.id)){persist();prizes();}else say('Already collected or insufficient tickets.');});
 }
 function near(){return HERO_SITES.map(s=>({s,d:Math.hypot(position.x-door(s).x,position.z-door(s).z)})).filter(x=>x.d<13).sort((a,b)=>a.d-b.d)[0]?.s;}
-function harbor(){if(shared&&!persist()){say('Could not save. Try again.');return;}location.href=new URL('./index.html',document.baseURI).href;}
+function harbor(){combat.stop();if(shared&&!persist()){say('Could not save. Try again.');return;}location.href=new URL('./index.html',document.baseURI).href;}
 function interact(){if(panel){close();return;}const s=near();if(!s){say('Approach a named entrance.');return;}open(s.name,s.npc+': '+({bellhop:'Welcome to Grand Aurora. Help our guests find their rooms.',arcade:'Ready for a skill challenge?',odds:'Learn probability without risking your money.',cue:'The show is almost ready. We need your timing.',repair:'We keep the Strip’s lights running.',transit:'The Harbor shuttle is ready.',housing:'A quieter place to call home.'}[s.activity]||'Welcome to the Strip. How can we help?'));
  for(const m of S.STORY_ARCS){const p=S.chapterState(game,m.id),target=S.storyTarget(m,p);if(m.home===s.id||target?.site===s.id&&p)button('Story · '+m.name,()=>canonicalPanel(m,s));}
  for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p);if(p&&(m.home===s.id||target?.site===s.id))button('Legacy assignment · '+m.name,()=>missionPanel(m,s));}
@@ -227,6 +230,37 @@ function interact(){if(panel){close();return;}const s=near();if(!s){say('Approac
  if(s.activity==='fuel')button('Market snack · 10 DB',()=>{if(game.money<10)return say('Not enough DreamBucks.');game.money-=10;game.stats.hunger=Math.min(100,(game.stats.hunger||0)+25);persist();close();say('Snack purchased.');});
  if(['prizes','exchange'].includes(s.activity))button('Redeem tickets and view prizes',prizes);
 }
+function inventory(){
+ open('Inventory','Shared weapons, wardrobe and collectibles. Equipped weapon: '+(combat.currentWeapon()?.name||'Fists'));
+ for(const id of game.ownedWeapons||['fists'])button(combat.weaponById(id)?.name||id,()=>{combat.equipWeapon(id);persist();close();});
+ for(const p of Q.PRIZES.filter(p=>progress.prizes?.includes(p.id))){const d=document.createElement('p');d.textContent=p.name;$('panel').append(d);}
+ for(const id of game.ownedCars||[]){const d=document.createElement('p');d.textContent=game.vehicleState?.stored?.[id]?.name||id;$('panel').append(d);}
+}
+function wardrobe(){
+ if(combat.transformed){say('Return to human form to change clothes.');return;}
+ open('Wardrobe','Equip owned clothes using the shared avatar catalog.');const host=document.createElement('div');host.className='strip-fitting-room';$('panel').append(host);
+ fittingRoom.show(host,game.custom);
+ const token=epoch;let busy=false;
+ for(const [category,slot,texture] of [['top','modularTop','topTexture'],['bottom','modularBottom','bottomTexture'],['shoes','modularShoes','shoesTexture']]){
+  const heading=document.createElement('h3');heading.textContent=category;$('panel').append(heading);
+  for(const group of PLAYER_AVATAR_CATALOG.slots[category]){
+   for(const v of PLAYER_AVATAR_CATALOG.variants[group.id]||[]){
+    if(v.retail&&!game.custom.retailUnlocks?.includes(group.id+':'+v.id))continue;
+    button(v.name,async()=>{if(busy||epoch!==token)return;busy=true;const old=game.custom,next=ensurePlayerCustom({...old,[slot]:group.id,[texture]:v.id});window.__ZW_ACTIVE_CUSTOM__=next;
+     const ok=await applyPlayerSkin(player,renderer);if(ok&&(!player.modularPlayer?.wearableAudit?.[slot]||player.modularPlayer.wearableAudit[slot].fitted)){game.custom=next;if(persist()){say(v.name+' equipped');if(epoch===token)fittingRoom.show(host,next);busy=false;return;}}
+     game.custom=old;window.__ZW_ACTIVE_CUSTOM__=old;await applyPlayerSkin(player,renderer);say('Could not fit or save outfit. Previous outfit restored.');busy=false;
+    });
+   }
+  }
+ }
+}
+function summonCar(){
+ if(driving||interior||combat.transformed)return;
+ if(!progress.activeCar||!progress.cars?.includes(progress.activeCar)){say('Select an owned Strip vehicle at Gateway Motors first.');return;}
+ const def=Q.STRIP_CARS.find(v=>v.id===progress.activeCar);if(!def)return;
+ let best=null,dist=Infinity;for(const r of ROADS)for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((position.x-a[0])*dx+(position.z-a[1])*dz)/(dx*dx+dz*dz))),p={x:a[0]+dx*t,z:a[1]+dz*t},d=Math.hypot(p.x-position.x,p.z-position.z);if(d<dist&&walkable(p.x,p.z,2)&&onRoad(p.x,p.z,-2)){best={...p,yaw:Math.atan2(dx,dz)};dist=d;}}
+ if(!best||dist>100){say('Approach a road before summoning.');return;}selectStripCar(def,best.x,best.z);cart.g.rotation.y=best.yaw;say(def.name+' is nearby. F to enter.');
+}
 function destinations(){open('Strip destinations','Choose a landmark to mark on the map.');for(const s of HERO_SITES)button(s.name,()=>{tracked={...door(s),name:s.name};close();});}
 const k=s=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}[s]||s.toLowerCase());
 function toggleMap(){mapExpanded=!mapExpanded;$('map').classList.toggle('expanded',mapExpanded);$('map-toggle').setAttribute('aria-expanded',String(mapExpanded));radar();}
@@ -234,7 +268,7 @@ function cycleCamera(){cameraMode=cameraMode==='third'?'first':cameraMode==='fir
 addEventListener('keydown',e=>{
  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLSelectElement||e.target?.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
  if(panel&&challengeInput?.(e.key)){e.preventDefault();return;}
- const v=k(e.key),action=CASINO_KEYS[v];if(!action){if(!panel&&!e.repeat&&Object.hasOwn(RESERVED_GAME_KEYS,v))say(RESERVED_GAME_KEYS[v]+' is reserved for the main game; not available in this standalone Strip build.');return;}
+ const v=k(e.key),action=CASINO_KEYS[v];if(!action){if(!panel&&!e.repeat){if(v==='c'&&!driving)wardrobe();else if(v==='i')inventory();else if(v==='b')summonCar();else if(!combat.key(v)&&Object.hasOwn(RESERVED_GAME_KEYS,v))say(RESERVED_GAME_KEYS[v]+' is not yet connected to Strip policing.');}return;}
  if(panel){if(action==='close'&&!e.repeat){e.preventDefault();close();}return;}
  if(['forward','back','left','right','sprint'].includes(action)){keys.add(v);e.preventDefault();return;}
  if(e.repeat)return;e.preventDefault();
@@ -242,14 +276,15 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys.delete(k(e.key)));addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{keys.add(b.dataset.key);b.setPointerCapture(e.pointerId);};for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(b.dataset.key));}
-$('interact').onclick=interact;$('journal').onclick=()=>{if(!panel)journal();};$('destinations').onclick=()=>{if(!panel)destinations();};$('map-toggle').onclick=()=>{if(!panel)toggleMap();};$('view').onclick=()=>{if(!panel)yaw+=Math.PI/2;};$('lighting').onclick=()=>{if(!panel)setNight(!night);};$('camera-mode').onclick=()=>{if(!panel)cycleCamera();};$('return').onclick=()=>{open('Harbor shuttle','Return to your saved Harbor position.');button('Travel',harbor);};
+$('interact').onclick=interact;$('monster').onclick=()=>{if(!panel)combat.toggle();};$('transform').onclick=()=>{if(!panel)combat.transform();};$('wardrobe').onclick=()=>{if(!panel&&!driving)wardrobe();};$('inventory').onclick=()=>{if(!panel)inventory();};$('journal').onclick=()=>{if(!panel)journal();};$('destinations').onclick=()=>{if(!panel)destinations();};$('map-toggle').onclick=()=>{if(!panel)toggleMap();};$('view').onclick=()=>{if(!panel)yaw+=Math.PI/2;};$('lighting').onclick=()=>{if(!panel)setNight(!night);};$('camera-mode').onclick=()=>{if(!panel)cycleCamera();};$('return').onclick=()=>{open('Harbor shuttle','Return to your saved Harbor position.');button('Travel',harbor);};
 function radar(){const c=$('radar'),ctx=c.getContext('2d'),scale=mapExpanded?.05:.067,X=x=>80+(x-position.x)*scale,Z=z=>80+(z-position.z)*scale;ctx.fillStyle='#211b32';ctx.fillRect(0,0,160,160);ctx.strokeStyle='#a5a0aa';ctx.lineWidth=1.5;for(const r of ROADS){ctx.beginPath();r.points.forEach(([x,z],i)=>i?ctx.lineTo(X(x),Z(z)):ctx.moveTo(X(x),Z(z)));ctx.stroke();}for(const s of HERO_SITES){ctx.fillStyle='#d6b675';ctx.fillRect(X(s.x)-1.5,Z(s.z)-1.5,3,3);}if(tracked){ctx.fillStyle='#36c6d8';ctx.fillRect(X(tracked.x)-3,Z(tracked.z)-3,6,6);$('target').textContent=tracked.name+' · '+Math.round(Math.hypot(tracked.x-position.x,tracked.z-position.z))+'m';}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(80,80,3,0,Math.PI*2);ctx.fill();}
-let last=performance.now(),time=0,frames=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;let x=0,z=0;if(!panel){x=(keys.has('d')?1:0)-(keys.has('a')?1:0);z=(keys.has('s')?1:0)-(keys.has('w')?1:0);const l=Math.hypot(x,z);if(l){const speed=driving?(cart.stripSpeed||36):keys.has('shift')?28:12,dx=x/l*speed*dt,dz=z/l*speed*dt,valid=(x,z)=>walkable(x,z,driving?2:.45)&&(!driving||onRoad(x,z,-1.8));if(valid(position.x+dx,position.z))position.x+=dx;if(valid(position.x,position.z+dz))position.z+=dz;player.group.rotation.y=Math.atan2(x,z);if(driving)cart.g.rotation.y=player.group.rotation.y;}}
+let last=performance.now(),time=0,frames=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;let x=0,z=0;if(!panel){x=(keys.has('d')?1:0)-(keys.has('a')?1:0);z=(keys.has('s')?1:0)-(keys.has('w')?1:0);const l=Math.hypot(x,z);if(l){const speed=driving?(cart.stripSpeed||36):combat.transformed?(keys.has('shift')?38:19):keys.has('shift')?28:12,dx=x/l*speed*dt,dz=z/l*speed*dt,valid=(x,z)=>walkable(x,z,driving?2:.45)&&(!driving||onRoad(x,z,-1.8));if(valid(position.x+dx,position.z))position.x+=dx;if(valid(position.x,position.z+dz))position.z+=dz;player.group.rotation.y=Math.atan2(x,z);if(driving)cart.g.rotation.y=player.group.rotation.y;}}
  stepPopulation(dt,time);if(driving)cart.g.position.set(position.x,0,position.z);player.group.position.set(position.x,0,position.z);const gait=x||z?Math.sin(time*9)*.55:0;if(player.parts?.leftLeg){player.parts.leftLeg.rotation.x=gait;player.parts.rightLeg.rotation.x=-gait;player.parts.leftArm.rotation.x=-gait;player.parts.rightArm.rotation.x=gait;}
- player.group.visible=!driving&&cameraMode!=='first';
+ player.group.visible=!driving&&cameraMode!=='first'&&!combat.transformed;
+ combat.tick(dt,time,{moving:!!(x||z),running:keys.has('shift'),firstPerson:cameraMode==='first',visible:!driving&&!interior});
  if(cameraMode==='first'){const heading=driving?cart.g.rotation.y:player.group.rotation.y;camera.position.set(position.x,driving?2.7:1.7,position.z);camera.lookAt(position.x+Math.sin(heading)*25,driving?3:2.1,position.z+Math.cos(heading)*25);}
  else{const overhead=cameraMode==='overhead',distance=overhead?30:23,height=overhead?42:8;const target=new THREE.Vector3(position.x,overhead?3:8,position.z);camera.position.set(position.x+Math.sin(yaw)*distance,height,position.z+Math.cos(yaw)*distance);camera.lookAt(target);}
  fill.position.set(position.x,8,position.z);assets?.updateSpectacle(time,reducedMotion.matches);
  if(frames++%8===0){radar();$('stats').textContent=Math.floor(game.money)+' DB · '+progress.tickets+' tickets · '+(shared?'Shared save':'Preview');$('hint').textContent=driving?'WASD · F exit visitor car':Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8?'F · Drive visitor car':near()?'E · '+near().name:'Follow the streets or choose a destination on the map.';}if(composer)composer.render();else renderer.render(scene,camera);}
 requestAnimationFrame(frame);addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
-window.__casinoStrip={get report(){return assets?{...assets.assetReport,sites:assets.sites,roads:assets.roads,npcs:fixedNpcCount+walkers.length,walkers:walkers.length,traffic:traffic.length,visibleWalkers:walkerSlots.filter(s=>s.actor).length,visibleTraffic:carSlots.filter(s=>s.actor).length,renderBudget:{walkers:WALK_POOL,cars:CAR_POOL}}:null;},get position(){return {...position}},get shared(){return shared},get progress(){return {...progress}},get driving(){return driving;},get money(){return game.money;},...(import.meta.env.DEV?{testVisit(id){const site=HERO_SITES.find(s=>s.id===id);if(!site||driving)return false;const d=door(site);if(!walkable(d.x,d.z))return false;Object.assign(position,d);return true;}}:{})};
+window.__casinoStrip={get report(){return assets?{...assets.assetReport,sites:assets.sites,roads:assets.roads,npcs:fixedNpcCount+walkers.length,walkers:walkers.length,traffic:traffic.length,visibleWalkers:walkerSlots.filter(s=>s.actor).length,visibleTraffic:carSlots.filter(s=>s.actor).length,renderBudget:{walkers:WALK_POOL,cars:CAR_POOL}}:null;},get position(){return {...position}},get shared(){return shared},get progress(){return {...progress}},get driving(){return driving;},get monster(){return {active:game.monsterMode,transformed:combat.transformed,count:combat.count,health:game.stats.health};},get story(){return S.storySummary(game);},get money(){return game.money;},...(import.meta.env.DEV?{testVisit(id){const site=HERO_SITES.find(s=>s.id===id);if(!site||driving)return false;const d=door(site);if(!walkable(d.x,d.z))return false;Object.assign(position,d);return true;}}:{})};
