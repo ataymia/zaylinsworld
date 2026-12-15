@@ -1,4 +1,4 @@
-import {loseCarriedCash} from './WorldBank.js';
+import {loseCarriedCash,debitPayment} from './WorldBank.js';
 import * as C from './DungeonContent.js';
 // Pure deterministic expedition simulation; no UI, clocks or browser globals.
 // Persistent inventory is separate from the current run. Claim guards are explicit.
@@ -88,9 +88,9 @@ export function fishTick(p,s,dt,aim,reel){if(!s||s.done||!p.run||p.run.onSurface
 
 export const MARKET={ore:8,wood:5,herb:7,fish:9,crystal:20,fiber:5,potion:18,scroll:28};
 const atSurface=p=>!p.run||p.run.onSurface;
-export function trade(p,id,buy=true){if(!atSurface(p)||!Object.hasOwn(MARKET,id))return false;const price=MARKET[id],cost=buy?price:Math.max(1,Math.floor(price*.6)),field=id==='potion'?'potions':id==='scroll'?'scrolls':null,count=field?p[field]:p.materials[id];if((buy&&p.money<cost)||(!buy&&count<1))return false;p.money+=buy?-cost:cost;if(field)p[field]+=buy?1:-1;else p.materials[id]+=buy?1:-1;C.event(p,'trades');return true;}
+export function trade(p,id,buy=true,method='cash'){if(!atSurface(p)||!Object.hasOwn(MARKET,id))return false;const price=MARKET[id],cost=buy?price:Math.max(1,Math.floor(price*.6)),field=id==='potion'?'potions':id==='scroll'?'scrolls':null,count=field?p[field]:p.materials[id];if(buy){if(!debitPayment(p,cost,method))return false;}else{if(count<1)return false;p.money+=cost;}if(field)p[field]+=buy?1:-1;else p.materials[id]+=buy?1:-1;C.event(p,'trades');return true;}
 export function sellGear(p,id){if(!atSurface(p)||Object.values(p.equipped).includes(id))return false;const i=p.items.findIndex(g=>g.id===id);if(i<0)return false;const g=p.items.splice(i,1)[0];p.money+=12+g.level*8+g.rank*10+(g.rarity==='rare'?30:0);return true;}
-export function buyHome(p,id){const prices={'cabin-a':100,'cabin-b':180};if(!atSurface(p)||!Object.hasOwn(prices,id)||p.money<prices[id]||(p.homes||[]).includes(id))return false;p.money-=prices[id];(p.homes??=[]).push(id);C.event(p,'homes');return true;}
+export function buyHome(p,id,method='cash'){const prices={'cabin-a':100,'cabin-b':180};if(!atSurface(p)||!Object.hasOwn(prices,id)||(p.homes||[]).includes(id))return false;if(!debitPayment(p,prices[id],method))return false;(p.homes??=[]).push(id);C.event(p,'homes');return true;}
 
 export function craftExtra(p,id){C.ensure(p);const r=C.RECIPES[id];if(!r||!C.recipeUnlocked(p,r))return {ok:false,reason:'Recipe locked'};if(!C.onSurface(p)&&!r.field)return {ok:false,reason:'Surface workshop required'};if(Object.entries(r.cost).some(([k,n])=>(p.materials[k]||0)<n))return {ok:false,reason:'Missing ingredients'};if(['ranged','axe','blade'].includes(r.type)&&p.items.length+p.stash.length>=120)return {ok:false,reason:'Inventory full'};for(const [k,n] of Object.entries(r.cost))p.materials[k]-=n;switch(r.type){case 'potion':p.potions++;break;case 'greater':p.greater++;break;case 'ammo':p.ammo+=12;break;case 'transform':p.elixirs[r.form]=(p.elixirs[r.form]||0)+1;break;default:{const g=addGear(p,'weapon',p.level,'uncommon');g.style=r.type;g.name=r.label;if(r.type==='ranged')p.ammo+=6;}}C.event(p,'crafts');return {ok:true};}
 export function greaterHeal(p){C.ensure(p);if(!p.greater||p.hp>=stats(p).maxHp)return false;p.greater--;p.hp=Math.min(stats(p).maxHp,p.hp+85+p.level*8);return true;}
