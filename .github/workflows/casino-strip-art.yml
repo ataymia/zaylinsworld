@@ -10,6 +10,11 @@ on:
       - 'src/avatarSkin.js'
       - 'src/world/CasinoStrip*.js'
       - 'src/runtime/CasinoStrip*.js'
+      - 'src/runtime/RetroArcade.js'
+      - 'src/runtime/WorldEconomy.js'
+      - 'src/runtime/StripChanceGames.js'
+      - 'src/ui/RetroArcadeCabinet.js'
+      - 'tools/check-retro-economy.mjs'
       - 'src/main.js'
       - 'casino-strip.html'
       - 'src/ui/StripVehiclePreview.js'
@@ -28,6 +33,7 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm run check:casino-strip
+      - run: node tools/check-retro-economy.mjs
       - run: node tools/check-casino-vehicle-art.mjs
       - run: npm run build
       - run: npm install --no-save --package-lock=false playwright
