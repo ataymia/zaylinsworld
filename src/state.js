@@ -58,6 +58,7 @@ export function defaultState() {
     version: SAVE_SCHEMA_VERSION,
     custom: ensurePlayerCustom(defaultCustom()),
     money: 500,
+    bank: {balance:0,history:[]},
     stats: {
       health: 100,
       energy: 100,
@@ -172,6 +173,7 @@ function migrateAndNormalize(data = {}) {
     pos: position,
     facing: finite(data.facing, base.facing),
     money: Math.max(0, finite(data.money, base.money)),
+    bank: {balance:Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(finite(data.bank?.balance,0)))),history:Array.isArray(data.bank?.history)?data.bank.history.slice(-30):[]},
     wanted: Math.max(0, Math.min(5, finite(data.wanted, 0))),
     heat: Math.max(0, Math.min(100, finite(data.heat, 0))),
     npcMemory: { ...(data.npcMemory || {}) },
