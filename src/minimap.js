@@ -16,6 +16,7 @@ import {STARTER_TOWN_RENDER_PARCELS} from './config/starterTownParcelPlan.js';
 import {headingUpRotation,nextNavigationInstruction} from './runtime/NavigationDisplay.js';
 
 let canvas = null, ctx = null, expanded = false;
+let unlockedTravel=new Set();
 let markers = [];            // [{ x, z, color, icon }] extra points (gas/diner)
 let landmarkLayout = LANDMARKS;
 let routeLayout = [];
@@ -179,7 +180,7 @@ export function initMinimap({
   });
   canvas.addEventListener('pointercancel', () => { pointerDrag = null; });
   resize();
-  return { setMarkers, setGuidanceRoute, setActiveTown, focusTown, draw, toggleExpand, toggleMapLevel,
+  return { setMarkers, setGuidanceRoute, setActiveTown, focusTown, draw, toggleExpand, toggleMapLevel,setFastTravelUnlocked:(ids)=>{unlockedTravel=new Set(ids||[]);},
     isExpanded: () => expanded, mapLevel: () => mapMode };
 }
 
@@ -428,7 +429,7 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
     }
   }
 
-  if(largeWorldMode)for(const n of FAST_TRAVEL_NODES){const x=px(n.x),y=py(n.z);ctx.fillStyle='#174b52';ctx.strokeStyle='#9ef5df';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,expanded?6:5,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#e0f9e8';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('T',x,y);}
+  if(largeWorldMode)for(const n of FAST_TRAVEL_NODES){const x=px(n.x),y=py(n.z);ctx.fillStyle=unlockedTravel.has(n.id)?'#174b52':'#454950';ctx.strokeStyle=unlockedTravel.has(n.id)?'#9ef5df':'#a5a8ad';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,expanded?6:5,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#e0f9e8';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(unlockedTravel.has(n.id)?'T':'L',x,y);}
   // traffic blips
   ctx.fillStyle = '#ffce54';
   for (const c of traffic) {
