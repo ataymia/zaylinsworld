@@ -42,7 +42,7 @@ export function startRetro(id,seed=1){
  case 'paddle':s.ball={x:160,y:170,vx:85,vy:-100};for(let y=0;y<3+l;y++)for(let x=0;x<8;x++)s.objects.push({x:18+x*36+(l===2&&y%2?4:0),y:20+y*16,w:31,h:12});s.goal=s.objects.length;break;
  case 'snake':s.body=[{x:8,y:6},{x:7,y:6},{x:6,y:6}];s.x=8;s.y=6;s.goal=8+l*3;food(s);break;
  case 'stack':s.goal=7+l*2;s.stack=[{x:110,y:218,w:100}];s.x=0;s.dx=1;s.width=100;break;
- case 'dodge':s.goal=8+l*3;s.y=210;s.spawn=0;break;
+ case 'dodge':s.goal=1;s.y=210;s.spawn=0;s.duration=25+l*5;s.gems=0;break;
  case 'memory':{const count=5+l;s.goal=count;s.cards=Array.from({length:count*2},(_,i)=>i%count);for(let i=s.cards.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[s.cards[i],s.cards[j]]=[s.cards[j],s.cards[i]];}s.open=[];s.matched=[];s.turns=0;s.limit=count*4;s.cursor=0;break;}
  case 'jump':s.x=62;s.y=202;s.goal=1;s.vy=0;s.spawn=0;s.duration=22+l*4;break;
  case 'lights':s.size=l+3;s.grid=Array(s.size*s.size).fill(false);s.cursor=0;s.goal=1;s.moves=0;s.limit=30;for(let i=0;i<s.size*2;i++)flip(s,Math.floor(rand()*s.grid.length));if(!s.grid.some(Boolean))flip(s,0);break;
@@ -59,7 +59,7 @@ function clearCell(s,x,y){return s.map[y]?.[x]==='.';}
 export function retroAction(s,key,down=true){
  if(!s||s.done)return false;s.keys[key]=down;if(!down)return true;
  const d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[key];
- if(s.type==='maze'&&d)s.dir=d;
+ if(s.type==='maze'&&d){s.nextDir=d;}
  if(s.type==='snake'&&d&&!(d[0]===-s.dir[0]&&d[1]===-s.dir[1]))s.nextDir=d;
  if(s.type==='crossing'&&d){s.x=clamp(s.x+d[0]*20,10,310);s.y=clamp(s.y+d[1]*23,11,220);if(s.y<=12){s.score=1;end(s,true);}}
  if(s.type==='jump'&&key==='action'&&s.y>=202)s.vy=-260;
@@ -82,7 +82,7 @@ export function stepRetro(s,dt){
  if(['shooter','paddle','dodge','catch'].includes(s.type))s.x=clamp(s.x+move*170*dt,20,300);
  if(s.type==='maze'||s.type==='snake'){s.acc+=dt;const interval=s.type==='maze'?.14:.17-l*.025;if(s.acc<interval)return;s.acc-=interval;
   if(s.type==='maze'){
-   const [dx,dy]=s.dir;if(clearCell(s,s.x+dx,s.y+dy)){s.x+=dx;s.y+=dy;}
+   if(s.nextDir&&clearCell(s,s.x+s.nextDir[0],s.y+s.nextDir[1])){s.dir=s.nextDir;s.nextDir=null;}const [dx,dy]=s.dir;if(clearCell(s,s.x+dx,s.y+dy)){s.x+=dx;s.y+=dy;}
    const i=s.dots.findIndex(p=>p.x===s.x&&p.y===s.y);if(i>=0){s.dots.splice(i,1);s.score++;if(!s.dots.length){end(s,true);return;}}
    if(Math.floor(s.t/interval)%2===0)for(const e of s.enemies){const opts=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>clearCell(s,e.x+a,e.y+b));opts.sort((a,b)=>Math.hypot(e.x+a[0]-s.x,e.y+a[1]-s.y)-Math.hypot(e.x+b[0]-s.x,e.y+b[1]-s.y));const d=s.rand()<.65?opts[0]:opts[Math.floor(s.rand()*opts.length)];if(d){e.x+=d[0];e.y+=d[1];}}
    if(s.enemies.some(e=>near(e,s,.5))){lose(s);s.x=s.y=1;s.enemies.forEach((e,i)=>{e.x=13;e.y=9-i*2;});}
@@ -104,8 +104,8 @@ export function stepRetro(s,dt){
  if(s.type==='stack'){s.x+=s.dx*(65+l*22+s.score*9)*dt;if(s.x<0||s.x+s.width>320){s.x=clamp(s.x,0,320-s.width);s.dx*=-1;}}
  if(s.type==='dodge'||s.type==='catch'){
   s.spawn-=dt;if(s.spawn<=0){s.spawn=.45-l*.08;s.objects.push({x:16+s.rand()*288,y:-10,bad:s.rand()<.42,v:55+s.rand()*50+l*20});}
-  for(const o of s.objects){o.y+=o.v*dt;if(near(o,s,17)){o.y=300;if(o.bad)lose(s);else s.score++;}}
-  s.objects=s.objects.filter(o=>o.y<250);if(s.score>=s.goal)end(s,true);
+  for(const o of s.objects){o.y+=o.v*dt;if(near(o,s,17)){o.y=300;if(o.bad)lose(s);else if(s.type==='dodge')s.gems++;else s.score++;}}
+  s.objects=s.objects.filter(o=>o.y<250);if(!s.done&&s.type==='dodge'&&s.t>=s.duration){s.score=1;end(s,true);}else if(!s.done&&s.type==='catch'&&s.score>=s.goal)end(s,true);
  }
  if(s.type==='memory'&&s.open.length===2&&s.t>=s.revealUntil)s.open=[];
  if(s.type==='jump'){
