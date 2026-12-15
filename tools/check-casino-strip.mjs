@@ -38,3 +38,26 @@ for(const [id,a] of Object.entries(L.ACTIVITIES)){const p={money:0,day:1};for(le
 const bad=L.startActivity('arcade');L.rhythmTick(bad,20);assert(bad.done);assert.equal(bad.correct,0);assert.equal(L.claim({money:0},bad),null);
 const player={money:1000};assert(L.buyHome(player,'lofts'));assert.equal(player.money,150);assert(!L.buyHome(player,'lofts'));assert(!L.buyHome(player,'dorms'));assert.equal(L.ensureCasino(JSON.parse(JSON.stringify(player))).homes[0],'lofts');
 console.log('[casino-strip] layout, doors, park reserves, traffic, sidewalk routes, skill rewards, missed beats and property persistence passed');
+
+import * as G from '../src/runtime/CasinoStripChallenges.js';
+import * as Q from '../src/runtime/CasinoStripMissions.js';
+import {retailStock,buyAndEquipRetail} from '../src/runtime/ClothingRetail.js';
+const play=(id,seed=0)=>{
+ const s=G.startChallenge(id,seed);
+ const move=a=>G.moveChallenge(s,a);
+ if(id==='claw'){while(s.targets.length){const [x,y]=s.targets[0];while(s.x!==x)move(s.x<x?'right':'left');while(s.y!==y)move(s.y<y?'down':'up');move('grab');}}
+ if(id==='lanes'){while(!s.done){const {star}=G.laneRow(s);while(s.lane!==star)move(s.lane<star?'right':'left');move('tick');}}
+ if(id==='circuits'){for(let i=0;i<6;i++)while(s.tiles[i]!==s.goal[i])move(String(i));}
+ if(id==='dispatch'){while(!s.done){const goal=(s.carrying?s.rooms:s.bags)[s.order],queue=[[s.x,s.y,[]]],seen=new Set();let path=null;while(queue.length){const [x,y,steps]=queue.shift();if(seen.has(x+','+y))continue;seen.add(x+','+y);if(x===goal[0]&&y===goal[1]){path=steps;break;}for(const [key,dx,dy] of [['up',0,-1],['down',0,1],['left',-1,0],['right',1,0]]){const a=x+dx,b=y+dy;if(a>=0&&a<5&&b>=0&&b<5&&!s.walls.some(w=>w[0]===a&&w[1]===b))queue.push([a,b,[...steps,key]]);}}assert(path);for(const a of path)move(a);}}
+ assert(s.done&&s.won,id+' win');return s;
+};
+for(const id of Object.keys(G.CHALLENGES))for(let seed=0;seed<8;seed++){const p={money:0,day:1};for(let j=0;j<4;j++){const s=play(id,seed),r=G.claimChallenge(p,s);assert(r);assert.equal(r.reward,j<3?G.CHALLENGES[id].reward:0);assert.equal(G.claimChallenge(p,s),null);}}
+const failed=G.startChallenge('claw');for(let i=0;i<6;i++)G.moveChallenge(failed,'grab');assert(failed.done&&!failed.won);assert.equal(G.claimChallenge({money:0},failed),null);
+const racer=G.startChallenge('lanes');while(!racer.done){const {obstacle}=G.laneRow(racer);while(racer.lane!==obstacle)G.moveChallenge(racer,racer.lane<obstacle?'right':'left');G.moveChallenge(racer,'tick');}assert(!racer.won);
+assert.equal(Q.MISSIONS.length,10);
+for(const m of Q.MISSIONS)for(const choice of ['a','b']){
+ let p={money:0};assert(!Q.beginMission(p,m.id,'invalid'));assert(Q.beginMission(p,m.id,m.home));assert(!Q.chooseMission(p,m.id,m.home,choice));assert(Q.recordMissionWin(p,m.home,m.training).includes(m.id));assert(Q.chooseMission(p,m.id,m.home,choice));p=JSON.parse(JSON.stringify(p));const target=Q.missionTarget(m,Q.missionState(p,m.id));assert(HERO_SITES.some(s=>s.id===target.site));assert(G.CHALLENGES[target.game]||L.ACTIVITIES[target.game]);assert(!Q.finishMission(p,m.id,m.home));assert(Q.recordMissionWin(p,target.site,target.game).includes(m.id));assert(Q.finishMission(p,m.id,m.home));assert.equal(Q.finishMission(p,m.id,m.home),null);assert.equal(Q.missionState(p,m.id).choice,choice);
+}
+const collector={money:5000,casinoStrip:{tickets:30}};assert(Q.redeemPrize(collector,'neon-star'));assert(!Q.redeemPrize(collector,'neon-star'));assert.equal(collector.casinoStrip.tickets,18);assert(Q.buyStripCar(collector,'aurora-executive'));assert.equal(collector.money,3200);assert(Q.buyStripCar(collector,'aurora-executive'));assert.equal(collector.money,3200);
+const fashion=['formal','tops','bottoms','shoes'].flatMap(k=>retailStock(k,'casino-strip')).filter(v=>v.town==='casino-strip');const unique=[...new Map(fashion.map(v=>[v.id,v])).values()];assert.equal(unique.length,6);for(const item of unique){const p={money:1000,custom:{}};assert(!buyAndEquipRetail(p,item.id).ok);assert(buyAndEquipRetail(p,item.id,'casino-strip').ok);assert(p.custom.retailUnlocks.includes(item.id));}
+console.log('[casino-strip] four challenge families, both routes of ten local missions, reward limits, prizes, vehicle purchases and exclusive fashion verified');
