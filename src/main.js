@@ -22,7 +22,7 @@ import {startHarborRescue,actHarborRescue,stepHarborRescue,cancelHarborRescue,re
 import {createHarborRescueVisual} from './world/HarborRescueVisual.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
 import {HARBOR_BOAT_EXIT,HARBOR_BOARDABLE_BOATS,HARBOR_ALL_BOARDABLE,nearestHarborBoarding,boatHome,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
-import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, isHarborTravelCorridor, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
+import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, isHarborTravelCorridor, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING, STRIP_SHUTTLE, clampHighwayEdge } from './config/fishingHarborPlan.js';
 import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishing, landFishingCatch, sellFishingCatch, buyFishingBait } from './runtime/FishingHarborLife.js';
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
@@ -531,6 +531,7 @@ function enterWorld() {
         notify('📍 Destination set. Follow the cyan navigation line. Click again to change it.');
       },
       onSelectTown: (town) => {
+        if(town.id==='casino-strip'){customMapDestination={x:STRIP_SHUTTLE.x,z:STRIP_SHUTTLE.z,label:'Casino Strip Shuttle'};guidanceAccum=1;notify('Follow the cyan route to Casino Strip Shuttle at Harbor Master. Press E to travel.');return;}
         if(!town.playable){
           notify('🗺️ '+town.name+' is planned, not yet drivable.');return;
         }
@@ -2409,7 +2410,7 @@ function validExteriorReturn(point) {
   } else if (!state.world?.largeWorldEnabled && !inFishingHarbor(point)
       && !isHarborTravelCorridor(point) && !onFishingHighway(point)
       && !starterTownBoundaryGuard.isInsideTerrain(point,0)) return false;
-  const boxes = inFishingHarbor(point) ? (harborWorld?.colliders || []) : cityColliders;
+  const boxes = (inFishingHarbor(point)||onFishingHighway(point)) ? (harborWorld?.colliders || []) : cityColliders;
   return !(boxes || []).some(bb => bb.max.y > .1
     && point.x+.5 > bb.min.x && point.x-.5 < bb.max.x
     && point.z+.5 > bb.min.z && point.z-.5 < bb.max.z);
@@ -2961,14 +2962,14 @@ function syncCurrentWorldTown(position) {
  // Repeated boundary checks formerly wiped fish-market icons on every frame.
  if(renderedTownMarkers!==townId){
    setMarkers(townId==='fishing-harbor'
-     ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS,...worldATMs.filter(p=>inFishingHarbor(p)).map(p=>({...p,kind:'atm'}))].map(a=>({x:a.x,z:a.z,
-         icon:a.kind==='atm'?'ATM':a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
+     ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS,{...STRIP_SHUTTLE,kind:'shuttle'},...worldATMs.filter(p=>inFishingHarbor(p)).map(p=>({...p,kind:'atm'}))].map(a=>({x:a.x,z:a.z,
+         icon:a.kind==='shuttle'?'⇄':a.kind==='atm'?'ATM':a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
          color:a.kind==='fish'?'#4ee8ff':'#ffd996'}))
      : townMarkers);
    renderedTownMarkers=townId;
  }
  if(!townChanged)return;
- customMapDestination=null;guidanceAccum=1;
+ guidanceAccum=1;
  notify(townId==='fishing-harbor'
    ? '🎣 Fishing Harbor unlocked! Walk to a pier and press E to cast.'
    : '🏙️ Welcome back to Starter Town.');
@@ -3054,6 +3055,12 @@ function startPierFishing(spot) {
  notify('🎣 Casting at '+spot.name+'. Set the hook on the bite, then aim and control reel tension.');
  saveNow();
 }
+function travelToStrip(){
+ if(inCar||inBoat||!player||state.playerMonster){notify('Be on foot as your regular character to travel.');return;}
+ if(!saveNow()){notify('Unable to save before travel. Please try again.');return;}
+ const stripUrl=new URL('./casino-strip.html',document.baseURI);stripUrl.searchParams.set('arrival','harbor');location.href=stripUrl.href;
+}
+function claimHarborMilestones(){const fishing=ensureFishingState(state),milestones=Math.floor(fishing.totalCaught/5),n=milestones-(fishing.masterRewards||0);if(n>0){fishing.masterRewards=milestones;state.money+=n*35;notify('Fishing reward: '+n*35+' DB');saveNow();}else notify('Catch five fish for a 35 DB bonus.');}
 function handleHarborAction(action) {
  if(!action)return;
  const fishing=ensureFishingState(state);
@@ -3072,19 +3079,10 @@ function handleHarborAction(action) {
    break;
  }
  case 'master':{
-   if(controls.keys.has('shift')){
-     if(inCar||inBoat||!player||state.playerMonster){notify('Be on foot as your regular character to travel.');return;}
-     if(!saveNow()){notify('Unable to save before travel. Please try again.');return;}
-     const stripUrl=new URL('./casino-strip.html',document.baseURI);stripUrl.searchParams.set('arrival','harbor');location.href=stripUrl.href;return;
-   }
-   const milestones=Math.floor(fishing.totalCaught/5);
-   const newRewards=milestones-(fishing.masterRewards||0);
-   if(newRewards>0){
-     fishing.masterRewards=milestones;state.money+=newRewards*35;
-     notify('⚓ Harbor Master paid '+(newRewards*35)+' DreamBucks in fishing bonuses!');
-   }else notify('⚓ Catch five fish for a 35 DreamBuck bonus. Progress: '+(fishing.totalCaught%5)+'/5.');
-   break;
+   if(controls.keys.has('shift')){travelToStrip();return;}
+   openDialogue({name:'Harbor Master · travel and rewards',text:'Casino Strip is open via the free shuttle. Your character, inventory and balances travel with you.',choices:[{label:'Travel to Casino Strip',onPick:travelToStrip},{label:'Claim fishing rewards',onPick:claimHarborMilestones},{label:'Not now',onPick:()=>{}}]});return;
  }
+
  case 'academy':
    if(controls.keys.has('shift')){beginMarineAcademyLesson();return;}
    if(fishing.rod==='composite-rod')notify('🎓 Composite rod equipped. Fishing level '+fishingLevel(fishing)+'.');
@@ -3586,7 +3584,7 @@ function summonOwnedCar(method=null) {
   const record=state.vehicleState.stored[state.vehicleState.activeVehicleId];car.fuel=record?.fuel??car.fuel??100;car.damage=record?.damage??car.damage??0;car._crashCD=0;car._wallCrashCD=0;car._propCrashCD=0;
   state.fuel=car.fuel;state.carDamage=car.damage;
   applyCarDamageVisual(car);applyDamageVisual(car);
-  resolveCollision(car.g.position, 1.5, inFishingHarbor(car.g.position) ? harborWorld?.colliders : cityColliders);
+  resolveCollision(car.g.position, 1.5, (inFishingHarbor(car.g.position)||onFishingHighway(car.g.position)) ? harborWorld?.colliders : cityColliders);
   notify(quote.cost?'🚗 Emergency service complete. Your car is nearby.':'🚗 Your car is nearby. Fuel and damage are unchanged.');
   saveNow();
   return true;
@@ -4895,6 +4893,7 @@ function enforceLiveStarterTownBoundary(position, { vehicle = null } = {}) {
    if(clamped&&vehicle)vehicle.speed=0;
    return clamped?{action:'clamp',reason:'harbor-coast'}:null;
  }
+ const highwayEdge=clampHighwayEdge(position);if(highwayEdge){if(Math.abs(highwayEdge.x-position.x)>.001){position.x=highwayEdge.x;if(vehicle)vehicle.speed=0;}syncCurrentWorldTown(position);return null;}
  if(onFishingHighway(position)){
    // Drive the full corridor, no teleport required.
    syncCurrentWorldTown(position);return null;
@@ -5134,7 +5133,7 @@ function updateQuestGuidance(position, dt) {
       });
       if (route?.points?.length > 1) {
         minimap.setGuidanceRoute({
-          points: route.points, destination: customMapDestination, label: 'Your waypoint',
+          points: route.points, destination: customMapDestination, label: customMapDestination.label||'Your waypoint',
         });
         guidanceKey = 'manual-waypoint';
         debug.set('questRoute', 'manual waypoint · ' + Math.round(route.distance) + 'm');
@@ -6423,6 +6422,7 @@ function handleInteraction(clicked = false) {
       return;
     }
   }
+  if(area==='city'&&Math.hypot(player.group.position.x-STRIP_SHUTTLE.x,player.group.position.z-STRIP_SHUTTLE.z)<STRIP_SHUTTLE.radius){showPrompt('Casino Strip Shuttle · E to travel','e',[{label:'Travel to Casino Strip',onClick:travelToStrip}]);if(controls.consumePress('e')||clicked)travelToStrip();return;}
   const atm=area==='city'&&worldATMs.find(p=>Math.hypot(p.x-player.group.position.x,p.z-player.group.position.z)<2.5);if(atm){showPrompt('DreamBank ATM','e');if(controls.consumePress('e')||clicked)openWorldBank();return;}
   const harborAction=harborInteractionAt(player.group.position);
   if(harborAction){
