@@ -16,6 +16,8 @@ export function arcadeReward(state,id,score,goal,seconds,won){
  ledger.games[id]=n+1;ledger.total+=pay;state.money=(state.money||0)+pay;
  return pay;
 }
+const LEGACY_RECEIPTS=Object.freeze({'vehicle:aurora-executive':1800,'vehicle:velvet-gt':2400,'vehicle:neon-apex':3600,'property:casino-strip:lofts':850,'property:casino-strip:dorms':250});
+export function paidBasis(state,kind,id,price){const key=kind+':'+id,receipt=state.economyReceipts?.[key];return Number.isFinite(receipt)?Math.min(receipt,price):Math.min(LEGACY_RECEIPTS[key]??price,price);}
 export function resaleQuote(kind,paid,condition=100){
  if(!Object.hasOwn(ECONOMY.resale,kind)||!Number.isFinite(paid)||paid<=0)return 0;
  const factor=kind==='vehicle'?Math.max(.25,Math.min(1,condition/100)):1;
@@ -24,13 +26,12 @@ export function resaleQuote(kind,paid,condition=100){
 // Only liquidate assets whose ownership and original catalog/receipt are known.
 // Callers supply the canonical catalog entry, never a user-entered price.
 export function sellAsset(state,{kind,id,price,condition=100},persist=()=>true){
- if(!id||id==='fists'||!Number.isFinite(state.money))return {ok:false,reason:'invalid'};
+ if(!id||id==='fists'||id==='starter-kamaro'||!Number.isFinite(state.money))return {ok:false,reason:'invalid'};
  const p=state.casinoStrip||{},cars=state.ownedCars||[],weapons=state.ownedWeapons||[],homes=state.properties?.owned||[];
  const owned=kind==='weapon'?weapons.includes(id):kind==='vehicle'?(cars.includes(id)||p.cars?.includes(id)):kind==='property'?(homes.includes(id)||id.startsWith('casino-strip:')&&p.homes?.includes(id.split(':')[1])):false;
  if(!owned)return {ok:false,reason:'not-owned'};
  if(kind==='property'&&state.properties?.primaryResidenceId===id)return {ok:false,reason:'primary-residence'};
- const receipt=state.economyReceipts?.[kind+':'+id];
- const value=resaleQuote(kind,Number.isFinite(receipt)?Math.min(receipt,price):price,condition);
+ const value=resaleQuote(kind,paidBasis(state,kind,id,price),condition);
  if(!value)return {ok:false,reason:'no-value'};
  const snapshot=JSON.parse(JSON.stringify(state));
  if(kind==='weapon'){
