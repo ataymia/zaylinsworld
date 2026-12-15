@@ -56,7 +56,7 @@ export function showCreator(show) {
 // ── HUD ──────────────────────────────────────────────────────────────────────
 const STAT_COLORS = { health: '#ff5a5a', energy: '#4eff91', hunger: '#ffb14e', fitness: '#4ec3ff',
   smarts: '#c98aff', hygiene: '#7affd1', fun: '#ff7ab0' };
-export function updateHUD(state, locationLabel) {
+export function updateHUD(state, locationLabel,pursuit=null) {
   $('money-box').textContent = 'Wallet '+Math.floor(state.money).toLocaleString()+' DB · Bank '+Math.floor(state.bank?.balance||0).toLocaleString()+' DB';
   const hh = String(Math.floor(state.timeMin / 60) % 24).padStart(2, '0');
   const mm = String(Math.floor(state.timeMin % 60)).padStart(2, '0');
@@ -65,8 +65,8 @@ export function updateHUD(state, locationLabel) {
   $('job-box').textContent = state.job;
   let stars = '';
   for (let i = 0; i < 5; i++) stars += i < state.wanted ? '★' : '☆';
-  $('wanted-stars').textContent = stars;
-  $('wanted-stars').style.color = state.wanted > 0 ? '#ff5a5a' : '#666';
+  $('wanted-stars').textContent = stars+(state.wanted&&pursuit?' · '+({dispatch:'DISPATCH',responding:'RESPONDING',pursuit:'CHASE',search:'SEARCHING'}[pursuit.phase]||'ALERT')+(pursuit.contact>0?' · ARREST '+pursuit.contact.toFixed(1)+'s':''):'');
+  $('wanted-stars').style.color = state.wanted > 0 ? pursuit?.phase==='search'?'#f1bc68':'#ff5a5a' : '#666';
   const bars = $('stat-bars');
   if (!bars.dataset.built) {
     bars.innerHTML = '';
