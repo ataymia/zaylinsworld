@@ -47,7 +47,7 @@ const play=(id,seed=0)=>{
  const move=a=>G.moveChallenge(s,a);
  if(id==='claw'){while(s.targets.length){const [x,y]=s.targets[0];while(s.x!==x)move(s.x<x?'right':'left');while(s.y!==y)move(s.y<y?'down':'up');move('grab');}}
  if(id==='lanes'){while(!s.done){const {star}=G.laneRow(s);while(s.lane!==star)move(s.lane<star?'right':'left');move('tick');}}
- if(id==='circuits'){for(let i=0;i<6;i++)while(s.tiles[i]!==s.goal[i])move(String(i));}
+ if(id==='circuits'){for(let i=0;i<6&&!s.done;i++){let n=0;while(s.tiles[i]!==s.goal[i]&&!s.done&&n++<4)move(String(i));}assert(G.circuitPower(s).connected);}
  if(id==='dispatch'){while(!s.done){const goal=(s.carrying?s.rooms:s.bags)[s.order],queue=[[s.x,s.y,[]]],seen=new Set();let path=null;while(queue.length){const [x,y,steps]=queue.shift();if(seen.has(x+','+y))continue;seen.add(x+','+y);if(x===goal[0]&&y===goal[1]){path=steps;break;}for(const [key,dx,dy] of [['up',0,-1],['down',0,1],['left',-1,0],['right',1,0]]){const a=x+dx,b=y+dy;if(a>=0&&a<5&&b>=0&&b<5&&!s.walls.some(w=>w[0]===a&&w[1]===b))queue.push([a,b,[...steps,key]]);}}assert(path);for(const a of path)move(a);}}
  assert(s.done&&s.won,id+' win');return s;
 };
@@ -67,3 +67,12 @@ for(const [index,[x,z]] of STRIP_SIGNALS.entries()){
  const offset=index*4;assert(mustYieldAtSignal({x,z:z+23,yaw:Math.PI},{x,z:z+22.9},15-offset));assert(!mustYieldAtSignal({x,z:z+23,yaw:Math.PI},{x,z:z+22.9},2-offset));
 }
 for(const m of Q.MISSIONS){const s=HERO_SITES.find(v=>v.id===m.home),d=door(s),x=d.x+(s.face==='east'||s.face==='west'?0:-3.2),z=d.z+(s.face==='east'||s.face==='west'?-3.2:0);assert(walkable(x,z,.6)&&!onRoad(x,z,.3),'story lead placement '+m.id);}
+
+import {challengeArt} from '../src/ui/CasinoChallengeArt.js';
+for(let seed=0;seed<97;seed++){
+ const s=play('circuits',seed);assert(G.circuitPower(s).connected);assert(s.moves<=18);
+ const claw=play('claw',seed);assert(claw.moves<=30);
+ for(const id of Object.keys(G.CHALLENGES)){const state=G.startChallenge(id,seed),svg=challengeArt(state);assert(svg.includes('viewBox="0 0 360 334"'));assert(!/NaN|undefined/.test(svg));}
+}
+const cstate=G.startChallenge('circuits',0);assert(!G.moveChallenge(cstate,''));assert(!G.moveChallenge(cstate,null));const exhausted=G.startChallenge('claw');for(let i=0;i<30;i++)G.moveChallenge(exhausted,i%2?'left':'right');assert(exhausted.done&&!exhausted.won);
+console.log('[casino-strip] actual game board output and 97 seeded crane/circuit solutions verified');
