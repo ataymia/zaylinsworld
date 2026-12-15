@@ -5,6 +5,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {HERO_SITES} from '../src/config/casinoStripPlan.js';
+import {RETRO_GAMES} from '../src/runtime/RetroArcade.js';
 const out='reports/casino-browser';await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1280,height:900}});
@@ -21,6 +22,26 @@ try{
  await openGame('ticket-town','Neon Lane Racer','lanes');
  await openGame('grand-aurora','Bellhop Delivery','dispatch');
  await openGame('operations','Neon Circuit Repair','circuits');
+ // Actual retro screens, with separate practice and paid wallet paths.
+ for(const g of RETRO_GAMES){
+  await visit('ticket-town');await page.getByRole('button',{name:'Retro Arcade · 24 cabinets'}).click();
+  await page.getByRole('button',{name:g.name+' · '+g.type,exact:true}).click();
+  const balance=await page.evaluate(()=>window.__casinoStrip.money);
+  await page.getByRole('button',{name:'Free practice (no rewards)',exact:true}).click();
+  await page.locator('.retro-cabinet canvas').waitFor();await snap('retro-'+g.id);
+  await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__casinoStrip.money),balance);
+ }
+ await visit('ticket-town');await page.getByRole('button',{name:'Retro Arcade · 24 cabinets'}).click();
+ await page.getByRole('button',{name:'Zay-Man · maze',exact:true}).click();
+ const beforeCoin=await page.evaluate(()=>window.__casinoStrip.money);
+ await page.getByRole('button',{name:'Insert 1 DB and play',exact:true}).click();
+ await page.locator('.retro-cabinet canvas').waitFor();assert.equal(await page.evaluate(()=>window.__casinoStrip.money),beforeCoin-1);
+ await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__casinoStrip.money),beforeCoin-1);
+ for(const name of ['Star Reels','Rocket Dice','Rainbow Wheel','Fish Match']){
+  await visit('grand-chance');await page.getByRole('button',{name:'Family chance games'}).click();
+  await page.getByRole('button',{name,exact:true}).click();const cash=await page.evaluate(()=>window.__casinoStrip.money);
+  await page.getByRole('button',{name:'Free practice round',exact:true}).click();assert.equal(await page.evaluate(()=>window.__casinoStrip.money),cash);await snap('chance-'+name.toLowerCase().replaceAll(' ','-'));
+ }
  await visit('parking');await page.getByRole('button',{name:'Shop Strip vehicles'}).click();
  for(const name of ['Aurora Executive','Velvet GT','Neon Apex']){
   await page.getByRole('button',{name,exact:true}).click();
