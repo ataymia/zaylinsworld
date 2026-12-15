@@ -43,7 +43,7 @@ import {townParkingSites} from './config/townParkingPlan.js';
 import { preloadVehicles, swapVehicleVisual, TRAFFIC_FLEET, DRIVABLE_DEFAULT, DEALER_FLEET } from './vehicleKit.js';
 import {buildCar} from './vehicles.js';
 import {stripCarById,STRIP_CARS} from './config/stripVehicleCatalog.js';
-import {sellAsset,resaleQuote,paidBasis,recordReceipt,ECONOMY} from './runtime/WorldEconomy.js';
+import {sellAsset,resaleQuote,paidBasis,recordReceipt} from './runtime/WorldEconomy.js';
 import {HOMES as STRIP_HOME_PRICES} from './runtime/CasinoStripLife.js';
 import { buildCity, colliders as cityColliders } from './world.js';
 import { buildInteriors, DEALER_CARS, JEWELRY_STOCK, GEAR_STOCK } from './interiors.js';
@@ -3059,7 +3059,7 @@ function handleHarborAction(action) {
    if(newRewards>0){
      fishing.masterRewards=milestones;state.money+=newRewards*35;
      notify('⚓ Harbor Master paid '+(newRewards*35)+' DreamBucks in fishing bonuses!');
-   }else notify('⚓ Catch five fish for a 100 DreamBuck bonus. Progress: '+(fishing.totalCaught%5)+'/5.');
+   }else notify('⚓ Catch five fish for a 35 DreamBuck bonus. Progress: '+(fishing.totalCaught%5)+'/5.');
    break;
  }
  case 'academy':
