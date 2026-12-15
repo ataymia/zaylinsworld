@@ -6,7 +6,7 @@ export const CHANCE_GAMES=Object.freeze([
  {id:'rainbow-wheel',name:'Rainbow Wheel',description:'Pick one of four colors. A matching color pays 3×.',odds:'Each color has a 1/4 chance.'},
  {id:'fish-match',name:'Fish Match',description:'Choose a fish family. Two fish are drawn independently from four families; both matching pays 6×, one matching returns your stake.',odds:'Both match 1/16; one match 6/16; neither 9/16.'}
 ]);
-export const CHANCE_RULES=Object.freeze({stakes:[5,10,20,50],dailyLossLimit:150,dailyRoundLimit:15});
+export const CHANCE_RULES=Object.freeze({stakes:[1,5,10,20,50]});
 export function secureInt(n){
  if(!Number.isInteger(n)||n<1||n>4294967296)throw new RangeError('range');const max=4294967296,limit=max-max%n,a=new Uint32Array(1);do{globalThis.crypto.getRandomValues(a);}while(a[0]>=limit);return a[0]%n;
 }
@@ -18,13 +18,13 @@ export function chanceOutcome(id,choice,draw=secureInt){
 }
 export function settleChance(state,id,choice,stake,{practice=true,persist=()=>true,draw=secureInt}={}){
  if(!CHANCE_GAMES.some(g=>g.id===id))return {ok:false,reason:'unknown'};
- if(!practice&&(!CHANCE_RULES.stakes.includes(stake)||!Number.isFinite(state.money)||state.money<stake))return {ok:false,reason:'unavailable-or-insufficient'};
+ if(!practice&&((!Number.isSafeInteger(stake)||stake<1)||!Number.isFinite(state.money)||state.money<stake))return {ok:false,reason:'unavailable-or-insufficient'};
  const day=Math.max(1,Math.floor(state.day||1)),p=state.casinoStrip??={};p.chanceDays??={};
  const ledger=p.chanceDays[day]??={rounds:0,net:0};
- if(!practice&&(ledger.rounds>=CHANCE_RULES.dailyRoundLimit||ledger.net-stake< -CHANCE_RULES.dailyLossLimit))return {ok:false,reason:'daily-limit'};
  const outcome=chanceOutcome(id,choice,draw);if(!outcome)return {ok:false,reason:'invalid-choice'};
  if(practice)return {ok:true,practice:true,...outcome,net:0,payout:0};
  const old=state.money,oldRounds=ledger.rounds,oldNet=ledger.net,payout=stake*outcome.multiplier,net=payout-stake;
+ if(!Number.isSafeInteger(payout)||old+net>Number.MAX_SAFE_INTEGER)return {ok:false,reason:'balance-limit'};
  state.money+=net;ledger.rounds++;ledger.net+=net;
  let saved=false;try{saved=persist()!==false;}catch{}
  if(!saved){state.money=old;ledger.rounds=oldRounds;ledger.net=oldNet;return {ok:false,reason:'save-failed'};}
