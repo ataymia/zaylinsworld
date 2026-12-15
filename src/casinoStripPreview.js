@@ -5,7 +5,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {buildCasinoStrip} from './world/CasinoStripArt.js';
 import {ROADS,HERO_SITES,SITES,ARRIVAL,door,walkable,BOUNDS,sidewalkSegments,TRAFFIC_ROUTES,onRoad} from './config/casinoStripPlan.js';
-import {CASINO_KEYS,RESERVED_GAME_KEYS,pedestrianPlan,pedestrianPose,trafficPlan,trafficPose} from './config/casinoStripPopulation.js';
+import {CASINO_KEYS,RESERVED_GAME_KEYS,pedestrianPlan,pedestrianPose,trafficPlan,trafficPose,mustYieldAtSignal} from './config/casinoStripPopulation.js';
 import {loadState,saveState} from './state.js';
 import {buildAvatar,defaultCustom} from './avatar.js';
 import {applyNpcSkins,applyPlayerSkin} from './avatarSkin.js';
@@ -74,8 +74,9 @@ function stepPopulation(dt,time){
  // Each car yields to occupied space ahead; crossing lanes remain separate.
  for(const v of traffic){const next=v.phase+v.speed*dt,p=trafficPose(v,next),look=trafficPose(v,next+6);const old=v.pose;
   const nearPlayer=distance2(p)<350*350;
-  const blocked=occupied(look,v,3.3)||occupied(p,v,3.1)||(nearPlayer&&Math.hypot(p.x-position.x,p.z-position.z)<(driving?5.5:2.5));
-  if(!blocked||occupied(old,v,3.1)&&!occupied(p,v,2.6)){remove(v,old);v.phase=next;v.pose=p;put(v,p);}
+  const signalBlocked=mustYieldAtSignal(old,p,time);
+  const blocked=signalBlocked||occupied(look,v,3.3)||occupied(p,v,3.1)||(nearPlayer&&Math.hypot(p.x-position.x,p.z-position.z)<(driving?5.5:2.5));
+  if(!blocked||!signalBlocked&&occupied(old,v,3.1)&&!occupied(p,v,2.6)){remove(v,old);v.phase=next;v.pose=p;put(v,p);}
  }
  coverageTimer+=dt;if(coverageTimer>.3){coverageTimer=0;selectNearby(walkers,walkerSlots,340);selectNearby(traffic,carSlots,460);}
  for(const slot of walkerSlots){const n=slot.actor;slot.av.group.visible=!!n;if(!n)continue;const p=pedestrianPose(n);slot.av.group.position.set(p.x,0,p.z);slot.av.group.rotation.y=p.yaw;animate(slot.av,Math.sin(time*7+n.t*20)*.48);}
