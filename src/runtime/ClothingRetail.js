@@ -13,11 +13,11 @@ export const RETAIL_SLOTS=Object.freeze(Object.fromEntries(
  [['top','modularTop','topTexture'],['bottom','modularBottom','bottomTexture'],['shoes','modularShoes','shoesTexture']]
  .flatMap(([category,slot,texture])=>PLAYER_AVATAR_CATALOG.slots[category].map(entry=>[entry.id,[slot,texture]]))
 ));
-export function retailStock(category){
- return (RETAIL_GROUPS[category]||[]).flatMap(group=>(PLAYER_AVATAR_CATALOG.variants[group]||[]).filter(v=>v.retail).map(v=>({...v,id:group+':'+v.id,variant:v.id,group})));
+export function retailStock(category,town=null){
+ return (RETAIL_GROUPS[category]||[]).flatMap(group=>(PLAYER_AVATAR_CATALOG.variants[group]||[]).filter(v=>v.retail&&(!v.town||v.town===town)).map(v=>({...v,id:group+':'+v.id,variant:v.id,group})));
 }
-export function buyAndEquipRetail(state,id){
- const item=Object.keys(RETAIL_GROUPS).flatMap(retailStock).find(v=>v.id===id&&Number.isSafeInteger(v.price)&&v.price>0);
+export function buyAndEquipRetail(state,id,town=null){
+ const item=Object.keys(RETAIL_GROUPS).flatMap(category=>retailStock(category,town)).find(v=>v.id===id&&Number.isSafeInteger(v.price)&&v.price>0);
  if(!item||!state?.custom)return {ok:false,reason:'invalid-item'};
  const custom=ensurePlayerCustom(state.custom),already=custom.retailUnlocks.includes(id),cost=already?0:item.price;
  if(cost>0&&(!Number.isFinite(state.money)||state.money<cost))return {ok:false,reason:'funds'};
