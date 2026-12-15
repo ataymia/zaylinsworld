@@ -11,6 +11,9 @@ import {buildAvatar,defaultCustom} from './avatar.js';
 import {applyNpcSkins,applyPlayerSkin} from './avatarSkin.js';
 import {createDrivableCar} from './npc.js';
 import * as L from './runtime/CasinoStripLife.js';
+import * as G from './runtime/CasinoStripChallenges.js';
+import * as Q from './runtime/CasinoStripMissions.js';
+import {retailStock,buyAndEquipRetail} from './runtime/ClothingRetail.js';
 const $=id=>document.getElementById(id),state=loadState();
 const shared=!!state,game=state||{money:500,day:1,stats:{energy:100},custom:defaultCustom()};
 const progress=L.ensureCasino(game),say=s=>$('notice').textContent=s;
@@ -80,8 +83,10 @@ applyNpcSkins(npcs,renderer).catch(()=>{});
 function close(){epoch++;panel=false;session=null;$('panel').style.display='none';$('panel').replaceChildren();}
 function open(title,desc){close();keys.clear();panel=true;const el=$('panel');el.style.display='block';const h=document.createElement('h2');h.textContent=title;el.append(h);const p=document.createElement('p');p.textContent=desc;el.append(p);button('Close',close);}
 function button(text,fn,parent=$('panel')){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;}
-function finish(s){const result=L.claim(game,s);if(result){if(!persist())say('Save failed. Return to Harbor without claiming further rewards.');else say(result.practice?'Practice completed. Daily reward limit reached.':'Earned '+result.reward+' DB and '+result.tickets+' tickets.');}else say('Practice again to score at least 75%.');open('Results',s.correct+' correct out of '+s.index+'. '+(result?'Reward recorded.':'Keep practicing.'));}
-function activity(id){const a=L.ACTIVITIES[id];if(!a)return;open(a.name,'Free skill challenge. Earn fixed rewards for a score of at least 75%; three paid completions per game day.');const s=L.startActivity(id);session=s;
+let activitySite=null;
+function recordWin(id){if(activitySite)Q.recordMissionWin(game,activitySite,id);}
+function finish(s){const result=L.claim(game,s);if(result)recordWin(s.id);if(result){if(!persist())say('Save failed. Return to Harbor without claiming further rewards.');else say(result.practice?'Practice completed. Daily reward limit reached.':'Earned '+result.reward+' DB and '+result.tickets+' tickets.');}else say('Practice again to score at least 75%.');open('Results',s.correct+' correct out of '+s.index+'. '+(result?'Reward recorded.':'Keep practicing.'));}
+function activity(id,site=near()?.id){activitySite=site;if(G.CHALLENGES[id])return challenge(id);const a=L.ACTIVITIES[id];if(!a)return;open(a.name,'Free skill challenge. Earn fixed rewards for a score of at least 75%; three paid completions per game day.');const s=L.startActivity(id);session=s;
  if(a.timed){
  const instructions=document.createElement('p');instructions.textContent='Tap the matching pad when the beat ring lights. Early, late and incorrect hits count as misses.';$('panel').append(instructions);
  const grid=document.createElement('div');grid.className='pads';$('panel').append(grid);const colors=['#e746a5','#36c6d8','#efc45c','#7650bd'];const start=performance.now(),token=epoch;
@@ -92,15 +97,72 @@ function activity(id){const a=L.ACTIVITIES[id];if(!a)return;open(a.name,'Free sk
  const title=document.createElement('p');title.textContent='Watch the cue sequence, then repeat it.';$('panel').append(title);const grid=document.createElement('div');grid.className='pads';$('panel').append(grid);const colors=['#e746a5','#36c6d8','#efc45c','#7650bd'];let ready=false;const pads=colors.map((c,i)=>{const b=button(['Pink','Cyan','Gold','Violet'][i],()=>{if(!ready||session!==s)return;L.answer(s,i);title.textContent='Cue '+s.index+'/'+a.sequence.length;if(s.done)finish(s);},grid);b.style.background=c;b.disabled=true;return b;});const token=epoch;
  (async()=>{for(const i of a.sequence){if(epoch!==token||session!==s)return;pads[i].classList.add('active');await new Promise(r=>setTimeout(r,480));pads[i].classList.remove('active');await new Promise(r=>setTimeout(r,170));}if(epoch!==token||session!==s)return;ready=true;pads.forEach(b=>b.disabled=false);title.textContent='Your turn. Repeat the cues.';})();
 }
+function challenge(id){
+ const a=G.CHALLENGES[id],s=G.startChallenge(id,Math.floor(performance.now()/1000));open(a.name,a.instructions);session=s;const token=epoch;
+ const root=document.createElement('div');$('panel').append(root);
+ const draw=()=>{
+  if(session!==s||epoch!==token)return;
+  if(s.done){const result=G.claimChallenge(game,s);if(result){recordWin(id);persist();}open(a.name+' · Results',s.won?'Success! '+result.reward+' DB · '+result.tickets+' tickets':'Try again. Score '+s.score);button('Retry',()=>activity(id,activitySite));return;}
+  root.replaceChildren();const info=document.createElement('p');info.textContent=id==='lanes'?'Road '+s.row+'/20 · Stars '+s.score+' · Damage '+s.damage+'/3':id==='claw'?'Prizes '+s.score+'/3 · Grabs '+s.attempts+'/6':id==='dispatch'?'Deliveries '+s.order+'/3 · Moves '+s.moves+'/55 · '+(s.carrying?'Deliver to suite':'Find bag'):'Moves '+s.moves+'/18';root.append(info);
+  const grid=document.createElement('div');grid.className='challenge-grid';grid.style.gridTemplateColumns='repeat('+(id==='lanes'?3:id==='circuits'?3:5)+',1fr)';root.append(grid);
+  const act=v=>{if(session===s){G.moveChallenge(s,v);draw();}};
+  const tile=(label,style,fn)=>{const el=document.createElement(fn?'button':'div');el.className='challenge-tile '+style;el.textContent=label;if(fn)el.onclick=fn;grid.append(el);};
+  if(id==='lanes'){
+   for(let r=s.row+4;r>=s.row;r--){const {obstacle,star}=G.laneRow(s,r);for(let x=0;x<3;x++)tile(x===obstacle?'▧':x===star?'★':'·',x===obstacle?'blocked':x===star?'goal':'');}
+   for(let x=0;x<3;x++)tile(x===s.lane?'🏎':'·',x===s.lane?'player':'');
+   button('◀ Left',()=>act('left'),root);button('Right ▶',()=>act('right'),root);
+  }else if(id==='circuits'){const arrows=['↑','→','↓','←'];s.tiles.forEach((v,i)=>tile(arrows[v]+' / '+arrows[s.goal[i]],v===s.goal[i]?'goal':'',()=>act(String(i))));}
+  else{
+   for(let y=0;y<5;y++)for(let x=0;x<5;x++){
+    const here=s.x===x&&s.y===y,wall=s.walls?.some(p=>p[0]===x&&p[1]===y),target=id==='claw'?s.targets.some(p=>p[0]===x&&p[1]===y):(s.carrying?s.rooms:s.bags)[s.order]?.every((v,i)=>v===[x,y][i]);
+    tile(here?(id==='claw'?'⌖':'●'):wall?'▧':target?(id==='claw'?'★':s.carrying?'▣':'▰'):'·',here?'player':wall?'blocked':target?'goal':'');
+   }
+   for(const [key,label] of [['up','▲'],['left','◀'],['down','▼'],['right','▶']])button(label,()=>act(key),root);
+   if(id==='claw')button('Grab',()=>act('grab'),root);
+  }
+ };
+ draw();if(id==='lanes'){const timer=()=>{if(session!==s||epoch!==token||s.done)return;G.moveChallenge(s,'tick');draw();if(!s.done)setTimeout(timer,650);};setTimeout(timer,1100);}
+}
+function missionPanel(m,s){
+ const p=Q.missionState(game,m.id);
+ if(!p){open(m.name,m.leadNpcName+' · '+m.leadRole+'. '+m.premise);button('Accept training',()=>{if(Q.beginMission(game,m.id,s.id)){persist();missionPanel(m,s);}});return;}
+ if(p.stage==='training'||p.stage==='assignment'){
+  const target=Q.missionTarget(m,p),place=HERO_SITES.find(x=>x.id===target.site);open(m.name,p.stage==='training'?'Training: '+m.skill:m.complication+' · Your chosen route: '+(p.choice==='a'?m.routeA:m.routeB));
+  if(s.id===target.site)button('Begin '+(G.CHALLENGES[target.game]||L.ACTIVITIES[target.game]).name,()=>activity(target.game,s.id));
+  else button('Mark '+place.name,()=>{tracked={...door(place),name:place.name};close();});return;
+ }
+ if(p.stage==='choice'){open(m.name,m.leadNpcName+': '+m.complication);for(const key of ['a','b'])button(key==='a'?m.routeA:m.routeB,()=>{if(Q.chooseMission(game,m.id,s.id,key)){persist();missionPanel(m,s);}});return;}
+ if(p.stage==='return'){open(m.name,'Assignment complete. Report to '+m.leadNpcName+'.');if(s.id===m.home)button('Report outcome',()=>{const reward=Q.finishMission(game,m.id,s.id);if(reward){persist();missionPanel(m,s);}});return;}
+ open(m.name,'Completed · '+p.title+' · '+p.reward+' DB awarded. '+(p.choice==='a'?m.routeA:m.routeB));
+}
+function journal(){
+ open('Strip mission journal','Track active stories and completed titles.');
+ for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p),site=HERO_SITES.find(x=>x.id===(target?.site||m.home));button(m.name+' · '+(p?.stage||'Available')+' → '+site.name,()=>{tracked={...door(site),name:site.name};close();});}
+}
+function boutique(){
+ open('Plaza Boutique','Exclusive Strip collection. Purchases equip immediately and persist in your shared wardrobe.');
+ const items=['formal','tops','shoes','bottoms'].flatMap(x=>retailStock(x,'casino-strip')).filter(v=>v.town==='casino-strip');for(const item of new Map(items.map(v=>[v.id,v])).values()){
+  const owned=game.custom?.retailUnlocks?.includes(item.id);button(item.name+' · '+(owned?'Equip':item.price+' DB'),()=>{const r=buyAndEquipRetail(game,item.id,'casino-strip');if(!r.ok){say('Not enough DreamBucks.');return;}window.__ZW_ACTIVE_CUSTOM__=game.custom;applyPlayerSkin(player,renderer).catch(()=>{});persist();say(item.name+' equipped');boutique();});
+ }
+}
+function prizes(){
+ open('Prize counter',progress.tickets+' tickets · Earned through free skill games.');
+ for(const p of Q.PRIZES)button(p.name+' · '+(progress.prizes?.includes(p.id)?'Collected':p.cost+' tickets'),()=>{if(Q.redeemPrize(game,p.id)){persist();prizes();}else say('Already collected or insufficient tickets.');});
+}
 function near(){return HERO_SITES.map(s=>({s,d:Math.hypot(position.x-door(s).x,position.z-door(s).z)})).filter(x=>x.d<13).sort((a,b)=>a.d-b.d)[0]?.s;}
 function harbor(){if(shared&&!persist()){say('Could not save. Try again.');return;}location.href=new URL('./index.html',document.baseURI).href;}
 function interact(){if(panel){close();return;}const s=near();if(!s){say('Approach a named entrance.');return;}open(s.name,s.npc+': '+({bellhop:'Welcome to Grand Aurora. Help our guests find their rooms.',arcade:'Ready for a skill challenge?',odds:'Learn probability without risking your money.',cue:'The show is almost ready. We need your timing.',repair:'We keep the Strip’s lights running.',transit:'The Harbor shuttle is ready.',housing:'A quieter place to call home.'}[s.activity]||'Welcome to the Strip. How can we help?'));
- if(L.ACTIVITIES[s.activity])button('Start '+L.ACTIVITIES[s.activity].name,()=>activity(s.activity));
+ for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p);if(m.home===s.id||target?.site===s.id)button((m.home===s.id?m.leadNpcName+': ':'Assignment: ')+m.name,()=>missionPanel(m,s));}
+ if(L.ACTIVITIES[s.activity])button('Start '+L.ACTIVITIES[s.activity].name,()=>activity(s.activity,s.id));
+ const extra={'ticket-town':['claw','lanes'],'grand-aurora':['dispatch'],'operations':['circuits']}[s.id]||[];for(const id of extra)button('Play '+G.CHALLENGES[id].name,()=>activity(id,s.id));
+ if(s.activity==='fashion')button('Shop exclusive fashion and shoes',boutique);
+ if(s.activity==='security')button('Safety training',()=>activity('pattern',s.id));
+ if(s.activity==='parking')button('Parking dispatch training',()=>activity('bellhop',s.id));
  if(s.activity==='transit')button('Return to Fishing Harbor',harbor);
  if(s.activity==='housing'){const cost=L.HOMES[s.id];button(progress.homes.includes(s.id)?'Rest at home':'Buy home · '+cost+' DB',()=>{const ok=progress.homes.includes(s.id)?L.rest(game):L.buyHome(game,s.id);if(ok)persist();say(ok?'Saved.':'Not enough DreamBucks.');close();});}
  if(['hotel','clinic'].includes(s.activity))button('Rest / recover energy',()=>{L.rest(game);persist();close();say('Energy restored.');});
  if(s.activity==='fuel')button('Market snack · 10 DB',()=>{if(game.money<10)return say('Not enough DreamBucks.');game.money-=10;game.stats.hunger=Math.min(100,(game.stats.hunger||0)+25);persist();close();say('Snack purchased.');});
- if(['prizes','exchange'].includes(s.activity))button('View tickets',()=>say(progress.tickets+' earned arcade tickets. Prize inventory coming next.'));
+ if(['prizes','exchange'].includes(s.activity))button('Redeem tickets and view prizes',prizes);
 }
 function destinations(){open('Strip destinations','Choose a landmark to mark on the map.');for(const s of HERO_SITES)button(s.name,()=>{tracked={...door(s),name:s.name};close();});}
 const k=s=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}[s]||s.toLowerCase());
@@ -116,7 +178,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys.delete(k(e.key)));addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{keys.add(b.dataset.key);b.setPointerCapture(e.pointerId);};for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(b.dataset.key));}
-$('interact').onclick=interact;$('destinations').onclick=()=>{if(!panel)destinations();};$('map-toggle').onclick=()=>{if(!panel)toggleMap();};$('view').onclick=()=>{if(!panel)yaw+=Math.PI/2;};$('lighting').onclick=()=>{if(!panel)setNight(!night);};$('camera-mode').onclick=()=>{if(!panel)cycleCamera();};$('return').onclick=()=>{open('Harbor shuttle','Return to your saved Harbor position.');button('Travel',harbor);};
+$('interact').onclick=interact;$('journal').onclick=()=>{if(!panel)journal();};$('destinations').onclick=()=>{if(!panel)destinations();};$('map-toggle').onclick=()=>{if(!panel)toggleMap();};$('view').onclick=()=>{if(!panel)yaw+=Math.PI/2;};$('lighting').onclick=()=>{if(!panel)setNight(!night);};$('camera-mode').onclick=()=>{if(!panel)cycleCamera();};$('return').onclick=()=>{open('Harbor shuttle','Return to your saved Harbor position.');button('Travel',harbor);};
 function radar(){const c=$('radar'),ctx=c.getContext('2d'),scale=mapExpanded?.05:.067,X=x=>80+(x-position.x)*scale,Z=z=>80+(z-position.z)*scale;ctx.fillStyle='#211b32';ctx.fillRect(0,0,160,160);ctx.strokeStyle='#a5a0aa';ctx.lineWidth=1.5;for(const r of ROADS){ctx.beginPath();r.points.forEach(([x,z],i)=>i?ctx.lineTo(X(x),Z(z)):ctx.moveTo(X(x),Z(z)));ctx.stroke();}for(const s of HERO_SITES){ctx.fillStyle='#d6b675';ctx.fillRect(X(s.x)-1.5,Z(s.z)-1.5,3,3);}if(tracked){ctx.fillStyle='#36c6d8';ctx.fillRect(X(tracked.x)-3,Z(tracked.z)-3,6,6);$('target').textContent=tracked.name+' · '+Math.round(Math.hypot(tracked.x-position.x,tracked.z-position.z))+'m';}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(80,80,3,0,Math.PI*2);ctx.fill();}
 let last=performance.now(),time=0,frames=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;let x=0,z=0;if(!panel){x=(keys.has('d')?1:0)-(keys.has('a')?1:0);z=(keys.has('s')?1:0)-(keys.has('w')?1:0);const l=Math.hypot(x,z);if(l){const speed=driving?36:keys.has('shift')?28:12,dx=x/l*speed*dt,dz=z/l*speed*dt,valid=(x,z)=>walkable(x,z,driving?2:.45)&&(!driving||onRoad(x,z,-1.8));if(valid(position.x+dx,position.z))position.x+=dx;if(valid(position.x,position.z+dz))position.z+=dz;player.group.rotation.y=Math.atan2(x,z);if(driving)cart.g.rotation.y=player.group.rotation.y;}}
  stepPopulation(dt,time);if(driving)cart.g.position.set(position.x,0,position.z);player.group.position.set(position.x,0,position.z);const gait=x||z?Math.sin(time*9)*.55:0;if(player.parts?.leftLeg){player.parts.leftLeg.rotation.x=gait;player.parts.rightLeg.rotation.x=-gait;player.parts.leftArm.rotation.x=-gait;player.parts.rightArm.rotation.x=gait;}
