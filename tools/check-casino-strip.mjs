@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {ROADS,SITES,HERO_SITES,PARKS,validatePlan,walkable,onRoad,door,sidewalkSegments,TRAFFIC_ROUTES} from '../src/config/casinoStripPlan.js';
 import * as L from '../src/runtime/CasinoStripLife.js';
-import {CASINO_KEYS,RESERVED_GAME_KEYS,pedestrianPlan,pedestrianPose,trafficPlan,trafficPose} from '../src/config/casinoStripPopulation.js';
+import {CASINO_KEYS,RESERVED_GAME_KEYS,pedestrianPlan,pedestrianPose,trafficPlan,trafficPose,signalPhase,mustYieldAtSignal,STRIP_SIGNALS} from '../src/config/casinoStripPopulation.js';
 import {readFileSync} from 'node:fs';
 assert.equal(CASINO_KEYS.n,'map');assert.equal(CASINO_KEYS.v,'camera');
 assert.equal(RESERVED_GAME_KEYS.m,'monster mode');assert.equal(RESERVED_GAME_KEYS.c,'wardrobe');
@@ -61,3 +61,9 @@ for(const m of Q.MISSIONS)for(const choice of ['a','b']){
 const collector={money:5000,casinoStrip:{tickets:30}};assert(Q.redeemPrize(collector,'neon-star'));assert(!Q.redeemPrize(collector,'neon-star'));assert.equal(collector.casinoStrip.tickets,18);assert(Q.buyStripCar(collector,'aurora-executive'));assert.equal(collector.money,3200);assert(Q.buyStripCar(collector,'aurora-executive'));assert.equal(collector.money,3200);
 const fashion=['formal','tops','bottoms','shoes'].flatMap(k=>retailStock(k,'casino-strip')).filter(v=>v.town==='casino-strip');const unique=[...new Map(fashion.map(v=>[v.id,v])).values()];assert.equal(unique.length,6);for(const item of unique){const p={money:1000,custom:{}};assert(!buyAndEquipRetail(p,item.id).ok);assert(buyAndEquipRetail(p,item.id,'casino-strip').ok);assert(p.custom.retailUnlocks.includes(item.id));}
 console.log('[casino-strip] four challenge families, both routes of ten local missions, reward limits, prizes, vehicle purchases and exclusive fashion verified');
+
+for(const [index,[x,z]] of STRIP_SIGNALS.entries()){
+ for(let t=0;t<52;t+=.25)assert(!(signalPhase(index,t,'ns')==='green'&&signalPhase(index,t,'ew')==='green'));
+ const offset=index*4;assert(mustYieldAtSignal({x,z:z+23,yaw:Math.PI},{x,z:z+22.9},15-offset));assert(!mustYieldAtSignal({x,z:z+23,yaw:Math.PI},{x,z:z+22.9},2-offset));
+}
+for(const m of Q.MISSIONS){const s=HERO_SITES.find(v=>v.id===m.home),d=door(s),x=d.x+(s.face==='east'||s.face==='west'?0:-3.2),z=d.z+(s.face==='east'||s.face==='west'?-3.2:0);assert(walkable(x,z,.6)&&!onRoad(x,z,.3),'story lead placement '+m.id);}
