@@ -18,6 +18,19 @@ try{
  const visit=async id=>{await page.keyboard.press('Escape');assert(await page.evaluate(id=>window.__casinoStrip.testVisit(id),id));await page.keyboard.press('e');await page.locator('#panel').waitFor({state:'visible'});};
  const snap=async name=>page.screenshot({path:out+'/'+name+'.png'});
  const openGame=async(site,label,id)=>{await visit(site);await page.getByRole('button',{name:'Play '+label,exact:true}).click();if(site==='ticket-town')await page.getByRole('button',{name:'Free practice (no rewards)',exact:true}).click();await page.locator('.casino-art-board svg').waitFor();assert.equal(await page.locator('.casino-art-board svg').getAttribute('aria-label'),id+' game board');await snap(id);await page.keyboard.press('Escape');};
+ // Real ATM interaction and balance conservation (no extra wallet).
+ const bankBefore=await page.evaluate(()=>({wallet:window.__casinoStrip.money,bank:window.__casinoStrip.bank}));
+ assert(await page.evaluate(()=>window.__casinoStrip.testATM('luckyline')));
+ await page.keyboard.press('e');await page.getByRole('heading',{name:'DreamBank ATM'}).waitFor();
+ await page.getByRole('button',{name:'Deposit all',exact:true}).click();
+ assert.equal(await page.evaluate(()=>window.__casinoStrip.money),0);
+ assert.equal(await page.evaluate(()=>window.__casinoStrip.bank),bankBefore.wallet+bankBefore.bank);
+ await snap('dreambank-deposited');
+ await page.locator('#panel input[type=number]').fill(String(bankBefore.wallet));
+ await page.getByRole('button',{name:'Withdraw amount',exact:true}).click();
+ assert.equal(await page.evaluate(()=>window.__casinoStrip.money),bankBefore.wallet);
+ assert.equal(await page.evaluate(()=>window.__casinoStrip.bank),bankBefore.bank);
+ await page.keyboard.press('Escape');
  await openGame('ticket-town','Claw Crane','claw');
  await openGame('ticket-town','Neon Lane Racer','lanes');
  await openGame('grand-aurora','Bellhop Delivery','dispatch');
