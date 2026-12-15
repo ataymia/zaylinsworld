@@ -10,6 +10,11 @@ import {loadState,saveState,defaultState} from './state.js';
 import {PLAYER_AVATAR_CATALOG,ensurePlayerCustom} from './config/playerAvatarCatalog.js';
 import {createStripCombat} from './runtime/CasinoStripCombat.js';
 import {buildStripInterior} from './world/CasinoStripInteriors.js';
+import {RETRO_GAMES} from './runtime/RetroArcade.js';
+import {mountRetro} from './ui/RetroArcadeCabinet.js';
+import {CHANCE_GAMES,CHANCE_RULES,settleChance} from './runtime/StripChanceGames.js';
+import {sellAsset,resaleQuote,recordReceipt} from './runtime/WorldEconomy.js';
+import {DEALER_CARS} from './interiors.js';
 import {buildAvatar,defaultCustom} from './avatar.js';
 import {applyNpcSkins,applyPlayerSkin} from './avatarSkin.js';
 import {createDrivableCar} from './npc.js';
@@ -80,7 +85,7 @@ function dealership(){
  let selected=null;
  const buy=button('Select a vehicle to inspect',()=>{
   const def=selected;if(!def||!Q.buyStripCar(game,def.id)){say('Not enough DreamBucks.');return;}
-  if(shared)registerOwnedVehicle(game,def.id,{name:def.name,source:'gateway-motors',makeActive:true});
+  if(shared)registerOwnedVehicle(game,def.id,{name:def.name,source:'gateway-motors',makeActive:true});if(!game.economyReceipts?.['vehicle:'+def.id])recordReceipt(game,'vehicle',def.id,def.cost);
   const spot=ROADS.find(r=>r.id==='gateway').points[1];selectStripCar(def,spot[0]+3,spot[1]-3);
   tracked={x:cart.g.position.x,z:cart.g.position.z,name:def.name};persist();close();say(def.name+' ready at Gateway Road. Follow the marker and press F.');
  });buy.disabled=true;
@@ -118,7 +123,8 @@ function stepPopulation(dt,time){
 function toggleCart(){if(panel||interior||combat.transformed)return;if(driving){driving=false;player.group.visible=true;const side=[{x:position.x+3,z:position.z},{x:position.x-3,z:position.z},{x:position.x,z:position.z+3},{x:position.x,z:position.z-3}].find(p=>walkable(p.x,p.z,.7));if(side)Object.assign(position,side);return;}if(Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8){driving=true;player.group.visible=false;position.x=cart.g.position.x;position.z=cart.g.position.z;say('Local visitor car · WASD drive · F exit');}}
 let assets=null;buildCasinoStrip(scene).then(v=>{assets=v;say(shared?'Welcome to the Strip. Your main save is connected.':'Preview mode: changes are not saved to the main game.');}).catch(e=>say('Town load failed: '+e.message));
 applyNpcSkins(npcs,renderer).catch(()=>{});
-function close(){combat.clearInput();epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();vehiclePreview.clear();$('panel').style.display='none';$('panel').replaceChildren();}
+let unmountRetro=null;
+function close(){if(unmountRetro){const stop=unmountRetro;unmountRetro=null;stop();}combat.clearInput();epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();vehiclePreview.clear();$('panel').style.display='none';$('panel').replaceChildren();}
 function open(title,desc){close();keys.clear();panel=true;const el=$('panel');el.style.display='block';const h=document.createElement('h2');h.textContent=title;el.append(h);const p=document.createElement('p');p.textContent=desc;el.append(p);button('Close',close);}
 function button(text,fn,parent=$('panel')){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;}
 let activitySite=null,storyAssignment=null;
@@ -227,23 +233,69 @@ function leaveInterior(){
 }
 function near(){if(interior)return Math.hypot(position.x-interior.service.x,position.z-interior.service.z)<5?interior.site:null;return HERO_SITES.map(s=>({s,d:Math.hypot(position.x-door(s).x,position.z-door(s).z)})).filter(x=>x.d<13).sort((a,b)=>a.d-b.d)[0]?.s;}
 function harbor(){combat.stop();returning=true;if(shared&&!persist()){returning=false;say('Could not save. Try again.');return;}location.href=new URL('./index.html',document.baseURI).href;}
-function interact(){if(panel){close();return;}if(interior&&Math.hypot(position.x-interior.exit.x,position.z-interior.exit.z)<2.5){leaveInterior();return;}const s=near();if(!s){say('Approach a named entrance.');return;}open(s.name,s.npc+': '+({bellhop:'Welcome to Grand Aurora. Help our guests find their rooms.',arcade:'Ready for a skill challenge?',odds:'Learn probability without risking your money.',cue:'The show is almost ready. We need your timing.',repair:'We keep the Strip’s lights running.',transit:'The Harbor shuttle is ready.',housing:'A quieter place to call home.'}[s.activity]||'Welcome to the Strip. How can we help?'));
+function interact(){if(panel){close();return;}if(interior?.cabinets?.length){const cab=interior.cabinets.map(c=>({c,d:Math.hypot(position.x-c.x,position.z-c.z)})).sort((a,b)=>a.d-b.d)[0];if(cab.d<1.8){playRetro(cab.c.id);return;}}if(interior&&Math.hypot(position.x-interior.exit.x,position.z-interior.exit.z)<2.5){leaveInterior();return;}const s=near();if(!s){say('Approach a named entrance.');return;}open(s.name,s.npc+': '+({bellhop:'Welcome to Grand Aurora. Help our guests find their rooms.',arcade:'Ready for a skill challenge?',odds:'Learn probability without risking your money.',cue:'The show is almost ready. We need your timing.',repair:'We keep the Strip’s lights running.',transit:'The Harbor shuttle is ready.',housing:'A quieter place to call home.'}[s.activity]||'Welcome to the Strip. How can we help?'));
  if(!interior)button('Enter '+s.name,()=>enterInterior(s));else button('Return to street',leaveInterior);
  for(const m of S.STORY_ARCS){const p=S.chapterState(game,m.id),target=S.storyTarget(m,p);if(m.home===s.id||target?.site===s.id&&p)button('Story · '+m.name,()=>canonicalPanel(m,s));}
  for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p);if(p&&(m.home===s.id||target?.site===s.id))button('Legacy assignment · '+m.name,()=>missionPanel(m,s));}
  if(L.ACTIVITIES[s.activity])button('Start '+L.ACTIVITIES[s.activity].name,()=>activity(s.activity,s.id));
+ if(s.id==='ticket-town')button('Retro Arcade · 24 cabinets',retroMenu);
+ if(['grand-chance','royal-spin','exchange'].includes(s.id))button('Family chance games',chanceMenu);
+ if(['exchange','parking'].includes(s.id))button('Sell owned equipment, vehicles or property',resaleMenu);
  const extra={'ticket-town':['claw','lanes'],'grand-aurora':['dispatch'],'operations':['circuits']}[s.id]||[];for(const id of extra)button('Play '+G.CHALLENGES[id].name,()=>activity(id,s.id));
  if(s.activity==='fashion')button('Shop exclusive fashion and shoes',boutique);
  if(s.activity==='security')button('Safety training',()=>activity('pattern',s.id));
  if(s.activity==='parking'){button('Parking dispatch training',()=>activity('bellhop',s.id));button('Shop Strip vehicles',dealership);}
  if(s.activity==='transit')button('Return to Fishing Harbor',harbor);
- if(s.activity==='housing'){const cost=L.HOMES[s.id];if(progress.homes.includes(s.id))button('Sleep until next game day',()=>{L.rest(game);game.day=(game.day||1)+1;game.timeMin=8*60;persist();close();say('Rested. Daily rewards refreshed.');});button(progress.homes.includes(s.id)?'Rest at home':'Buy home · '+cost+' DB',()=>{const ok=progress.homes.includes(s.id)?L.rest(game):L.buyHome(game,s.id);if(ok){if(progress.homes.includes(s.id)){game.properties??={owned:[]};game.properties.owned=[...new Set([...(game.properties.owned||[]),'casino-strip:'+s.id])];}persist();}say(ok?'Saved.':'Not enough DreamBucks.');close();});}
+ if(s.activity==='housing'){const cost=L.HOMES[s.id];if(progress.homes.includes(s.id))button('Sleep until next game day',()=>{L.rest(game);game.day=(game.day||1)+1;game.timeMin=8*60;persist();close();say('Rested. Daily rewards refreshed.');});button(progress.homes.includes(s.id)?'Rest at home':'Buy home · '+cost+' DB',()=>{const ok=progress.homes.includes(s.id)?L.rest(game):L.buyHome(game,s.id);if(ok){if(!game.economyReceipts?.['property:casino-strip:'+s.id])recordReceipt(game,'property','casino-strip:'+s.id,cost);if(progress.homes.includes(s.id)){game.properties??={owned:[]};game.properties.owned=[...new Set([...(game.properties.owned||[]),'casino-strip:'+s.id])];}persist();}say(ok?'Saved.':'Not enough DreamBucks.');close();});}
  if(['hotel','clinic'].includes(s.activity))button('Rest / recover energy',()=>{L.rest(game);persist();close();say('Energy restored.');});
  if(s.activity==='fuel')button('Market snack · 10 DB',()=>{if(game.money<10)return say('Not enough DreamBucks.');game.money-=10;game.stats.hunger=Math.min(100,(game.stats.hunger||0)+25);persist();close();say('Snack purchased.');});
  if(['prizes','exchange'].includes(s.activity))button('Redeem tickets and view prizes',prizes);
 }
+function retroMenu(){
+ open('Ticket Town Retro Arcade','24 original cabinets · 12 gameplay families. Skill games are free, with DreamBucks awarded for wins within daily limits.');
+ for(const def of RETRO_GAMES)button(def.name+' · '+def.type,()=>playRetro(def.id));
+}
+function playRetro(id){
+ const def=RETRO_GAMES.find(g=>g.id===id);if(!def)return;
+ open(def.name,def.instructions);
+ button('Back to arcade',retroMenu);unmountRetro=mountRetro($('panel'),def,game,{persist,onResult:(result,pay)=>{say(result.won?'Arcade victory · '+pay+' DB':'Game over.');button('Play again',()=>playRetro(id));}});
+}
+function chanceMenu(){
+ game.settings??={};open('Family chance games','Free practice is always available. Optional fictional DreamBucks stakes have fixed public odds, no real money, no purchases of credits and no cash-out.');
+ const enabled=!!game.settings.fictionalChanceWagers;
+ button(enabled?'Disable DreamBucks stakes':'Enable limited fictional stakes',()=>{game.settings.fictionalChanceWagers=!enabled;persist();chanceMenu();});
+ for(const def of CHANCE_GAMES)button(def.name,()=>chanceTable(def.id));
+}
+function chanceTable(id){
+ const def=CHANCE_GAMES.find(g=>g.id===id);if(!def)return;open(def.name,def.description+' '+def.odds);
+ button('Back to game hall',chanceMenu);
+ const choices=id==='rocket-dice'?[['Low','low'],['Seven','seven'],['High','high']]:id==='star-reels'?[['Three symbols',null]]:id==='fish-match'?[['Moonfish',0],['Sunfish',1],['Starfish',2],['Reef fish',3]]:[['Cyan',0],['Gold',1],['Pink',2],['Violet',3]];
+ let choice=choices[0][1],stake=5;
+ const selector=document.createElement('div');selector.className='retro-buttons';$('panel').append(selector);
+ const selection=document.createElement('p');$('panel').append(selection);
+ const refresh=()=>{selection.textContent='Selection: '+choices.find(v=>v[1]===choice)[0]+' · Stake '+stake+' DB';};
+ for(const [name,val] of choices)button(name,()=>{choice=val;refresh();},selector);
+ if(game.settings?.fictionalChanceWagers)for(const n of CHANCE_RULES.stakes)button(n+' DB',()=>{stake=n;refresh();},selector);
+ const board=document.createElement('div');board.className='chance-board';board.setAttribute('aria-live','polite');$('panel').append(board);
+ const round=practice=>{const result=settleChance(game,id,choice,stake,{practice,persist});if(!result.ok){board.textContent='Round unavailable: '+result.reason.replaceAll('-',' ');return;}
+  board.replaceChildren();const symbols=id==='fish-match'?['◉','✹','✦','◆']:['✦','◆','☾','●'];
+  for(const n of result.dice||result.symbols||[]){const el=document.createElement('span');el.className='chance-symbol';el.textContent=result.dice?String(n):symbols[n];if(!result.dice)el.style.color=['#79e5df','#f6c762','#ea79b6','#a4a5ff'][n];board.append(el);}
+  const d=document.createElement('p');d.textContent=(result.sum?'Total '+result.sum+' · ':'')+(practice?'Practice result · '+result.multiplier+'×':(result.net>=0?'+':'')+result.net+' DB · Balance '+game.money);board.append(d);};
+ refresh();button('Free practice round',()=>round(true));
+ if(game.settings?.fictionalChanceWagers){button('Play with selected stake',()=>round(false));const d=document.createElement('p');d.textContent='Daily limit: 15 rounds or 150 DB net loss. A loss never blocks travel or free activities.';$('panel').append(d);}
+}
+function resaleMenu(){
+ open('Resale counter','Sell an owned asset for less than its purchase price. Your primary residence and bare fists cannot be sold.');
+ const assets=[];
+ for(const id of game.ownedWeapons||[]){const w=combat.weaponById(id);if(w&&w.price>0)assets.push({kind:'weapon',id,name:w.name,price:w.price});}
+ for(const id of new Set([...(game.ownedCars||[]),...(progress.cars||[])])){const v=Q.STRIP_CARS.find(v=>v.id===id)||DEALER_CARS.find(v=>v.id===id);if(v)assets.push({kind:'vehicle',id,name:v.name,price:v.cost??v.price,condition:100-(game.vehicleState?.stored?.[id]?.damage||0)});}
+ for(const id of progress.homes){assets.push({kind:'property',id:'casino-strip:'+id,name:id==='lofts'?'Neon Lofts':'BrightHouse Dorms',price:L.HOMES[id]});}
+ for(const a of assets){const receipt=game.economyReceipts?.[a.kind+':'+a.id],quote=resaleQuote(a.kind,Number.isFinite(receipt)?Math.min(receipt,a.price):a.price,a.condition);
+  button('Sell '+a.name+' · '+quote+' DB',()=>{open('Confirm resale','Permanently sell '+a.name+' for '+quote+' DB?');button('Cancel',resaleMenu);button('Confirm sale',()=>{const active=progress.activeCar===a.id;const result=sellAsset(game,a,persist);if(!result.ok){say('Sale refused: '+result.reason);resaleMenu();return;}if(a.kind==='weapon'&&combat.currentWeapon()?.id===a.id)combat.equipWeapon('fists');if(a.kind==='vehicle'&&active){scene.remove(cart.g);cart=createDrivableCar(scene,6,1210,'#d4ae5a');}say('Sold '+a.name+' for '+result.value+' DB');resaleMenu();});});}
+ if(!assets.length){const d=document.createElement('p');d.textContent='No eligible assets to sell.';$('panel').append(d);}
+}
 function inventory(){
- open('Inventory','Shared weapons, wardrobe and collectibles. Equipped weapon: '+(combat.currentWeapon()?.name||'Fists'));
+ open('Inventory','Shared weapons, wardrobe and collectibles. Equipped weapon: '+(combat.currentWeapon()?.name||'Fists'));button('Resale counter',resaleMenu);
  for(const id of game.ownedWeapons||['fists'])button(combat.weaponById(id)?.name||id,()=>{combat.equipWeapon(id);persist();close();});
  for(const p of Q.PRIZES.filter(p=>progress.prizes?.includes(p.id))){const d=document.createElement('p');d.textContent=p.name;$('panel').append(d);}
  for(const id of game.ownedCars||[]){const d=document.createElement('p');d.textContent=game.vehicleState?.stored?.[id]?.name||id;$('panel').append(d);}
