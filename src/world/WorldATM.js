@@ -12,9 +12,9 @@ export function buildATM(scene,p){
 // Select facade-side positions from actual reachable entrances rather than road centers.
 export function planATMs(anchors,valid,{spacing=90,max=30}={}){
  const result=[];for(const a of anchors){if(!Number.isFinite(a.x)||!Number.isFinite(a.z))continue;
- const options=[[3.8,0],[-3.8,0],[0,3.8],[0,-3.8],[6,0],[-6,0],[0,6],[0,-6]];
+ const options=[4,6,9,12,16,20].flatMap(r=>Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4)*r,Math.sin(i*Math.PI/4)*r]));
  for(const [dx,dz] of options){const p={id:a.id,x:a.x+dx,z:a.z+dz,yaw:Math.atan2(-dx,-dz)};
- if(result.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<spacing)||!valid(p.x,p.z,1)||!valid(p.x-dx*.45,p.z-dz*.45,.7))continue;result.push(p);break;}
+ if(result.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<spacing)||!valid(p.x,p.z,1)||!valid(p.x-dx/Math.hypot(dx,dz)*1.6,p.z-dz/Math.hypot(dx,dz)*1.6,.75))continue;result.push(p);break;}
  if(result.length>=max)break;
  }return result;
 }
