@@ -16,7 +16,7 @@ try{
  await page.screenshot({path:out+'/01-arrival-night.png'});
  const visit=async id=>{await page.keyboard.press('Escape');assert(await page.evaluate(id=>window.__casinoStrip.testVisit(id),id));await page.keyboard.press('e');await page.locator('#panel').waitFor({state:'visible'});};
  const snap=async name=>page.screenshot({path:out+'/'+name+'.png'});
- const openGame=async(site,label,id)=>{await visit(site);await page.getByRole('button',{name:'Play '+label,exact:true}).click();await page.locator('.casino-art-board svg').waitFor();assert.equal(await page.locator('.casino-art-board svg').getAttribute('aria-label'),id+' game board');await snap(id);await page.keyboard.press('Escape');};
+ const openGame=async(site,label,id)=>{await visit(site);await page.getByRole('button',{name:'Play '+label,exact:true}).click();if(site==='ticket-town')await page.getByRole('button',{name:'Free practice (no rewards)',exact:true}).click();await page.locator('.casino-art-board svg').waitFor();assert.equal(await page.locator('.casino-art-board svg').getAttribute('aria-label'),id+' game board');await snap(id);await page.keyboard.press('Escape');};
  await openGame('ticket-town','Claw Crane','claw');
  await openGame('ticket-town','Neon Lane Racer','lanes');
  await openGame('grand-aurora','Bellhop Delivery','dispatch');
@@ -55,6 +55,6 @@ try{
   await page.keyboard.press('e');await page.waitForFunction(()=>!window.__casinoStrip.interior);
  }
  await writeFile(out+'/performance.json',JSON.stringify({device:'CI Chromium software WebGL; not representative physical hardware',reports:performanceReports},null,2));
- await page.setViewportSize({width:390,height:844});await visit('ticket-town');await page.getByRole('button',{name:'Play Claw Crane'}).click();await page.locator('.casino-art-board svg').waitFor();await snap('mobile-claw');
+ await page.setViewportSize({width:390,height:844});await visit('ticket-town');await page.getByRole('button',{name:'Play Claw Crane'}).click();await page.getByRole('button',{name:'Free practice (no rewards)',exact:true}).click();await page.locator('.casino-art-board svg').waitFor();await snap('mobile-claw');
  assert.deepEqual(errors,[]);console.log('Casino browser screenshot pass',out);
 }finally{await browser.close();}
