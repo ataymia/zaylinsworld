@@ -10,7 +10,7 @@ export function createClothingPreview(){
   if(renderer){renderer.domElement.remove();renderer.dispose();renderer.forceContextLoss();renderer=null;}
   scene=null;camera=null;
  }
- async function show(host,custom){
+ async function show(host,custom,requiredSlot=null){
   const request=++token;
   host.textContent='Loading your fitting room…';
   try{
@@ -26,12 +26,13 @@ export function createClothingPreview(){
    }
    const usedRenderer=renderer;
    const model=await createModularPlayerVisual(custom,usedRenderer,{name:'retail-fitting-room'});
-   if(request!==token||renderer!==usedRenderer){if(model)disposeModularPlayerVisual(model);return;}
+   if(request!==token||renderer!==usedRenderer){if(model)disposeModularPlayerVisual(model);return false;}
    if(!model)throw Error('Avatar model unavailable');
+   if(requiredSlot&&!model.wearableAudit?.[requiredSlot]?.fitted){disposeModularPlayerVisual(model);throw Error('Requested garment did not fit');}
    if(instance){scene.remove(instance.group);disposeModularPlayerVisual(instance);}
    instance=model;instance.group.rotation.y=.28;scene.add(instance.group);
-   usedRenderer.render(scene,camera);host.replaceChildren(usedRenderer.domElement);
-  }catch(error){if(request===token)host.textContent='Preview unavailable. Your money and outfit are unchanged.';}
+   usedRenderer.render(scene,camera);host.replaceChildren(usedRenderer.domElement);return true;
+  }catch(error){if(request===token)host.textContent='Preview unavailable. Your money and outfit are unchanged.';return false;}
  }
  return {show,clear};
 }
