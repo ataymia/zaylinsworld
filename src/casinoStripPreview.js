@@ -88,9 +88,9 @@ function dealership(){
  open('Auto Haus · Gateway Motors','Inspect the actual car before purchasing. Customization bay is reserved for a future feature.');button('Sell owned vehicles',resaleMenu);
  const host=document.createElement('div');host.className='strip-car-preview';$('panel').append(host);
  const details=document.createElement('p');$('panel').append(details);
- let selected=null;
+ let selected=null,method='cash';const pay=document.createElement('select');for(const m of ['cash','card']){const o=document.createElement('option');o.value=m;o.textContent=m==='cash'?'Cash':'DreamBank card';pay.append(o);}pay.onchange=()=>method=pay.value;$('panel').append(pay);
  const buy=button('Select a vehicle to inspect',()=>{
-  const def=selected;if(!def||!Q.buyStripCar(game,def.id)){say('Not enough DreamBucks.');return;}
+  const def=selected;if(!def||!Q.buyStripCar(game,def.id,method)){say('Not enough DreamBucks.');return;}
   if(shared)registerOwnedVehicle(game,def.id,{name:def.name,source:'gateway-motors',makeActive:true});
   const spot=ROADS.find(r=>r.id==='gateway').points[1];selectStripCar(def,spot[0]+3,spot[1]-3);
   tracked={x:cart.g.position.x,z:cart.g.position.z,name:def.name};persist();close();say(def.name+' ready at Gateway Road. Follow the marker and press F.');
@@ -214,16 +214,16 @@ function journal(){
 function boutique(){
  open('Plaza Boutique','Try on the actual skinned garment first. Previewing does not charge or change your outfit.');
  const host=document.createElement('div');host.className='strip-fitting-room';$('panel').append(host);const details=document.createElement('p');$('panel').append(details);
- let selected=null,request=0;const token=epoch;
+ let selected=null,request=0,method='cash';const pay=document.createElement('select');for(const m of ['cash','card']){const o=document.createElement('option');o.value=m;o.textContent=m==='cash'?'Cash':'DreamBank card';pay.append(o);}pay.onchange=()=>method=pay.value;$('panel').append(pay);const token=epoch;
  const buy=button('Select an item to try on',async()=>{
   const item=selected;if(!item||epoch!==token)return;buy.disabled=true;
-  const oldCustom=JSON.parse(JSON.stringify(game.custom)),oldMoney=game.money;
-  const r=buyAndEquipRetail(game,item.id,'casino-strip');if(!r.ok){say('Not enough DreamBucks.');buy.disabled=false;return;}
+  const oldCustom=JSON.parse(JSON.stringify(game.custom)),oldMoney=game.money,oldBank=JSON.parse(JSON.stringify(ensureBank(game)));
+  const r=buyAndEquipRetail(game,item.id,'casino-strip',method);if(!r.ok){say('Not enough DreamBucks.');buy.disabled=false;return;}
   window.__ZW_ACTIVE_CUSTOM__=game.custom;
   const fit=await applyPlayerSkin(player,renderer);
   const slot=item.group==='tailored-slacks'?'modularBottom':['oxford-shoes','platform-sneakers'].includes(item.group)?'modularShoes':'modularTop';
-  if(!fit||!player.modularPlayer?.wearableAudit?.[slot]?.fitted){game.custom=oldCustom;game.money=oldMoney;window.__ZW_ACTIVE_CUSTOM__=oldCustom;await applyPlayerSkin(player,renderer);say('Item could not be fitted. No charge.');if(epoch===token)buy.disabled=false;return;}
-  if(!persist()){game.custom=oldCustom;game.money=oldMoney;window.__ZW_ACTIVE_CUSTOM__=oldCustom;await applyPlayerSkin(player,renderer);say('Save failed. Purchase reversed.');if(epoch===token)buy.disabled=false;return;}
+  if(!fit||!player.modularPlayer?.wearableAudit?.[slot]?.fitted){game.custom=oldCustom;game.money=oldMoney;game.bank=oldBank;window.__ZW_ACTIVE_CUSTOM__=oldCustom;await applyPlayerSkin(player,renderer);say('Item could not be fitted. No charge.');if(epoch===token)buy.disabled=false;return;}
+  if(!persist()){game.custom=oldCustom;game.money=oldMoney;game.bank=oldBank;window.__ZW_ACTIVE_CUSTOM__=oldCustom;await applyPlayerSkin(player,renderer);say('Save failed. Purchase reversed.');if(epoch===token)buy.disabled=false;return;}
   say(item.name+' equipped');if(epoch===token)boutique();
  });buy.disabled=true;
  const items=['formal','tops','shoes','bottoms'].flatMap(x=>retailStock(x,'casino-strip')).filter(v=>v.town==='casino-strip');
@@ -264,11 +264,11 @@ function interact(){if(panel){close();return;}if(driving&&!inStripFuelBay(positi
  if(s.activity==='security')button('Safety training',()=>activity('pattern',s.id));
  if(s.activity==='parking'){button('Parking dispatch training',()=>activity('bellhop',s.id));button('Shop Strip vehicles',dealership);}
  if(s.activity==='transit')button('Return to Fishing Harbor',harbor);
- if(s.activity==='housing'){const cost=L.HOMES[s.id];if(progress.homes.includes(s.id))button('Sleep until next game day',()=>{L.rest(game);game.day=(game.day||1)+1;game.timeMin=8*60;persist();close();say('Rested. Daily rewards refreshed.');});button(progress.homes.includes(s.id)?'Rest at home':'Buy home · '+cost+' DB',()=>{const ok=progress.homes.includes(s.id)?L.rest(game):L.buyHome(game,s.id);if(ok){if(progress.homes.includes(s.id)){game.properties??={owned:[]};game.properties.owned=[...new Set([...(game.properties.owned||[]),'casino-strip:'+s.id])];}persist();}say(ok?'Saved.':'Not enough DreamBucks.');close();});}
+ if(s.activity==='housing'){const cost=L.HOMES[s.id],owned=progress.homes.includes(s.id);if(owned){button('Rest at home',()=>{L.rest(game);persist();close();});button('Sleep until next game day',()=>{L.rest(game);game.day=(game.day||1)+1;game.timeMin=480;persist();close();});}else for(const method of ['cash','card'])button('Buy home · '+cost+' DB · '+method,()=>{if(!L.buyHome(game,s.id,method)){say('Insufficient '+method+' funds.');return;}game.properties??={owned:[]};game.properties.owned=[...new Set([...(game.properties.owned||[]),'casino-strip:'+s.id])];persist();close();say('Home purchased.');});}
  if(['hotel','clinic'].includes(s.activity))button('Rest / recover energy',()=>{L.rest(game);persist();close();say('Energy restored.');});
  if(s.activity==='fuel'){button('DreamBank ATM',bankMenu);button('Vehicle fuel and repairs',stripService);button('Auto Haus service desk',dealership);}
  if(s.id==='exchange')button('DreamBank branch',bankMenu);
- if(s.activity==='fuel')button('Market snack · 10 DB',()=>{if(game.money<10)return say('Not enough DreamBucks.');game.money-=10;game.stats.hunger=Math.min(100,(game.stats.hunger||0)+25);persist();close();say('Snack purchased.');});
+ if(s.activity==='fuel')for(const method of ['cash','card'])button('Market snack · 10 DB · '+method,()=>{if(!debitPayment(game,10,method))return say('Insufficient '+method+' funds.');game.stats.hunger=Math.min(100,(game.stats.hunger||0)+25);persist();close();say('Snack purchased.');});
  if(['prizes','exchange'].includes(s.activity))button('Redeem tickets and view prizes',prizes);
 }
 function bankMenu(){
