@@ -1,3 +1,4 @@
+import {loseCarriedCash} from './WorldBank.js';
 import * as C from './DungeonContent.js';
 // Pure deterministic expedition simulation; no UI, clocks or browser globals.
 // Persistent inventory is separate from the current run. Claim guards are explicit.
@@ -74,7 +75,7 @@ export function makeFloor(floor){return {floor,planVersion:2,family:FAMILIES[Mat
 export function begin(p,start=1){if(p.run){p.run.onSurface=false;return p.run;}const f=checkpointFloors(p).includes(start)?start:1;p.run={floor:f,onSurface:false,pos:{x:0,z:0},layout:makeFloor(f)};return p.run;}
 export function portal(p,atEntry=false){if(!p.run||p.run.onSurface)return false;if(!atEntry){if(p.scrolls<1)return false;p.scrolls--;}p.run.onSurface=true;return true;}
 export function descend(p){const r=p.run;if(!r||r.onSurface||r.layout.enemies.some(e=>e.hp>0)||!r.layout.rune)return false;r.floor++;p.deepest=Math.max(p.deepest,r.floor);r.pos={x:0,z:0};r.layout=makeFloor(r.floor);xp(p,30);return true;}
-export function defeat(p){p.run=null;p.hp=stats(p).maxHp;p.money=Math.max(0,p.money-10);}
+export function defeat(p){p.run=null;p.hp=stats(p).maxHp;loseCarriedCash(p,'defeat');}
 export function attack(p,id){const r=p.run,e=r?.layout.enemies.find(e=>e.id===id);if(!r||r.onSurface||weaponStyle(p)==='ranged'||!e||e.hp<=0||Math.hypot(e.x-r.pos.x,e.z-r.pos.z)>5.5)return {ok:false};const damage=Math.max(1,stats(p).attack-e.armor)+C.petAttack(p);e.hp=Math.max(0,e.hp-damage);if(e.hp===0){C.event(p,'kills');xp(p,20+e.level*8);p.money+=5+e.level*3;gain(p,'ore',1);gain(p,e.role==='hex'?'crystal':'fiber',1);if(e.boss)addGear(p,'weapon',e.level,'rare');}return {ok:true,damage,killed:e.hp===0};}
 export function enemyTick(p,dt,blocking=false){const r=p.run;if(!r||r.onSurface||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(dt,.1);for(const e of r.layout.enemies){if(e.hp<=0)continue;const dx=r.pos.x-e.x,dz=r.pos.z-e.z,dist=Math.hypot(dx,dz);e.cd=Math.max(0,e.cd-dt);if(dist<26&&dist>3){const x=e.x+dx/dist*e.speed*dt,z=e.z+dz/dist*e.speed*dt;if(runWalkable(r,x,z)){e.x=x;e.z=z;}else if(runWalkable(r,x,e.z))e.x=x;else if(runWalkable(r,e.x,z))e.z=z;}if(dist<=3.2&&e.cd===0){e.cd=1.5;p.hp=Math.max(0,p.hp-Math.max(1,Math.round((e.attack-stats(p).defense)*(blocking?.35:1))));if(p.hp===0){defeat(p);return 'defeat';}}}}
 export function gather(p){const r=p.run;if(!r||r.onSurface||r.layout.gathered)return false;r.layout.gathered=true;gain(p,'ore',3+r.floor);gain(p,'crystal',2);gain(p,'herb',3);gain(p,'wood',3);gain(p,'fiber',2);for(const [id,v] of Object.entries(C.INGREDIENTS))if(r.floor>=v.floor)gain(p,id,2);C.event(p,'gathers');return true;}
