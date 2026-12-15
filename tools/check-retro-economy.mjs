@@ -23,7 +23,7 @@ for(const g of RETRO_GAMES){
 const st={money:4,day:1};assert(!beginArcadeRun(st,'zay-man',{persist:()=>false}).ok);assert.equal(st.money,4);
 const t=beginArcadeRun(st,'zay-man'),s=startRetro('zay-man');assert(!settleArcadeRun(st,t,result(s,s.goal,true),()=>false).ok);assert.equal(st.money,3);
 const saved=JSON.parse(JSON.stringify(st));assert(settleArcadeRun(saved,t,result(s,s.goal,true)).ok);assert(!settleArcadeRun(saved,t,result(s,s.goal,true)).ok);
-const cap={money:100,day:1,casinoStrip:{arcadeEarnings:{1:{total:ECONOMY.arcadeDailyCap,games:{}}}}};assert(!beginArcadeRun(cap,'zay-man').ok);assert.equal(cap.money,100);
+const cap={money:100,day:1,casinoStrip:{arcadeEarnings:{1:{total:450,games:{}}}}};assert(beginArcadeRun(cap,'zay-man').ok);assert.equal(cap.money,99);
 
 for(let a=0;a<4;a++)for(let b=0;b<4;b++)for(let c=0;c<4;c++){let n=0;const r=chanceOutcome('star-reels',null,()=>[a,b,c][n++]);assert.equal(r.multiplier,a===b&&b===c?6:new Set([a,b,c]).size===2?1:0);}
 let seven=0,low=0,high=0;for(let a=0;a<6;a++)for(let b=0;b<6;b++){let n=0;const r=chanceOutcome('rocket-dice','seven',()=>[a,b][n++]);if(r.result==='seven')seven++;else if(r.result==='low')low++;else high++;}assert.deepEqual([low,seven,high],[15,6,15]);
@@ -37,3 +37,13 @@ const owner={money:0,ownedCars:['neon-apex'],casinoStrip:{cars:['neon-apex'],act
 assert.equal(paidBasis(owner,'vehicle','neon-apex',82000),3600);assert.equal(sellAsset(owner,{kind:'vehicle',id:'neon-apex',price:82000}).value,1980);assert(!sellAsset(owner,{kind:'vehicle',id:'neon-apex',price:82000}).ok);
 const buyer={money:0,ownedWeapons:['fists','pistol_shortline'],equippedWeapon:'pistol_shortline'};recordReceipt(buyer,'weapon','pistol_shortline',450);assert(!sellAsset(buyer,{kind:'weapon',id:'pistol_shortline',price:450},()=>false).ok);assert.equal(buyer.money,0);assert(buyer.ownedWeapons.includes('pistol_shortline'));assert.equal(sellAsset(buyer,{kind:'weapon',id:'pistol_shortline',price:450}).value,202);assert.equal(buyer.equippedWeapon,'fists');
 console.log('24 arcade game state/control smoke checks, actual-wallet settlement, score thresholds, persistence, chance outcomes and resale passed');
+
+import {ensureBank,bankTransfer,loseCarriedCash,serviceVehicle} from '../src/runtime/WorldBank.js';
+const bankPlayer={money:500,day:1};assert(bankTransfer(bankPlayer,'deposit',400).ok);assert.equal(bankPlayer.money,100);assert.equal(bankPlayer.bank.balance,400);
+assert(!bankTransfer(bankPlayer,'withdraw',401).ok);assert(!bankTransfer(bankPlayer,'deposit',-1).ok);assert(!bankTransfer(bankPlayer,'withdraw',50,()=>false).ok);assert.equal(bankPlayer.bank.balance,400);
+assert.equal(loseCarriedCash(bankPlayer,'defeat'),100);assert.equal(bankPlayer.money,0);assert.equal(bankPlayer.bank.balance,400);
+const reload=JSON.parse(JSON.stringify(bankPlayer));assert(bankTransfer(reload,'withdraw',50).ok);assert.equal(loseCarriedCash(reload,'arrest'),50);assert.equal(reload.bank.balance,350);
+assert(!settleChance(reload,'star-reels',null,1,{practice:false,draw:()=>0}).ok);
+const many={money:1000,day:1};for(let i=0;i<20;i++){let n=0;assert(settleChance(many,'star-reels',null,20,{practice:false,draw:()=>n++%4}).ok);}assert.equal(many.money,600);let k=0;assert(settleChance(many,'star-reels',null,600,{practice:false,draw:()=>k++%4}).ok);assert.equal(many.money,0);
+const v={fuel:50,damage:20},driver={money:500};assert(!serviceVehicle(driver,v,'both',()=>false).ok);assert.equal(v.fuel,50);assert.equal(v.damage,20);assert.equal(driver.money,500);assert(serviceVehicle(driver,v,'both').ok);assert.equal(v.fuel,100);assert.equal(v.damage,0);assert.equal(driver.money,260);
+console.log('Bank preservation, zero-wallet rules, unrestricted daily play, fuel and repair transactions passed');
