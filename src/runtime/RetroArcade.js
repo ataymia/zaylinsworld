@@ -38,14 +38,14 @@ export function startRetro(id,seed=1){
  switch(g.type){
  case 'maze':s.map=mazeRows[l-1];s.x=1;s.y=1;s.dots=[];for(let y=1;y<s.map.length-1;y++)for(let x=1;x<14;x++)if(s.map[y][x]==='.'&&(x!==1||y!==1))s.dots.push({x,y});s.goal=s.dots.length;s.enemies=[{x:13,y:9},{x:1,y:9},{x:13,y:1}].slice(0,l+1);break;
  case 'shooter':for(let y=0;y<3+l;y++)for(let x=0;x<7;x++)s.objects.push({x:48+x*36,y:25+y*20});s.goal=s.objects.length;s.dx=1;break;
- case 'crossing':s.x=160;s.y=220;s.goal=1;for(let row=0;row<8;row++)for(let i=0;i<3;i++)s.objects.push({x:(i*113+row*41)%380-30,y:30+row*23,w:30+l*5,v:(row%2?1:-1)*(45+row*4+l*10)});break;
+ case 'crossing':s.x=160;s.y=220;s.goal=10;for(let row=0;row<8;row++)for(let i=0;i<3;i++)s.objects.push({x:(i*113+row*41)%380-30,y:30+row*23,w:30+l*5,v:(row%2?1:-1)*(45+row*4+l*10)});break;
  case 'paddle':s.ball={x:160,y:170,vx:85,vy:-100};for(let y=0;y<3+l;y++)for(let x=0;x<8;x++)s.objects.push({x:18+x*36+(l===2&&y%2?4:0),y:20+y*16,w:31,h:12});s.goal=s.objects.length;break;
  case 'snake':s.body=[{x:8,y:6},{x:7,y:6},{x:6,y:6}];s.x=8;s.y=6;s.goal=8+l*3;food(s);break;
  case 'stack':s.goal=7+l*2;s.stack=[{x:110,y:218,w:100}];s.x=0;s.dx=1;s.width=100;break;
- case 'dodge':s.goal=1;s.y=210;s.spawn=0;s.duration=25+l*5;s.gems=0;break;
+ case 'dodge':s.y=210;s.spawn=0;s.duration=25+l*5;s.goal=s.duration;s.gems=0;break;
  case 'memory':{const count=5+l;s.goal=count;s.cards=Array.from({length:count*2},(_,i)=>i%count);for(let i=s.cards.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[s.cards[i],s.cards[j]]=[s.cards[j],s.cards[i]];}s.open=[];s.matched=[];s.turns=0;s.limit=count*4;s.cursor=0;break;}
- case 'jump':s.x=62;s.y=202;s.goal=1;s.vy=0;s.spawn=0;s.duration=22+l*4;break;
- case 'lights':s.size=l+3;s.grid=Array(s.size*s.size).fill(false);s.cursor=0;s.goal=1;s.moves=0;s.limit=30;for(let i=0;i<s.size*2;i++)flip(s,Math.floor(rand()*s.grid.length));if(!s.grid.some(Boolean))flip(s,0);break;
+ case 'jump':s.x=62;s.y=202;s.vy=0;s.spawn=0;s.duration=22+l*4;s.goal=s.duration;break;
+ case 'lights':s.size=l+3;s.grid=Array(s.size*s.size).fill(false);s.cursor=0;s.goal=s.size*s.size;s.moves=0;s.limit=30;for(let i=0;i<s.size*2;i++)flip(s,Math.floor(rand()*s.grid.length));if(!s.grid.some(Boolean))flip(s,0);s.initialLit=s.grid.filter(Boolean).length;s.goal=s.initialLit;break;
  case 'catch':s.goal=10+l*3;s.spawn=0;s.y=214;break;
  case 'rhythm':s.goal=12+l*4;s.notes=Array.from({length:s.goal},(_,i)=>({lane:Math.floor(rand()*4),at:1+i*(l===1?.68:.49),hit:false,miss:false}));s.goal=Math.ceil(s.notes.length*.75);break;
  }
@@ -61,7 +61,7 @@ export function retroAction(s,key,down=true){
  const d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[key];
  if(s.type==='maze'&&d){s.nextDir=d;}
  if(s.type==='snake'&&d&&!(d[0]===-s.dir[0]&&d[1]===-s.dir[1]))s.nextDir=d;
- if(s.type==='crossing'&&d){s.x=clamp(s.x+d[0]*20,10,310);s.y=clamp(s.y+d[1]*23,11,220);if(s.y<=12){s.score=1;end(s,true);}}
+ if(s.type==='crossing'&&d){s.x=clamp(s.x+d[0]*20,10,310);s.y=clamp(s.y+d[1]*23,11,220);s.score=Math.max(s.score,Math.min(s.goal,Math.floor((220-s.y)/23)));if(s.y<=12){s.score=s.goal;end(s,true);}}
  if(s.type==='jump'&&key==='action'&&s.y>=202)s.vy=-260;
  if(s.type==='stack'&&key==='action'){const prev=s.stack.at(-1),left=Math.max(s.x,prev.x),right=Math.min(s.x+s.width,prev.x+prev.w);if(right-left<8){end(s,false);return true;}s.stack.push({x:left,w:right-left,y:prev.y-15});s.width=right-left;s.score++;s.x=0;s.dx=1;if(s.score>=s.goal)end(s,true);}
  if(s.type==='memory'||s.type==='lights'){
@@ -69,7 +69,7 @@ export function retroAction(s,key,down=true){
   if(d)s.cursor=clamp(s.cursor+d[0]+d[1]*cols,0,len-1);
   const idx=key==='action'?s.cursor:/^tile:\d+$/.test(key)?Number(key.slice(5)):-1;
   if(idx>=0&&idx<len){
-   if(s.type==='lights'){flip(s,idx);s.moves++;if(!s.grid.some(Boolean)){s.score=1;end(s,true);}else if(s.moves>=s.limit)end(s,false);}
+   if(s.type==='lights'){flip(s,idx);s.moves++;s.score=Math.max(0,s.initialLit-s.grid.filter(Boolean).length);if(!s.grid.some(Boolean)){s.score=s.goal;end(s,true);}else if(s.moves>=s.limit)end(s,false);}
    else if(s.open.length<2&&!s.open.includes(idx)&&!s.matched.includes(idx)){s.open.push(idx);if(s.open.length===2){s.turns++;const [a,b]=s.open;if(s.cards[a]===s.cards[b]){s.matched.push(a,b);s.open=[];s.score++;if(s.score===s.goal)end(s,true);}else s.revealUntil=s.t+1;if(s.turns>=s.limit&&!s.done)end(s,false);}}
   }
  }
@@ -105,11 +105,11 @@ export function stepRetro(s,dt){
  if(s.type==='dodge'||s.type==='catch'){
   s.spawn-=dt;if(s.spawn<=0){s.spawn=.45-l*.08;s.objects.push({x:16+s.rand()*288,y:-10,bad:s.rand()<.42,v:55+s.rand()*50+l*20});}
   for(const o of s.objects){o.y+=o.v*dt;if(near(o,s,17)){o.y=300;if(o.bad)lose(s);else if(s.type==='dodge')s.gems++;else s.score++;}}
-  s.objects=s.objects.filter(o=>o.y<250);if(!s.done&&s.type==='dodge'&&s.t>=s.duration){s.score=1;end(s,true);}else if(!s.done&&s.type==='catch'&&s.score>=s.goal)end(s,true);
+  s.objects=s.objects.filter(o=>o.y<250);if(s.type==='dodge')s.score=Math.min(s.goal,Math.floor(s.t));if(!s.done&&s.type==='dodge'&&s.t>=s.duration){s.score=s.goal;end(s,true);}else if(!s.done&&s.type==='catch'&&s.score>=s.goal)end(s,true);
  }
  if(s.type==='memory'&&s.open.length===2&&s.t>=s.revealUntil)s.open=[];
  if(s.type==='jump'){
-  s.vy+=620*dt;s.y=Math.min(202,s.y+s.vy*dt);if(s.y===202)s.vy=0;s.spawn-=dt;if(s.spawn<=0){s.spawn=1.4+s.rand()*.8;s.objects.push({x:335,y:211,h:15+s.rand()*17});}for(const o of s.objects){o.x-=(85+l*20)*dt;if(Math.abs(o.x-s.x)<12&&s.y+10>o.y-o.h){end(s,false);return;}}s.objects=s.objects.filter(o=>o.x>-20);if(s.t>=s.duration){s.score=1;end(s,true);}
+  s.score=Math.min(s.goal,Math.floor(s.t));s.vy+=620*dt;s.y=Math.min(202,s.y+s.vy*dt);if(s.y===202)s.vy=0;s.spawn-=dt;if(s.spawn<=0){s.spawn=1.4+s.rand()*.8;s.objects.push({x:335,y:211,h:15+s.rand()*17});}for(const o of s.objects){o.x-=(85+l*20)*dt;if(Math.abs(o.x-s.x)<12&&s.y+10>o.y-o.h){end(s,false);return;}}s.objects=s.objects.filter(o=>o.x>-20);if(s.t>=s.duration){s.score=s.goal;end(s,true);}
  }
  if(s.type==='rhythm'){for(const n of s.notes)if(!n.hit&&s.t>n.at+.22)n.miss=true;if(s.notes.every(n=>n.hit||n.miss))end(s,s.score>=s.goal);}
 }
