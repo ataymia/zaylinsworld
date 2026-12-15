@@ -50,10 +50,10 @@ try{
  await page.getByRole('button',{name:'Insert 1 DB and play',exact:true}).click();
  await page.locator('.retro-cabinet canvas').waitFor();assert.equal(await page.evaluate(()=>window.__casinoStrip.money),beforeCoin-1);
  await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__casinoStrip.money),beforeCoin-1);
- for(const name of ['Star Reels','Rocket Dice','Rainbow Wheel','Fish Match']){
+ for(const name of ['Star Reels','Rocket Dice','Rainbow Wheel','Fish Match','Constellation Reels']){
   await visit('grand-chance');await page.getByRole('button',{name:'Family chance games'}).click();
   await page.getByRole('button',{name,exact:true}).click();const cash=await page.evaluate(()=>window.__casinoStrip.money);
-  await page.getByRole('button',{name:'Free practice round',exact:true}).click();assert.equal(await page.evaluate(()=>window.__casinoStrip.money),cash);await snap('chance-'+name.toLowerCase().replaceAll(' ','-'));
+  await page.locator('#panel input[type=number]').fill('20');if(name==='Star Reels'||name==='Constellation Reels'){assert(await page.locator('.chance-paytable').textContent().then(t=>t.includes('Three matching: '+(name==='Star Reels'?120:24)+' DB')));}await page.getByRole('button',{name:'Free practice round',exact:true}).click();assert.equal(await page.evaluate(()=>window.__casinoStrip.money),cash);await snap('chance-'+name.toLowerCase().replaceAll(' ','-'));
  }
  await visit('parking');await page.getByRole('button',{name:'Shop Strip vehicles'}).click();
  for(const name of ['Aurora Executive','Velvet GT','Neon Apex']){
