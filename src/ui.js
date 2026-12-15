@@ -57,7 +57,7 @@ export function showCreator(show) {
 const STAT_COLORS = { health: '#ff5a5a', energy: '#4eff91', hunger: '#ffb14e', fitness: '#4ec3ff',
   smarts: '#c98aff', hygiene: '#7affd1', fun: '#ff7ab0' };
 export function updateHUD(state, locationLabel) {
-  $('money-box').textContent = '$' + Math.floor(state.money).toLocaleString();
+  $('money-box').textContent = 'Wallet '+Math.floor(state.money).toLocaleString()+' DB · Bank '+Math.floor(state.bank?.balance||0).toLocaleString()+' DB';
   const hh = String(Math.floor(state.timeMin / 60) % 24).padStart(2, '0');
   const mm = String(Math.floor(state.timeMin % 60)).padStart(2, '0');
   $('time-box').textContent = `Day ${state.day}  ${hh}:${mm}`;
