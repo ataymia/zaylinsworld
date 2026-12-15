@@ -27,7 +27,7 @@ import {retailStock,buyAndEquipRetail} from './runtime/ClothingRetail.js';
 const $=id=>document.getElementById(id),state=loadState();
 const shared=!!state,game=state||defaultState();
 const progress=L.ensureCasino(game),say=s=>$('notice').textContent=s;
-let returning=false,exteriorReturn=null;
+let returning=false,exteriorReturn=null,interiorStaff=[];
 const persist=()=>{if(!shared)return true;const p=exteriorReturn||position;progress.visit={active:!returning,x:p.x,z:p.z};return saveState(game);};
 let panel=false,tracked=null,yaw=0,session=null,epoch=0,challengeInput=null;
 const arrivalFromHarbor=new URLSearchParams(location.search).get('arrival')==='harbor';
@@ -220,10 +220,10 @@ function prizes(){
  for(const p of Q.PRIZES)button(p.name+' · '+(progress.prizes?.includes(p.id)?'Collected':p.cost+' tickets'),()=>{if(Q.redeemPrize(game,p.id)){persist();prizes();}else say('Already collected or insufficient tickets.');});
 }
 function enterInterior(s){
- if(driving||interior)return;combat.stop();close();exteriorReturn={...position};interior=buildStripInterior(scene,s);Object.assign(position,interior.spawn);say('Inside '+s.name+' · approach the service desk.');
+ if(driving||interior)return;combat.stop();close();exteriorReturn={...position};interior=buildStripInterior(scene,s);interiorStaff=npcs.slice(0,fixedNpcCount).filter(n=>n.site?.id===s.id).map((n,i)=>{const g=n.av.group,old=g.position.clone(),yaw=g.rotation.y;g.position.set(interior.service.x+(i===0?0:2.1),0,interior.service.z-3.7);g.rotation.y=0;return {g,old,yaw};});Object.assign(position,interior.spawn);say('Inside '+s.name+' · approach the service desk.');
 }
 function leaveInterior(){
- if(!interior)return;close();interior.dispose();interior=null;Object.assign(position,exteriorReturn||ARRIVAL);exteriorReturn=null;say('Returned to street.');
+ if(!interior)return;close();for(const {g,old,yaw} of interiorStaff){g.position.copy(old);g.rotation.y=yaw;}interiorStaff=[];interior.dispose();interior=null;Object.assign(position,exteriorReturn||ARRIVAL);exteriorReturn=null;say('Returned to street.');
 }
 function near(){if(interior)return Math.hypot(position.x-interior.service.x,position.z-interior.service.z)<5?interior.site:null;return HERO_SITES.map(s=>({s,d:Math.hypot(position.x-door(s).x,position.z-door(s).z)})).filter(x=>x.d<13).sort((a,b)=>a.d-b.d)[0]?.s;}
 function harbor(){combat.stop();returning=true;if(shared&&!persist()){returning=false;say('Could not save. Try again.');return;}location.href=new URL('./index.html',document.baseURI).href;}
