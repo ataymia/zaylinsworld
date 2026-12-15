@@ -1,5 +1,5 @@
 import {startRetro,stepRetro,retroAction,retroSnapshot} from '../runtime/RetroArcade.js';
-import {arcadeReward} from '../runtime/WorldEconomy.js';
+import {beginArcadeRun,settleArcadeRun,abandonArcadeRun,arcadeThreshold} from '../runtime/WorldEconomy.js';
 const colors=['#f6c762','#75e4e3','#ea79b6','#a4a5ff','#8fe39b','#f0a47d','#b4edff'];
 export function paintRetro(ctx,s){
  const {width:W,height:H}=ctx.canvas;ctx.fillStyle='#10162d';ctx.fillRect(0,0,W,H);
@@ -31,8 +31,8 @@ export function paintRetro(ctx,s){
  }else if(s.type==='jump'){r(0,215,320,25,'#314b62');for(let i=0;i<10;i++)r((i*37-s.t*22)%360,100+(i%3)*18,24,115,'#24324f');for(const o of s.objects)r(o.x-8,o.y-o.h,16,o.h,'#ec85a0');avatar(s.x,s.y);
  }else if(s.type==='rhythm'){for(let i=0;i<4;i++){r(54+i*54,10,50,216,'#24324f');r(54+i*54,195,50,4,colors[i]);label(69+i*54,222,['LEFT','UP','DOWN','RIGHT'][i],colors[i],8);}for(const n of s.notes){const y=197-(n.at-s.t)*135;if(!n.hit&&!n.miss&&y>=0&&y<230)r(61+n.lane*54,y-5,36,10,colors[n.lane]);}}
 }
-export function mountRetro(host,def,state,{persist,onResult=()=>{},onClose=()=>{}}){
- const session=startRetro(def.id,crypto.getRandomValues(new Uint32Array(1))[0]);let paused=false,dead=false,last=performance.now(),raf=0,settled=false;
+export function mountRetro(host,def,state,{persist,practice=false,onResult=()=>{},onClose=()=>{}}){
+ const session=startRetro(def.id,crypto.getRandomValues(new Uint32Array(1))[0]);const ticket=beginArcadeRun(state,def.id,{practice,persist});if(!ticket.ok){const p=document.createElement('p');p.textContent='Cannot start: '+ticket.reason.replaceAll('-',' ');host.append(p);return ()=>{};}let paused=false,dead=false,last=performance.now(),raf=0,settled=false;
  const card=document.createElement('section');card.className='retro-cabinet';const hud=document.createElement('div');hud.className='retro-hud';const canvas=document.createElement('canvas');canvas.width=320;canvas.height=240;canvas.setAttribute('aria-label',def.name+' live game');const ctx=canvas.getContext('2d');const controls=document.createElement('div');controls.className='retro-buttons';const status=document.createElement('p');status.setAttribute('aria-live','polite');card.append(hud,canvas,controls,status);host.append(card);
  const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',' ':'action',a:'left',d:'right',w:'up',s:'down'};
  const discrete=['maze','snake','crossing','memory','lights','rhythm','stack','jump'].includes(def.type);
@@ -44,10 +44,10 @@ export function mountRetro(host,def,state,{persist,onResult=()=>{},onClose=()=>{
  for(const [l,k] of [['◀','left'],['▲','up'],['▼','down'],['▶','right'],['Action','action']])make(l,k);
  const pause=document.createElement('button');pause.textContent='Pause';pause.onclick=()=>{paused=!paused;reset();pause.textContent=paused?'Resume':'Pause';};controls.append(pause);
  canvas.addEventListener('pointerdown',e=>{if(paused||dead||!['memory','lights'].includes(def.type))return;const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*320/b.width,y=(e.clientY-b.top)*240/b.height,cols=def.type==='lights'?session.size:4,rows=Math.ceil((def.type==='lights'?session.grid.length:session.cards.length)/cols),size=Math.min(48,Math.floor(198/rows),Math.floor(280/cols)),left=(320-cols*size)/2,top=(240-rows*size)/2;const a=Math.floor((x-left)/size),z=Math.floor((y-top)/size);if(a>=0&&a<cols&&z>=0&&z<rows)retroAction(session,'tile:'+(z*cols+a));});
- function tick(now){if(dead)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)stepRetro(session,dt);paintRetro(ctx,session);hud.textContent='SCORE '+session.score+' / '+session.goal+'  ·  LIVES '+session.lives+'  ·  '+Math.floor(session.t)+'s';
-  if(session.done&&!settled){settled=true;const before=JSON.parse(JSON.stringify(state.casinoStrip||{})),money=state.money;let pay=arcadeReward(state,def.id,session.score,session.goal,session.t,session.won);if(persist()===false){Object.assign(state.casinoStrip,before);state.money=money;pay=0;status.textContent='Save failed; reward not applied.';}else status.textContent=session.won?'Victory! '+pay+' DB earned.':'Game over. Try again!';onResult(retroSnapshot(session),pay);pause.disabled=true;reset();}
+ function tick(now){if(dead)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)stepRetro(session,dt);paintRetro(ctx,session);hud.textContent=(practice?'PRACTICE · NO PAY':'PAID · 1 DB')+' · SCORE '+session.score+' / '+session.goal+' · MIN '+arcadeThreshold(session.type,session.goal)+' · LIVES '+session.lives+' · '+Math.floor(session.t)+'s';
+  if(session.done&&!settled){settled=true;const result=retroSnapshot(session),r=settleArcadeRun(state,ticket,result,persist);status.textContent=!r.ok?'Reward could not be saved.':practice?'Practice complete. No DreamBucks earned.':r.payout?'Score payout '+r.payout+' DB · net '+r.net+' DB':'Below minimum score. Entry coin lost.';onResult(result,r.payout||0);pause.disabled=true;reset();}
   if(!session.done)raf=requestAnimationFrame(tick);
  }
  raf=requestAnimationFrame(tick);
- return ()=>{dead=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up,true);window.removeEventListener('blur',reset);onClose();};
+ return ()=>{dead=true;if(!settled)abandonArcadeRun(state,ticket,persist);cancelAnimationFrame(raf);window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up,true);window.removeEventListener('blur',reset);onClose();};
 }
