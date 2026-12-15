@@ -611,7 +611,7 @@ function placeStarterCarAtArrival() {
     source: 'starter-grant',
     makeActive: !state.vehicleState.activeVehicleId,
   });
-  const placement = starterVehicleSpawnNear(state.boating?.riding ? HARBOR_BOAT_EXIT : state.pos, { facing: state.facing });
+  const placement = starterVehicleSpawnNear(state.boating?.riding ? HARBOR_BOAT_EXIT : state.pos, { facing: state.facing,routes:regionalSurface?WORLD_ROADS.filter(r=>!r.footOnly):STARTER_TOWN_RUNTIME_PLAN.routes });
   car.g.position.set(placement.x, 0, placement.z);
   car.g.rotation.y = placement.rotationY;
   car.spawn.set(placement.x, 0, placement.z);
@@ -3587,7 +3587,7 @@ function summonOwnedCar(method=null) {
   if(quote.cost&&method===null){openDialogue({name:'Auto Haus · roadside recovery',text:'Your car needs '+[quote.repair?'repairs':'',quote.refuel?'fuel':''].filter(Boolean).join(' and ')+'. Full emergency service: '+quote.cost+' DB. No charge for summoning a usable car.',choices:[...['cash','card'].map(m=>({label:'Pay '+quote.cost+' DB by '+m,onPick:()=>summonOwnedCar(m)})),{label:'Cancel',onPick:()=>{}}]});return false;}
   if(quote.cost){const r=recoverVehicle(state,car,method,()=>saveNow());if(!r.ok){notify('Recovery refused: '+r.reason+'. Earn more or find another ride.');return false;}}
   const position = player.group.position;
-  const placed = starterVehicleSpawnNear(position, { facing: player.group.rotation.y });
+  const placed = starterVehicleSpawnNear(position, { facing: player.group.rotation.y,routes:regionalSurface?WORLD_ROADS.filter(r=>!r.footOnly):STARTER_TOWN_RUNTIME_PLAN.routes });
   car.g.position.set(placed.x, 0, placed.z);
   car.g.rotation.y = placed.rotationY;
   car.speed = 0;
