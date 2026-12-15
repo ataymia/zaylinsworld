@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {RETRO_GAMES} from '../runtime/RetroArcade.js';
 // Each named venue has its own room arrangement and functional service desk.
 // One active interior at a time; isolated coordinates avoid exterior clipping.
 const ROOM_X=5000,ROOM_Z=0;
@@ -14,7 +15,7 @@ const mat=(color,metalness=0,roughness=.7)=>new THREE.MeshStandardMaterial({colo
 function roomSign(text){const c=document.createElement('canvas');c.width=1024;c.height=160;const p=c.getContext('2d');p.fillStyle='#211b32';p.fillRect(0,0,1024,160);p.strokeStyle='#d9b779';p.lineWidth=9;p.strokeRect(8,8,1008,144);p.font='bold 52px system-ui';p.textAlign='center';p.textBaseline='middle';p.fillStyle='#f7dfb5';p.fillText(text.toUpperCase(),512,80,960);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map:tex});}
 export function buildStripInterior(scene,site){
  const [wallColor,floorColor,kind]=themes[site.id]||themes.transit,group=new THREE.Group();group.name='strip-interior:'+site.id;group.position.set(ROOM_X,0,ROOM_Z);scene.add(group);
- const obstacles=[],materials=new Map(),M=(c)=>{if(!materials.has(c))materials.set(c,mat(c));return materials.get(c);};
+ const cabinets=[],obstacles=[],materials=new Map(),M=(c)=>{if(!materials.has(c))materials.set(c,mat(c));return materials.get(c);};
  const box=(x,y,z,w,h,d,color,block=false)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof color==='string'?M(color):color);o.position.set(x,y,z);group.add(o);if(block)obstacles.push({x,z,w,d});return o;};
  const cyl=(x,y,z,r,h,color)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,20),M(color));o.position.set(x,y,z);group.add(o);return o;};
  const sign=(label,x,y,z,w=4)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,w*.156),roomSign(label));o.position.set(x,y,z);group.add(o);return o;};
@@ -32,8 +33,11 @@ export function buildStripInterior(scene,site){
  const shelf=(x,z,color=wood)=>{box(x,1.0,z,3.2,2,.65,color,true);for(let j=0;j<3;j++){box(x,.42+j*.62,z+.16,3.12,.09,.58,cream);for(let k=0;k<5;k++)box(x+(k-2)*.55,.65+j*.62,z+.34,.31,.35,.26,['#b88b5a','#647b83','#a35377','#c5b9a0','#66715c'][k]);}};
  const table=(x,z)=>{cyl(x,.72,z,1.0,.12,wood);cyl(x,.35,z,.16,.65,dark);obstacles.push({x,z,w:2,d:2});};
  const chair=(x,z)=>{box(x,.35,z,.7,.55,.7,dark,true);box(x,.9,z-.29,.7,.55,.12,accent);};
- const arcade=(x,z,i)=>{box(x,.85,z,1.25,1.7,.9,['#624c8a','#3b7890','#914f79'][i%3],true);box(x,1.45,z+.48,.93,.61,.06,new THREE.MeshStandardMaterial({color:'#163349',emissive:'#467a9d',emissiveIntensity:.55}));box(x,.85,z+.58,1.2,.14,.6,accent);for(let k=0;k<3;k++)cyl(x-.3+k*.3,.95,z+.68,.07,.07,['#ec709f','#5ee4d8','#eac966'][k]);};
- if(kind==='arcade'){for(let i=0;i<6;i++)arcade(-8+(i%3)*2.6,-3+Math.floor(i/3)*3,i);for(let i=0;i<3;i++)arcade(6+i*2,0,i);sign('FREE SKILL GAMES',0,3.4,-9.65,6);}
+ const arcade=(x,z,i,def)=>{box(x,.85,z,1.25,1.7,.9,['#624c8a','#3b7890','#914f79','#5b7f58'][i%4],true);box(x,1.45,z+.48,.93,.61,.06,new THREE.MeshStandardMaterial({color:'#163349',emissive:'#467a9d',emissiveIntensity:.55}));box(x,.85,z+.58,1.2,.14,.6,accent);for(let k=0;k<3;k++)cyl(x-.3+k*.3,.95,z+.68,.07,.07,['#ec709f','#5ee4d8','#eac966'][k]);sign(def.name,x,1.97,z+.47,1.23);cabinets.push({id:def.id,x:x+ROOM_X,z:z+.95+ROOM_Z});};
+ if(kind==='arcade'){
+  for(let i=0;i<RETRO_GAMES.length;i++){const side=i<12?-1:1,j=i%12,x=side*(5+(j%3)*2.25),z=-6+Math.floor(j/3)*3;arcade(x,z,i,RETRO_GAMES[i]);}
+  sign('TICKET TOWN • 24 RETRO CABINETS',0,3.4,-9.65,8);
+ }
  else if(kind==='games'){for(const x of [-7,7])for(const z of [-2,3]){table(x,z);for(const k of [-1,1])chair(x+k*1.5,z);cyl(x,.8,z,.45,.07,'#417460');}}
  else if(kind==='theater'||kind==='studio'){box(-6.5,.3,-3,5,.6,3,wood,true);for(const x of [-9.5,-3.5])box(x,2.1,-4,.55,4,3,'#702e57');for(const x of [-7,7])for(const z of [0,2.5,5])chair(x,z);}
  else if(kind==='hotel'||kind==='terminal'||kind==='bank'){for(const x of [-7,7]){sofa(x,-1);table(x,2);sofa(x,5);}}
@@ -47,6 +51,6 @@ export function buildStripInterior(scene,site){
  const light=new THREE.PointLight('#ffe7cf',110,24,2);light.position.set(0,5,0);group.add(light);
  for(const x of [-8,8])for(const z of [-5,5]){const lamp=box(x,4.4,z,2.5,.15,.25,new THREE.MeshStandardMaterial({color:'#e7c6a1',emissive:'#f0b97f',emissiveIntensity:.4}));}
  const at=(x,z)=>({x:x+ROOM_X,z:z+ROOM_Z});
- return {site,kind,group,spawn:at(0,7.2),service:at(0,-3.7),exit:at(0,8.5),walkable(x,z,r=.45){x-=ROOM_X;z-=ROOM_Z;return Math.abs(x)<11.6-r&&Math.abs(z)<9.5-r&&!obstacles.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r);},dispose(){scene.remove(group);const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.isMesh){gs.add(o.geometry);ms.add(o.material);}});gs.forEach(g=>g.dispose());ms.forEach(m=>{m.map?.dispose();m.dispose();});}};
+ return {site,kind,group,cabinets,spawn:at(0,7.2),service:at(0,-3.7),exit:at(0,8.5),walkable(x,z,r=.45){x-=ROOM_X;z-=ROOM_Z;return Math.abs(x)<11.6-r&&Math.abs(z)<9.5-r&&!obstacles.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r);},dispose(){scene.remove(group);const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.isMesh){gs.add(o.geometry);ms.add(o.material);}});gs.forEach(g=>g.dispose());ms.forEach(m=>{m.map?.dispose();m.dispose();});}};
 }
 export const STRIP_INTERIOR_IDS=Object.freeze(Object.keys(themes));
