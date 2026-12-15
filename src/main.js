@@ -5397,11 +5397,10 @@ function setActiveCar(carDef) {
 function openJewelryShop() {
   openShop({
     title: 'Frostbox — Display Cases', sub: 'Tap to cop. It equips instantly.',
-    getMoney: () => state.money,
+    getMoney: () => state.money,getBank:()=>ensureBank(state).balance,
     items: JEWELRY_STOCK.map(j => ({ ...j, owned: state.ownedJewelry.includes(j.id) })),
-    onBuy: (item) => {
-      if (state.money < item.price) return false;
-      state.money -= item.price;
+    onBuy: (item,method) => {
+      if (!debitPayment(state,item.price,method)) return false;
       if (!state.ownedJewelry.includes(item.id)) state.ownedJewelry.push(item.id);
       state.custom.jewelry = item.jewelry;
       rebuildPlayer();
@@ -5461,11 +5460,10 @@ function openChainBuilderUI() {
 function openGearShop() {
   openShop({
     title: 'Block Supply', sub: 'Fictional gear for the grind.',
-    getMoney: () => state.money,
+    getMoney: () => state.money,getBank:()=>ensureBank(state).balance,
     items: GEAR_STOCK.map(g => ({ ...g, owned: state.ownedGear.includes(g.id) })),
-    onBuy: (item) => {
-      if (state.money < item.price) return false;
-      state.money -= item.price;
+    onBuy: (item,method) => {
+      if (!debitPayment(state,item.price,method)) return false;
       if (!state.ownedGear.includes(item.id)) state.ownedGear.push(item.id);
       notify('🎒 Bought ' + item.name);
       saveNow();
@@ -5476,9 +5474,10 @@ function openGearShop() {
 }
 
 // chicken
-function buyChicken() {
-  if (state.money < 8) { notify('Not enough money'); return; }
-  state.money -= 8; state.chicken++;
+function buyChicken(method=null) {
+ if(method===null){openDialogue({name:'Checkout',text:'Chicken · 8 DB',choices:['cash','card'].map(m=>({label:'Pay 8 DB · '+m,onPick:()=>buyChicken(m)}))});return;}
+ if(!debitPayment(state,8,method)){notify('Insufficient '+method+' funds.');return;}
+  state.chicken++;
   notify('🍗 Bought chicken (' + state.chicken + ' in bag). Sit & eat to chow down.');
   missionEvent('buy-chicken');
   saveNow();
@@ -5487,18 +5486,20 @@ function buyChicken() {
 // Instant consumables bought at the gas-station store: a snack tops up hunger +
 // a little fun; a drink restores energy + a little fun. Cheap pick-me-ups for
 // between jobs.
-function buySnack() {
-  if (state.money < 5) { notify('Not enough money for a snack ($5).'); return; }
-  state.money -= 5;
+function buySnack(method=null) {
+ if(method===null){openDialogue({name:'Checkout',text:'Snack · 5 DB',choices:['cash','card'].map(m=>({label:'Pay 5 DB · '+m,onPick:()=>buySnack(m)}))});return;}
+ if(!debitPayment(state,5,method)){notify('Insufficient '+method+' funds.');return;}
+ 
   state.stats.hunger = Math.min(100, state.stats.hunger + 22);
   state.stats.fun = Math.min(100, state.stats.fun + 4);
   notify('🍫 Snack down — hunger restored.');
   missionEvent('buy-snack');
   saveNow();
 }
-function buyDrink() {
-  if (state.money < 3) { notify('Not enough money for a drink ($3).'); return; }
-  state.money -= 3;
+function buyDrink(method=null) {
+ if(method===null){openDialogue({name:'Checkout',text:'Drink · 3 DB',choices:['cash','card'].map(m=>({label:'Pay 3 DB · '+m,onPick:()=>buyDrink(m)}))});return;}
+ if(!debitPayment(state,3,method)){notify('Insufficient '+method+' funds.');return;}
+ 
   state.stats.energy = Math.min(100, state.stats.energy + 18);
   state.stats.hunger = Math.min(100, state.stats.hunger + 6);
   state.stats.fun = Math.min(100, state.stats.fun + 4);
@@ -5586,11 +5587,11 @@ function openClothingShop(category='tops') {
   const slots=RETAIL_SLOTS;
   const owned=()=>ensurePlayerCustom(state.custom).retailUnlocks;
   const preview=createClothingPreview();
-  openShop({title:'Kicks & Fits',sub:'Buy once, wear anytime. Starter clothes remain free in your wardrobe.',tabs,getMoney:()=>state.money,
+  openShop({title:'Kicks & Fits',sub:'Buy once, wear anytime. Starter clothes remain free in your wardrobe.',tabs,getMoney:()=>state.money,getBank:()=>ensureBank(state).balance,
     getItems:tab=>retailStock(tab).map(v=>({...v,info:(v.collection&&v.collection!=='legacy-match'?'Matching collection · '+v.collection+' · ':'')+(v.print?'Original graphic · ':'')+v.price+' DreamBucks',owned:owned().includes(v.id),action:owned().includes(v.id)?'Equip':'Buy & equip'})),
     onClose:preview.clear,onPreviewReset:preview.clear,
     onPreview:(item,host)=>{const [slot,texture]=slots[item.group];const look={...state.custom,faceMorphs:{...state.custom.faceMorphs},retailUnlocks:[...owned(),item.id],[slot]:item.group,[texture]:item.variant};void preview.show(host,look);},
-    onBuy:item=>{const result=buyAndEquipRetail(state,item.id);if(!result.ok)return false;rebuildPlayer();saveNow();notify(result.item.name+' equipped.');return true;}});
+    onBuy:(item,method)=>{const result=buyAndEquipRetail(state,item.id,null,method);if(!result.ok)return false;rebuildPlayer();saveNow();notify(result.item.name+' equipped.');return true;}});
 
 }
 function openWardrobe() {
