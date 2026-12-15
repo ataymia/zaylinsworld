@@ -3,6 +3,8 @@ import {retailStock,buyAndEquipRetail,RETAIL_SLOTS} from './runtime/ClothingReta
 //  main.js — Zaylin's World 3D : bootstrap, game loop, full interaction wiring
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle} from './runtime/WorldBank.js';
+import {buildATM,planATMs} from './world/WorldATM.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildAvatar, isGltfHair, HAIRSTYLES, HAIR_COLORS, JEWELRY, defaultCustom } from './avatar.js';
 import {PLAYER_AVATAR_CATALOG,ensurePlayerCustom} from './config/playerAvatarCatalog.js';
@@ -325,6 +327,7 @@ const recurringCharacters = new Map(); // five named NPCs moving through saved-c
 let drivenDist = 0, drivenFlagged = false;   // "Get Around Town" mission tracker
 let builderOpen = false;
 let wardrobeResume = false;      // creator opened from inside the game
+let worldATMs=[];
 let refuelPoints = [];           // gas-station forecourts: { x, z, r, id }
 let gasStation = null;           // { doorPos } for the 6twelve store entrance (E)
 let homeMailbox = null;          // relocated Willowbend mailbox interaction anchor
@@ -568,6 +571,7 @@ function enterWorld() {
       state.facing = 0;
     }
     placeStarterCarAtArrival();
+    setupWorldATMs();
     registerInteractables(cityEntrances);      // relocation-only anchors (mailbox, moved doors)
   }
   rebuildPlayer();
@@ -2183,8 +2187,27 @@ function openEvidenceLocker() {
     ],
   });
 }
+function setupWorldATMs(){
+ const anchors=Object.entries(entranceMap).filter(([id,v])=>v?.doorPos).map(([id,v])=>({id,x:v.doorPos.x,z:v.doorPos.z}));
+ if(gasStation?.doorPos)anchors.unshift({id:'gas',x:gasStation.doorPos.x,z:gasStation.doorPos.z});
+ const valid=(x,z,r)=>!(inFishingHarbor({x,z})?(harborWorld?.colliders||[]):cityColliders).some(b=>x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z);
+ worldATMs=planATMs(anchors,valid,{spacing:65,max:60});
+ for(const p of worldATMs){buildATM(scene,p);if(!inFishingHarbor(p))addTownMarkers([{x:p.x,z:p.z,color:'#80dfc8',icon:'ATM'}]);}
+}
+function bankOpts(){
+ const b=ensureBank(state),choices=[];
+ for(const kind of ['deposit','withdraw']){
+ const available=Math.floor(kind==='deposit'?state.money:b.balance);
+ for(const n of [...new Set([10,50,100,500,1000,available])].filter(n=>n>0&&n<=available)){
+ choices.push({label:(kind==='deposit'?'Deposit ':'Withdraw ')+n+' DB'+(n===available?' (all)':''),onPick:()=>{const r=bankTransfer(state,kind,n,saveNow);notify(r.ok?'Transfer complete.':r.reason);return bankOpts();}});
+ }}
+ choices.push({label:'Close',onPick:()=>{}});
+ return {name:'DreamBank ATM',text:'Wallet: '+state.money+' DB\\nProtected bank: '+b.balance+' DB\\nOnly carried cash is lost on defeat or arrest. Bank funds cannot be spent directly.',choices};
+}
+function openWorldBank(){openDialogue(bankOpts());}
 function registerInteractables(entrances) {
   manager.clear();
+  for(const p of worldATMs)manager.register({id:'atm-'+p.id,area:'city',key:'e',radius:2.5,getPosition:()=>new THREE.Vector3(p.x,0,p.z),enabled:()=>!inCar,getPrompt:()=> 'DreamBank ATM',onInteract:openWorldBank});
 
   // drivable car (F)
   manager.register({
@@ -2938,8 +2961,8 @@ function syncCurrentWorldTown(position) {
  // Repeated boundary checks formerly wiped fish-market icons on every frame.
  if(renderedTownMarkers!==townId){
    setMarkers(townId==='fishing-harbor'
-     ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS].map(a=>({x:a.x,z:a.z,
-         icon:a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
+     ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS,...worldATMs.filter(p=>inFishingHarbor(p)).map(p=>({...p,kind:'atm'}))].map(a=>({x:a.x,z:a.z,
+         icon:a.kind==='atm'?'ATM':a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
          color:a.kind==='fish'?'#4ee8ff':'#ffd996'}))
      : townMarkers);
    renderedTownMarkers=townId;
@@ -3093,7 +3116,7 @@ function handleHarborAction(action) {
  case 'fuel':
    if(Math.hypot(car.g.position.x-action.x,car.g.position.z-action.z)>45)
      notify('⛽ Bring your car near Tidefuel to refuel.');
-   else refuelVehicle(car);
+   else openRoadService(car);
    break;
  default:notify(action.name);
  }
@@ -3578,6 +3601,13 @@ function refuelCost(v) {
   const missing = Math.max(0, 100 - (v.fuel ?? 100));
   return Math.max(0, Math.ceil(missing * 1.2));   // ~$120 for a full tank
 }
+function openRoadService(v){
+ if(!v)return;
+ openDialogue({name:'Fuel & Repair',text:'Fuel '+Math.round(v.fuel??100)+'% · damage '+Math.round(v.damage??0)+'%. Services use carried DreamBucks.',choices:[...['fuel','repair','both'].map(kind=>({label:kind+' · '+serviceQuote(v,kind)+' DB',onPick:()=>{
+ const r=serviceVehicle(state,v,kind,()=>{if(v===car){state.fuel=v.fuel;state.carDamage=v.damage;updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:v.fuel,damage:v.damage});}return saveNow();});
+ if(r.ok){v._totaledWarned=false;applyCarDamageVisual(v);notify('Service complete · '+r.cost+' DB');}else notify('Service refused: '+r.reason);return 'keep';
+ }})),{label:'Close',onPick:()=>{}}]});
+}
 function refuelVehicle(v) {
   const cost = refuelCost(v);
   if (cost <= 0) return;
@@ -3921,8 +3951,7 @@ let playerDownCD = 0;
 function downPlayer(reason) {
   if (playerDownCD > 0) return;
   playerDownCD = 3;
-  const fine = Math.min(state.money, 150);
-  state.money -= fine;
+  const fine = loseCarriedCash(state,'defeat');
   state.stats.health = 60; state.stats.energy = Math.max(30, state.stats.energy);
   clearWanted();                       // death = new life: wipe stars + end the chase
   if (inCar) exitCar();
@@ -4357,8 +4386,7 @@ function farthestPoliceIndex(list, positionOf) {
 // clears, and you respawn safe (no lingering pursuit).
 function bustPlayer() {
   const bookingStars = Math.max(1, state.wanted || 1);
-  const lost = Math.floor((state.money || 0) * 0.5);
-  state.money -= lost;
+  const lost = loseCarriedCash(state,'arrest');
   recordBooking(state, { wanted: bookingStars, cashLost: lost });
   clearWanted();                       // busted = chase resolved: stars + cops cleared
   if (inCar) exitCar();
@@ -5978,9 +6006,9 @@ function openPropertyDesk() {
 function openBankKiosk() {
   const totalEarnings = careerSummary(state).reduce((sum, entry) => sum + entry.totalEarnings, 0);
   openDialogue({
-    name: 'WorkTower — Paycheck Kiosk',
+    name: 'DreamBank — WorkTower',
     text: `Available balance: $${Math.floor(state.money).toLocaleString()}\nRecorded career earnings: $${totalEarnings.toLocaleString()}\nActive title: ${state.job || 'Unemployed'}\n\nThis read-only kiosk verifies pay and balances; purchases and wages settle automatically.`,
-    choices: [{ label: 'Close kiosk', onPick: () => {} }],
+    choices: [{label:'Deposit or withdraw',onPick:bankOpts},{ label: 'Close kiosk', onPick: () => {} }],
   });
 }
 
@@ -6353,11 +6381,11 @@ function handleInteraction(clicked = false) {
     // refuel at a gas-station forecourt when stopped (E), else show exit prompt (F)
     const v = drivingVehicle || car;
     const pump = nearestRefuel(v.g.position);
-    if (pump && Math.abs(v.speed || 0) < 1.5 && (v.fuel ?? 100) < 99.5) {
+    if (pump && Math.abs(v.speed || 0) < 1.5) {
       const cost = refuelCost(v);
-      showPrompt(`Refuel (${cost}) · F to exit vehicle`, 'e');
+      showPrompt(`Fuel & repair · F to exit vehicle`, 'e');
       if (controls.consumePress('f')) exitCar();
-      else if (controls.consumePress('e')) refuelVehicle(v);
+      else if (controls.consumePress('e')) openRoadService(v);
       return;
     }
     showPrompt('Exit vehicle', 'f');
@@ -6388,6 +6416,7 @@ function handleInteraction(clicked = false) {
       return;
     }
   }
+  const atm=area==='city'&&worldATMs.find(p=>Math.hypot(p.x-player.group.position.x,p.z-player.group.position.z)<2.5);if(atm){showPrompt('DreamBank ATM','e');if(controls.consumePress('e')||clicked)openWorldBank();return;}
   const harborAction=harborInteractionAt(player.group.position);
   if(harborAction){
     const harborPrompt=harborAction.kind==='fish'?'Cast at '+harborAction.name
