@@ -374,14 +374,25 @@ function harborPeople(group){
 export function buildFishingHarbor(scene){
  const group=new THREE.Group();group.name='ZW_FishingHarbor_Playable_v1';
  // Real separate landscape 4km north; the original Starter Town is untouched.
- block(group,'FH_approach_verge',0,-0.11,-3950,76,0.14,425,earth);
+ // Wide, continuous solid countryside: same bounds as the travel contract.
+ block(group,'FH_approach_verge',0,-.13,-3840,900,.16,520,earth);
+ // Low roadside scrub and solid rock cover, with a clear highway shoulder.
+ const cover=[];
+ for(let side of [-1,1])for(let i=0;i<15;i++){
+  const x=side*(48+(i*67)%370),z=-3650-(i*47)%420;
+  if(z< -4070||z> -3650)continue;
+  const r=2+i%4,h=1.6+(i%3)*.65;
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(r,0),mat(i%2?'#8c9081':'#777c70'));rock.scale.set(1,h/r,.72);rock.position.set(x,h*.65,z);rock.rotation.y=i*.7;group.add(rock);
+  cover.push(new THREE.Box3(new THREE.Vector3(x-r,0,z-r*.72),new THREE.Vector3(x+r,h*1.6,z+r*.72)));
+  for(let j=0;j<3;j++){const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.65+j*.22,0),grass);bush.position.set(x+5+j*1.4,.7,z+3-j*2);group.add(bush);}
+ }
  block(group,'FH_land',0,-0.15,-4740,2400,0.25,1320,earth);
  block(group,'FH_shore_grass',0,-0.015,-5300,2400,0.08,155,mat('#879a6e'));
  block(group,'FH_ocean',0,-0.27,-6000,2850,0.12,1450,waterMat);
  block(group,'FH_harbor_water_edge',0,-0.24,-5410,2850,0.06,150,waterMat);
  const roadCount=[FISHING_HIGHWAY,...HARBOR_ROUTES].reduce((n,road)=>n+roadSurface(group,{...road,
    points:road.points.map(pt=>({...pt,z:pt.z-HARBOR_SHIFT_Z}))}),0);
- const colliders=[];const businessColliders=new Map();
+ const colliders=[...cover];const businessColliders=new Map();
  for(const action of HARBOR_ACTIONS.filter(a=>a.kind!=='fish')){
    shop(group,{...action,z:action.z-HARBOR_SHIFT_Z},colliders);
    businessColliders.set(action.id,colliders[colliders.length-1]);
