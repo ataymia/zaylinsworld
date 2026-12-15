@@ -2,7 +2,8 @@
 // pretend unfinished buildings are complete. All roads use world X/Z metres.
 import {DISTRICTS,ROAD_TIERS} from './worldMapPlan.js';
 import {STARTER_TOWN_RUNTIME_PLAN} from './starterTownRuntimePlan.js';
-import {FISHING_HIGHWAY,HARBOR_ROUTES,HARBOR_SHORE_Z,inFishingHarbor,onHarborPier,headlandContains} from './fishingHarborPlan.js';
+import {FISHING_HIGHWAY,HARBOR_ROUTES,HARBOR_LOCATIONS,FISHING_SPOTS,HARBOR_SHORE_Z,inFishingHarbor,onHarborPier,headlandContains} from './fishingHarborPlan.js';
+import {STARTER_TOWN_RENDER_PARCELS} from './starterTownParcelPlan.js';
 import {ROADS as STRIP_ROADS,HERO_SITES as STRIP_SITES} from './casinoStripPlan.js';
 import {ROADS as DUNGEON_ROADS,SITES as DUNGEON_SITES,SHAFT} from './dungeonOutskirtsPlan.js';
 
@@ -81,11 +82,11 @@ export function clampSurface(p,previous){const b=WORLD_SURFACE_BOUNDS;const next
 
 // Stable reserved parcels. These are blueprint footprints, not placed buildings.
 const useNames={
- 'rich-hills':['Luxury Auto Haus','CrestFuel','DreamBank','Luxury Real Estate','Designer Fashion','Legacy Academy','Private Clinic','Country Club','Public Safety','Marina Reserve','Estate Homes'],
- 'tech-city':['VoltFuel','Auto Haus','DreamBank','Voltbyte Academy','Electronics Market','Drone Shop','Gadget Lab','Co-working Campus','Metro Security','Transit Hub','Pixel Apartments'],
- 'obby-canyon':['Checkpoint Fuel','Auto Haus','DreamBank','Momentum Academy','Ranger Station','Course Registration','Medical Aid','Equipment Shop','Residential Camp'],
- 'starline-city':['StarStop Fuel','Auto Haus','DreamBank','Premiere Academy','Starline Police','Starline Studios','Talent Agency','Music Hall','Salon','Premiere Hotel','Luxury Residences'],
- 'aqualume':['Moonpool Gateway','Tideglass Academy','Current Guard','Coral Market','Bluecore Transit','Reefside Housing','Surface Fuel','Auto Haus','DreamBank']
+ 'rich-hills':['Luxury Auto Haus','CrestFuel','DreamBank','Luxury Real Estate','Designer Fashion','Legacy Academy','Private Clinic','Country Club','Public Safety','Marina Reserve','Estate Homes','Estate Motor Gallery','Fine Dining','Market Hall','Residential ATM'],
+ 'tech-city':['VoltFuel','Auto Haus','DreamBank','Voltbyte Academy','Electronics Market','Drone Shop','Gadget Lab','Co-working Campus','Metro Security','Transit Hub','Pixel Apartments','Circuit Motor Works','Tech Clinic','Food Hall','Campus ATM'],
+ 'obby-canyon':['Checkpoint Fuel','Auto Haus','DreamBank','Momentum Academy','Ranger Station','Course Registration','Medical Aid','Equipment Shop','Residential Camp','Ranger Motor Works','Trailside Diner','Camp Market','Checkpoint ATM'],
+ 'starline-city':['StarStop Fuel','Auto Haus','DreamBank','Premiere Academy','Starline Police','Starline Studios','Talent Agency','Music Hall','Salon','Premiere Hotel','Luxury Residences','Premiere Motor Gallery','Starline Clinic','Backlot Cafe','Studio ATM'],
+ 'aqualume':['Moonpool Gateway','Tideglass Academy','Current Guard','Coral Market','Bluecore Transit','Reefside Housing','Surface Fuel','Auto Haus','DreamBank','Tideglass Service Garage','Surface Clinic','Marina Cafe','Transit ATM']
 };
 export const ACTIVITY_RESERVES=[
  {id:'obby-main-course',town:'obby-canyon',name:'Obby Canyon course reserve',x:10400,z:-10830,w:1300,d:650,kind:'pedestrian-course'},
@@ -95,6 +96,9 @@ export const ACTIVITY_RESERVES=[
 ];
 const overlap=(a,b,p=12)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+p&&Math.abs(a.z-b.z)<(a.d+b.d)/2+p;
 const fixedLots=[
+ ...STARTER_TOWN_RENDER_PARCELS.filter(p=>!p.locationId).map(p=>({id:p.id,town:'starter-town',name:p.type,x:p.bounds.x,z:p.bounds.z,w:p.bounds.w,d:p.bounds.d,kind:p.type,existing:true})),
+ ...HARBOR_LOCATIONS.map(p=>({id:p.id,town:'fishing-harbor',name:p.name,x:p.x,z:p.z,w:34,d:27,kind:p.kind,existing:true})),
+ ...FISHING_SPOTS.map(p=>({id:p.id,town:'fishing-harbor',name:p.name,x:p.x,z:p.z,w:18,d:20,kind:'fishing',existing:true})),
  ...STARTER_TOWN_RUNTIME_PLAN.locations.map(s=>({id:s.id,town:'starter-town',name:s.name,x:s.position.x,z:s.position.z,w:30,d:30,kind:s.category,existing:true})),
  ...STRIP_SITES.map(s=>({...s,x:s.x,z:s.z-10400,town:'casino-strip',existing:true})),
  ...DUNGEON_SITES.map(s=>({...s,x:s.x+10400,z:s.z-5200,town:'dungeon-outskirts',existing:true}))
@@ -106,13 +110,16 @@ function lotsFor(t){
   if(roadClear(p,Math.hypot(p.w,p.d)/2+8)&&!ACTIVITY_RESERVES.some(a=>overlap(a,p,18)))candidates.push(p);
  }
  for(const [i,name] of useNames[t.id].entries()){
-  const p=candidates.find(p=>out.every(b=>!overlap(b,p)));if(!p)throw Error('No parcel for '+name);
+  const targets=[[-640,640],[640,640],[-220,210],[-640,-220],[220,-220],[-640,-640],[640,210],[640,-640],[-220,640],[220,640],[640,-220],[220,210],[-640,210],[220,-640],[-220,-640]];const [tx,tz]=targets[i%targets.length];const p=candidates.filter(p=>out.every(b=>!overlap(b,p))).sort((a,b)=>Math.hypot(a.x-t.origin.x-tx,a.z-t.origin.z-tz)-Math.hypot(b.x-t.origin.x-tx,b.z-t.origin.z-tz))[0];if(!p)throw Error('No parcel for '+name);
   out.push({...p,id:t.id+':site-'+i,town:t.id,name,kind:'reserved-service'});
  }
  for(const p of candidates){if(out.some(b=>overlap(b,p)))continue;out.push({...p,id:t.id+':lot-'+out.length,town:t.id,name:'Neighborhood frontage',kind:'reserved-infill'});}
  return out;
 }
 export const WORLD_PARCELS=[...fixedLots,...newTowns.flatMap(id=>lotsFor(byId(id)))];
+export const NEIGHBORHOODS=Object.freeze(newTowns.flatMap(id=>{const t=byId(id),n=names[id];return [[-1,-1,n[0]+' district'],[1,-1,n[1]+' district'],[-1,1,n[3]+' neighborhood'],[1,1,n[4]+' neighborhood']].map(([sx,sz,name])=>({id:id+':'+sx+':'+sz,town:id,name,x:t.origin.x+sx*420,z:t.origin.z+sz*420,w:800,d:800}));}));
+// Reserved underwater topology; this separate layer is never exposed to normal cars.
+export const UNDERWATER_RESERVES=[{id:'aq-fishing-trench',name:'Fishing Harbor dive route',points:[{x:850,z:-3300},{x:2100,z:-7000},{x:3000,z:-7800}],unlock:'gillyfish-gills'},{id:'aq-rich-subroute',name:'Rich Hills submersible route',points:[{x:4200,z:-900},{x:3900,z:-7000},{x:3000,z:-7800}],unlock:'aqualume-discovered'}];
 
 // Arrival beacons use road-side open ground, not the center of a road.
 const beacon=(id,x,z)=>({id,town:id,name:byId(id).name,x,z});
