@@ -10,6 +10,7 @@ import {loadState,saveState} from './state.js';
 import {buildAvatar,defaultCustom} from './avatar.js';
 import {applyNpcSkins,applyPlayerSkin} from './avatarSkin.js';
 import {createDrivableCar} from './npc.js';
+import {buildCar} from './vehicles.js';
 import * as L from './runtime/CasinoStripLife.js';
 import * as G from './runtime/CasinoStripChallenges.js';
 import * as Q from './runtime/CasinoStripMissions.js';
@@ -47,8 +48,11 @@ for(let i=0;i<WALK_POOL;i++){
  const av=buildAvatar(custom,{civilian:true});av.group.visible=false;scene.add(av.group);
  const slot={id:'strip-visitor-rig-'+i,townId:'casino-strip',name:names[i%names.length],av,actor:null};walkerSlots.push(slot);npcs.push(slot);
 }
-for(let i=0;i<CAR_POOL;i++){const c=createDrivableCar(scene,0,0,['#3c6387','#b86358','#e4d8c8','#4c5364','#d4ae5a','#1f2232','#f0f0f2','#692f66'][i%8]);c.g.visible=false;carSlots.push({c,actor:null});}
-const cart=createDrivableCar(scene,6,1210,'#d4ae5a');let driving=false;
+for(let i=0;i<CAR_POOL;i++){const color=['#3c6387','#b86358','#e4d8c8','#4c5364','#d4ae5a','#1f2232','#f0f0f2','#692f66'][i%8],type=['sedan','coupe','sedan','super','hatch'][i%5];const g=buildCar(type,color);scene.add(g);g.visible=false;carSlots.push({c:{g,wheels:g.userData.wheels},actor:null});}
+let cart=createDrivableCar(scene,6,1210,'#d4ae5a');let driving=false;
+function selectStripCar(def,x,z){const old=cart.g;scene.remove(old);const g=buildCar(def.type,def.color);g.position.set(x,0,z);g.rotation.y=old.rotation.y;scene.add(g);cart={g,wheels:g.userData.wheels,speed:0,damage:0,stripSpeed:def.speed};}
+const savedStripCar=Q.STRIP_CARS.find(v=>v.id===progress.activeCar&&progress.cars?.includes(v.id));if(savedStripCar)selectStripCar(savedStripCar,6,1210);
+function dealership(){open('Gateway Motors','Original Strip trims: exclusive local purchases, available to drive in Casino Strip.');for(const def of Q.STRIP_CARS)button(def.name+' · '+(progress.cars?.includes(def.id)?'Select':def.cost+' DB'),()=>{if(!Q.buyStripCar(game,def.id)){say('Not enough DreamBucks.');return;}const spot=ROADS.find(r=>r.id==='gateway').points[1];selectStripCar(def,spot[0]+3,spot[1]-3);tracked={x:cart.g.position.x,z:cart.g.position.z,name:def.name};persist();close();say(def.name+' ready at Gateway Road. Follow the marker and press F.');});}
 const animate=(av,gait)=>{if(!av.parts?.leftLeg)return;av.parts.leftLeg.rotation.x=gait;av.parts.rightLeg.rotation.x=-gait;av.parts.leftArm.rotation.x=-gait;av.parts.rightArm.rotation.x=gait;};
 const distance2=p=>(p.x-position.x)**2+(p.z-position.z)**2;
 function selectNearby(actors,slots,radius){
@@ -157,7 +161,7 @@ function interact(){if(panel){close();return;}const s=near();if(!s){say('Approac
  const extra={'ticket-town':['claw','lanes'],'grand-aurora':['dispatch'],'operations':['circuits']}[s.id]||[];for(const id of extra)button('Play '+G.CHALLENGES[id].name,()=>activity(id,s.id));
  if(s.activity==='fashion')button('Shop exclusive fashion and shoes',boutique);
  if(s.activity==='security')button('Safety training',()=>activity('pattern',s.id));
- if(s.activity==='parking')button('Parking dispatch training',()=>activity('bellhop',s.id));
+ if(s.activity==='parking'){button('Parking dispatch training',()=>activity('bellhop',s.id));button('Shop Strip vehicles',dealership);}
  if(s.activity==='transit')button('Return to Fishing Harbor',harbor);
  if(s.activity==='housing'){const cost=L.HOMES[s.id];button(progress.homes.includes(s.id)?'Rest at home':'Buy home · '+cost+' DB',()=>{const ok=progress.homes.includes(s.id)?L.rest(game):L.buyHome(game,s.id);if(ok)persist();say(ok?'Saved.':'Not enough DreamBucks.');close();});}
  if(['hotel','clinic'].includes(s.activity))button('Rest / recover energy',()=>{L.rest(game);persist();close();say('Energy restored.');});
@@ -180,7 +184,7 @@ addEventListener('keyup',e=>keys.delete(k(e.key)));addEventListener('blur',()=>k
 for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{keys.add(b.dataset.key);b.setPointerCapture(e.pointerId);};for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(b.dataset.key));}
 $('interact').onclick=interact;$('journal').onclick=()=>{if(!panel)journal();};$('destinations').onclick=()=>{if(!panel)destinations();};$('map-toggle').onclick=()=>{if(!panel)toggleMap();};$('view').onclick=()=>{if(!panel)yaw+=Math.PI/2;};$('lighting').onclick=()=>{if(!panel)setNight(!night);};$('camera-mode').onclick=()=>{if(!panel)cycleCamera();};$('return').onclick=()=>{open('Harbor shuttle','Return to your saved Harbor position.');button('Travel',harbor);};
 function radar(){const c=$('radar'),ctx=c.getContext('2d'),scale=mapExpanded?.05:.067,X=x=>80+(x-position.x)*scale,Z=z=>80+(z-position.z)*scale;ctx.fillStyle='#211b32';ctx.fillRect(0,0,160,160);ctx.strokeStyle='#a5a0aa';ctx.lineWidth=1.5;for(const r of ROADS){ctx.beginPath();r.points.forEach(([x,z],i)=>i?ctx.lineTo(X(x),Z(z)):ctx.moveTo(X(x),Z(z)));ctx.stroke();}for(const s of HERO_SITES){ctx.fillStyle='#d6b675';ctx.fillRect(X(s.x)-1.5,Z(s.z)-1.5,3,3);}if(tracked){ctx.fillStyle='#36c6d8';ctx.fillRect(X(tracked.x)-3,Z(tracked.z)-3,6,6);$('target').textContent=tracked.name+' · '+Math.round(Math.hypot(tracked.x-position.x,tracked.z-position.z))+'m';}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(80,80,3,0,Math.PI*2);ctx.fill();}
-let last=performance.now(),time=0,frames=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;let x=0,z=0;if(!panel){x=(keys.has('d')?1:0)-(keys.has('a')?1:0);z=(keys.has('s')?1:0)-(keys.has('w')?1:0);const l=Math.hypot(x,z);if(l){const speed=driving?36:keys.has('shift')?28:12,dx=x/l*speed*dt,dz=z/l*speed*dt,valid=(x,z)=>walkable(x,z,driving?2:.45)&&(!driving||onRoad(x,z,-1.8));if(valid(position.x+dx,position.z))position.x+=dx;if(valid(position.x,position.z+dz))position.z+=dz;player.group.rotation.y=Math.atan2(x,z);if(driving)cart.g.rotation.y=player.group.rotation.y;}}
+let last=performance.now(),time=0,frames=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;let x=0,z=0;if(!panel){x=(keys.has('d')?1:0)-(keys.has('a')?1:0);z=(keys.has('s')?1:0)-(keys.has('w')?1:0);const l=Math.hypot(x,z);if(l){const speed=driving?(cart.stripSpeed||36):keys.has('shift')?28:12,dx=x/l*speed*dt,dz=z/l*speed*dt,valid=(x,z)=>walkable(x,z,driving?2:.45)&&(!driving||onRoad(x,z,-1.8));if(valid(position.x+dx,position.z))position.x+=dx;if(valid(position.x,position.z+dz))position.z+=dz;player.group.rotation.y=Math.atan2(x,z);if(driving)cart.g.rotation.y=player.group.rotation.y;}}
  stepPopulation(dt,time);if(driving)cart.g.position.set(position.x,0,position.z);player.group.position.set(position.x,0,position.z);const gait=x||z?Math.sin(time*9)*.55:0;if(player.parts?.leftLeg){player.parts.leftLeg.rotation.x=gait;player.parts.rightLeg.rotation.x=-gait;player.parts.leftArm.rotation.x=-gait;player.parts.rightArm.rotation.x=gait;}
  player.group.visible=!driving&&cameraMode!=='first';
  if(cameraMode==='first'){const heading=driving?cart.g.rotation.y:player.group.rotation.y;camera.position.set(position.x,driving?2.7:1.7,position.z);camera.lookAt(position.x+Math.sin(heading)*25,driving?3:2.1,position.z+Math.cos(heading)*25);}
