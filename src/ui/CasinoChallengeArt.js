@@ -1,5 +1,5 @@
 // In-game vector art, not reference pictures. Every sprite is driven by the real challenge state.
-import {laneRow} from '../runtime/CasinoStripChallenges.js';
+import {laneRow,circuitPower,circuitPorts} from '../runtime/CasinoStripChallenges.js';
 const rect=(x,y,w,h,fill,rx=0,stroke='none',sw=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
 const line=(x,y,X,Y,c,w=2)=>`<path d="M${x} ${y}L${X} ${Y}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
 const text=(x,y,t,size=12,color='#fff',anchor='middle')=>`<text x="${x}" y="${y}" fill="${color}" font-family="system-ui,sans-serif" font-size="${size}" font-weight="700" text-anchor="${anchor}">${t}</text>`;
@@ -14,7 +14,7 @@ function claw(s){
  s.targets.forEach(([x,y],i)=>a+=plush(66+x*57,63+y*45,i));
  const X=66+s.x*57,Y=63+s.y*45;
  a+=rect(36,35,288,6,'#b9d0da',3)+line(X,39,X,Y-15,'#d9ecfa',2)+rect(X-13,Y-19,26,8,'#e2b46a',3)+line(X-10,Y-12,X-17,Y+3,'#e9eef7',3)+line(X-17,Y+3,X-9,Y+11,'#e9eef7',3)+line(X+10,Y-12,X+17,Y+3,'#e9eef7',3)+line(X+17,Y+3,X+9,Y+11,'#e9eef7',3)+circle(X,Y,18,'none','#fef1a0',2);
- a+=rect(28,285,304,29,'#201a36',6)+text(43,304,'GRABS '+s.attempts+'/6',12,'#f4c98a','start')+text(317,304,'PRIZES '+s.score+'/3',12,'#8cf4db','end');
+ a+=rect(28,285,304,29,'#201a36',6)+text(43,304,'GRABS '+s.attempts+'/6 · MOVES '+s.moves+'/30',10,'#f4c98a','start')+text(317,304,'PRIZES '+s.score+'/3',12,'#8cf4db','end');
  return a;
 }
 function lanes(s){
@@ -35,15 +35,18 @@ function dispatch(s){
  a+=text(180,313,s.carrying?'DELIVER TO SUITE 30'+(s.order+1):'COLLECT BAG '+(s.order+1),13,'#f9d99c');return a;
 }
 function circuits(s){
+ const power=circuitPower(s);
  let a=rect(8,8,344,318,'#192d39',15,'#76d9c7',2)+text(180,30,'SIGN CONTROL • WIRING PANEL',13,'#b8f4e7');
+ const delta=[[0,-1],[1,0],[0,1],[-1,0]];
  for(let i=0;i<6;i++){
-  const X=73+(i%3)*107,Y=102+Math.floor(i/3)*116,correct=s.tiles[i]===s.goal[i],color=correct?'#81f7bc':'#f4bb69';
-  a+=rect(X-47,Y-48,94,96,'#243f4b',8,correct?'#81f7bc':'#5b8490',2);
-  for(let j=0;j<4;j++){const angle=j*Math.PI/2; a+=circle(X+Math.sin(angle)*33,Y-Math.cos(angle)*33,4,'#122832','#64818c');}
-  a+=`<g transform="rotate(${s.tiles[i]*90} ${X} ${Y})">${line(X,Y,X,Y-33,color,5)}${line(X,Y,X+33,Y,color,5)}${circle(X,Y,8,'#17313b',color,3)}</g>`;
-  a+=text(X,Y+43,'TILE '+(i+1)+' · '+['N','E','S','W'][s.goal[i]],10,color);
+  const X=78+(i%3)*105,Y=102+Math.floor(i/3)*116,live=power.powered.has(i),color=live?'#81f7bc':'#c28b5c';
+  a+=rect(X-45,Y-48,90,96,'#243f4b',8,live?'#81f7bc':'#5b8490',2);
+  for(let j=0;j<4;j++){const [dx,dy]=delta[j];a+=circle(X+dx*45,Y+dy*48,3,'#122832','#64818c');}
+  for(const p of circuitPorts(s,i)){const [dx,dy]=delta[p];a+=line(X,Y,X+dx*45,Y+dy*48,color,6);}
+  a+=circle(X,Y,8,'#17313b',color,3)+text(X,Y+39,'TILE '+(i+1),10,'#e2e9e7');
+  if(i===s.entry||i===s.exit){const label=i===s.entry?'IN':'OUT',on=i===s.entry||power.connected;a+=line(17,Y,X-45,Y,on?'#81f7bc':'#ac8690',4)+text(16,Y-11,label,9,on?'#81f7bc':'#f1cf99','start');}
  }
- a+=rect(24,291,312,18,'#14222c',9)+rect(24,291,312*s.tiles.filter((v,i)=>v===s.goal[i]).length/6,18,'#77dcb6',9)+text(180,321,'ROTATIONS '+s.moves+'/18',11,'#f1cf99');
+ a+=rect(24,291,312,18,'#14222c',9)+rect(24,291,312*power.powered.size/6,18,'#77dcb6',9)+text(180,321,'POWER '+power.powered.size+'/6 · ROTATIONS '+s.moves+'/18',11,'#f1cf99');
  return a;
 }
 export function challengeArt(s){
