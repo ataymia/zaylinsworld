@@ -10,12 +10,13 @@ import {WORLD_ROADS,REGIONAL_ROADS,WORLD_PARCELS,ACTIVITY_RESERVES,FAST_TRAVEL_N
 // ───────────────────────────────────────────────────────────────────────────
 import { ROAD, LANDMARKS } from './config/mapConfig.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
-import { ROAD_TIERS, DISTRICTS as WORLD_TOWNS, CONNECTIONS as WORLD_CONNECTIONS } from './config/worldMapPlan.js';
+import { ROAD_TIERS, DISTRICTS as ALL_WORLD_TOWNS, CONNECTIONS as WORLD_CONNECTIONS } from './config/worldMapPlan.js';
 import { ALL_FISHING_ROUTES, HARBOR_BOUNDS, HARBOR_SHORE_Z, HARBOR_LOCATIONS, FISHING_SPOTS, inFishingHarbor, onFishingHighway } from './config/fishingHarborPlan.js';
 import {STARTER_TOWN_RENDER_PARCELS} from './config/starterTownParcelPlan.js';
 import {headingUpRotation,nextNavigationInstruction} from './runtime/NavigationDisplay.js';
 
 let canvas = null, ctx = null, expanded = false;
+const WORLD_TOWNS=ALL_WORLD_TOWNS.filter(t=>t.id!=='aqualume');
 let unlockedTravel=new Set();
 let markers = [];            // [{ x, z, color, icon }] extra points (gas/diner)
 let landmarkLayout = LANDMARKS;
@@ -508,7 +509,7 @@ function drawWorldOverview(playerPos, css, px, py) {
     ctx.font = '10px system-ui';
     ctx.fillStyle = (town.playable||town.shuttlePlayable) ? '#73f2bb' : '#f0c58c';
     ctx.textBaseline = 'top';
-    ctx.fillText(town.id==='aqualume'?'SURFACE ACCESS':town.playable?'OPEN':'ROAD FOUNDATION', x, y + h / 2 + 4);
+    ctx.fillText(town.playable?'OPEN':'ROAD FOUNDATION', x, y + h / 2 + 4);
   }
   const x = px(playerPos.x), y = py(playerPos.z);
   ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
