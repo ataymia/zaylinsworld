@@ -3050,7 +3050,7 @@ function handleHarborAction(action) {
    if(controls.keys.has('shift')){
      if(inCar||inBoat||!player||state.playerMonster){notify('Be on foot as your regular character to travel.');return;}
      if(!saveNow()){notify('Unable to save before travel. Please try again.');return;}
-     location.href=new URL('./casino-strip.html',document.baseURI).href;return;
+     location.href=new URL('./casino-strip.html?arrival=harbor',document.baseURI).href;return;
    }
    const milestones=Math.floor(fishing.totalCaught/5);
    const newRewards=milestones-(fishing.masterRewards||0);
