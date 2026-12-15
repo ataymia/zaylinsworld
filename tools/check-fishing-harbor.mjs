@@ -239,7 +239,7 @@ for(const room of HARBOR_ROOMS){
  assert(room.actions.length&&room.text.length>35);
  for(const a of room.actions)assert(main.includes("case '"+a.id+"':"),'Unwired service '+a.id);
 }
-const resident=defaultState(),initialCash=resident.money;
+const resident=defaultState();resident.money=HARBOR_HOME_PRICE+500;const initialCash=resident.money;
 assert.equal(restHarborHome(resident),false);
 assert.equal(buyHarborHome(resident).ok,true);
 assert.equal(resident.money,initialCash-HARBOR_HOME_PRICE);
