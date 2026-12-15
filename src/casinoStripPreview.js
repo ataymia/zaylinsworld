@@ -13,7 +13,7 @@ import {buildStripInterior} from './world/CasinoStripInteriors.js';
 import {RETRO_GAMES} from './runtime/RetroArcade.js';
 import {mountRetro} from './ui/RetroArcadeCabinet.js';
 import {CHANCE_GAMES,CHANCE_RULES,settleChance} from './runtime/StripChanceGames.js';
-import {sellAsset,resaleQuote,paidBasis} from './runtime/WorldEconomy.js';
+import {sellAsset,resaleQuote,paidBasis,beginArcadeRun,settleArcadeRun,abandonArcadeRun} from './runtime/WorldEconomy.js';
 import {DEALER_CARS} from './interiors.js';
 import {HARBOR_HOME_PRICE} from './runtime/HarborTownServices.js';
 import {buildAvatar,defaultCustom} from './avatar.js';
@@ -124,14 +124,26 @@ function stepPopulation(dt,time){
 function toggleCart(){if(panel||interior||combat.transformed)return;if(driving){driving=false;player.group.visible=true;const side=[{x:position.x+3,z:position.z},{x:position.x-3,z:position.z},{x:position.x,z:position.z+3},{x:position.x,z:position.z-3}].find(p=>walkable(p.x,p.z,.7));if(side)Object.assign(position,side);return;}if(Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8){driving=true;player.group.visible=false;position.x=cart.g.position.x;position.z=cart.g.position.z;say('Local visitor car · WASD drive · F exit');}}
 let assets=null;buildCasinoStrip(scene).then(v=>{assets=v;say(shared?'Welcome to the Strip. Your main save is connected.':'Preview mode: changes are not saved to the main game.');}).catch(e=>say('Town load failed: '+e.message));
 applyNpcSkins(npcs,renderer).catch(()=>{});
-let unmountRetro=null;
-function close(){if(unmountRetro){const stop=unmountRetro;unmountRetro=null;stop();}combat.clearInput();epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();vehiclePreview.clear();$('panel').style.display='none';$('panel').replaceChildren();}
+let unmountRetro=null,classicTicket=null,classicStarted=0;
+function close(){if(classicTicket){abandonArcadeRun(game,classicTicket,persist);classicTicket=null;}if(unmountRetro){const stop=unmountRetro;unmountRetro=null;stop();}combat.clearInput();epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();vehiclePreview.clear();$('panel').style.display='none';$('panel').replaceChildren();}
 function open(title,desc){close();keys.clear();panel=true;const el=$('panel');el.style.display='block';const h=document.createElement('h2');h.textContent=title;el.append(h);const p=document.createElement('p');p.textContent=desc;el.append(p);button('Close',close);}
 function button(text,fn,parent=$('panel')){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;}
 let activitySite=null,storyAssignment=null;
 function recordWin(id){if(activitySite)Q.recordMissionWin(game,activitySite,id);if(storyAssignment){const arc=storyAssignment;storyAssignment=null;if(S.storyGameWin(game,arc,activitySite,id))say('Story objective recorded. Check Missions.');}}
-function finish(s){const result=L.claim(game,s);if(result)recordWin(s.id);if(result){if(!persist())say('Save failed. Return to Harbor without claiming further rewards.');else say(result.practice?'Practice completed. Daily reward limit reached.':'Earned '+result.reward+' DB and '+result.tickets+' tickets.');}else say('Practice again to score at least 75%.');open('Results',s.correct+' correct out of '+s.index+'. '+(result?'Reward recorded.':'Keep practicing.'));if(!result)button('Retry',()=>activity(s.id,activitySite,storyAssignment));}
-function activity(id,site=near()?.id,storyId=null){activitySite=site;storyAssignment=storyId;if(G.CHALLENGES[id])return challenge(id);const a=L.ACTIVITIES[id];if(!a)return;open(a.name,'Free skill challenge. Earn fixed rewards for a score of at least 75%; three paid completions per game day.');const s=L.startActivity(id);session=s;
+function classicResult(id,score,goal,won){
+ const t=classicTicket;if(!t)return false;classicTicket=null;const type=id==='claw'?'catch':id==='lanes'?'crossing':'rhythm';
+ const r=settleArcadeRun(game,t,{id,type,score,goal,won,done:true,t:(performance.now()-classicStarted)/1000},persist);
+ open('Cabinet results',t.practice?'Practice complete. No rewards.':r.ok?'Score '+score+'/'+goal+' · '+r.payout+' DB payout · net '+r.net+' DB':'Reward could not be saved.');
+ button('Return to cabinet',()=>classicMenu(id));return true;
+}
+function classicMenu(id){
+ const a=G.CHALLENGES[id]||L.ACTIVITIES[id];open(a.name,'Insert 1 DB for a paid run or practice for free.');
+ const rows=progress.arcadeLeaderboard?.[id]||[];for(const [i,r] of rows.entries()){const d=document.createElement('p');d.textContent=(i+1)+'. '+r.score+'/'+r.goal+' · '+r.payout+' DB';$('panel').append(d);}
+ button('Insert 1 DB and play',()=>activity(id,'ticket-town',null,false));button('Free practice (no rewards)',()=>activity(id,'ticket-town',null,true));
+}
+function startClassic(id,practice){const ticket=beginArcadeRun(game,id,{practice,persist});if(!ticket.ok){say('Cannot start: '+ticket.reason);return false;}classicTicket=ticket;classicStarted=performance.now();return true;}
+function finish(s){if(classicResult(s.id,s.correct,s.index,s.correct>=Math.ceil(s.index*.75)))return;const result=L.claim(game,s);if(result)recordWin(s.id);if(result){if(!persist())say('Save failed. Return to Harbor without claiming further rewards.');else say(result.practice?'Practice completed. Daily reward limit reached.':'Earned '+result.reward+' DB and '+result.tickets+' tickets.');}else say('Practice again to score at least 75%.');open('Results',s.correct+' correct out of '+s.index+'. '+(result?'Reward recorded.':'Keep practicing.'));if(!result)button('Retry',()=>activity(s.id,activitySite,storyAssignment));}
+function activity(id,site=near()?.id,storyId=null,classicPractice=null){activitySite=site;storyAssignment=storyId;if(G.CHALLENGES[id])return challenge(id,classicPractice);const a=L.ACTIVITIES[id];if(!a)return;open(a.name,'Free skill challenge. Earn fixed rewards for a score of at least 75%; three paid completions per game day.');if(classicPractice!==null&&!startClassic(id,classicPractice))return;const s=L.startActivity(id);session=s;
  if(a.timed){
  const instructions=document.createElement('p');instructions.textContent='Tap the matching pad when the beat ring lights. Late and incorrect hits count as misses. Early taps before the window are ignored.';$('panel').append(instructions);
  const grid=document.createElement('div');grid.className='pads';$('panel').append(grid);const colors=['#e746a5','#36c6d8','#efc45c','#7650bd'];const start=performance.now(),token=epoch;
@@ -142,12 +154,12 @@ function activity(id,site=near()?.id,storyId=null){activitySite=site;storyAssign
  const title=document.createElement('p');title.textContent='Watch the cue sequence, then repeat it.';$('panel').append(title);const grid=document.createElement('div');grid.className='pads';$('panel').append(grid);const colors=['#e746a5','#36c6d8','#efc45c','#7650bd'];let ready=false;const pads=colors.map((c,i)=>{const b=button(['Pink','Cyan','Gold','Violet'][i],()=>{if(!ready||session!==s)return;L.answer(s,i);title.textContent='Cue '+s.index+'/'+a.sequence.length;if(s.done)finish(s);},grid);b.style.background=c;b.disabled=true;return b;});const token=epoch;
  (async()=>{for(const i of a.sequence){if(epoch!==token||session!==s)return;pads[i].classList.add('active');await new Promise(r=>setTimeout(r,480));pads[i].classList.remove('active');await new Promise(r=>setTimeout(r,170));}if(epoch!==token||session!==s)return;ready=true;pads.forEach(b=>b.disabled=false);title.textContent='Your turn. Repeat the cues.';})();
 }
-function challenge(id){
- const a=G.CHALLENGES[id],s=G.startChallenge(id,Math.floor(performance.now()/1000));open(a.name,a.instructions);session=s;const token=epoch;
+function challenge(id,classicPractice=null){
+ const a=G.CHALLENGES[id],s=G.startChallenge(id,Math.floor(performance.now()/1000));open(a.name,a.instructions);if(classicPractice!==null&&!startClassic(id,classicPractice))return;session=s;const token=epoch;
  const root=document.createElement('div');$('panel').append(root);
  const draw=()=>{
   if(session!==s||epoch!==token)return;
-  if(s.done){const result=G.claimChallenge(game,s);if(result){recordWin(id);persist();}open(a.name+' · Results',s.won?'Success! '+result.reward+' DB · '+result.tickets+' tickets':'Try again. Score '+s.score);button('Retry',()=>activity(id,activitySite,storyAssignment));return;}
+  if(s.done){if(classicResult(id,s.score,id==='claw'?3:20,s.won))return;const result=G.claimChallenge(game,s);if(result){recordWin(id);persist();}open(a.name+' · Results',s.won?'Success! '+result.reward+' DB · '+result.tickets+' tickets':'Try again. Score '+s.score);button('Retry',()=>activity(id,activitySite,storyAssignment));return;}
   root.replaceChildren();const info=document.createElement('p');info.textContent=id==='lanes'?'Road '+s.row+'/20 · Stars '+s.score+' · Damage '+s.damage+'/3':id==='claw'?'Prizes '+s.score+'/3 · Grabs '+s.attempts+'/6':id==='dispatch'?'Deliveries '+s.order+'/3 · Moves '+s.moves+'/55 · '+(s.carrying?'Deliver to suite':'Find bag'):'Moves '+s.moves+'/18';root.append(info);
   const board=document.createElement('div');board.className='casino-art-board';board.innerHTML=challengeArt(s);root.append(board);
   const commands=document.createElement('div');commands.className='casino-game-commands';root.append(commands);
@@ -238,11 +250,11 @@ function interact(){if(panel){close();return;}if(interior?.cabinets?.length){con
  if(!interior)button('Enter '+s.name,()=>enterInterior(s));else button('Return to street',leaveInterior);
  for(const m of S.STORY_ARCS){const p=S.chapterState(game,m.id),target=S.storyTarget(m,p);if(m.home===s.id||target?.site===s.id&&p)button('Story · '+m.name,()=>canonicalPanel(m,s));}
  for(const m of Q.MISSIONS){const p=Q.missionState(game,m.id),target=Q.missionTarget(m,p);if(p&&(m.home===s.id||target?.site===s.id))button('Legacy assignment · '+m.name,()=>missionPanel(m,s));}
- if(L.ACTIVITIES[s.activity])button('Start '+L.ACTIVITIES[s.activity].name,()=>activity(s.activity,s.id));
+ if(L.ACTIVITIES[s.activity])button('Start '+L.ACTIVITIES[s.activity].name,()=>s.id==='ticket-town'?classicMenu(s.activity):activity(s.activity,s.id));
  if(s.id==='ticket-town')button('Retro Arcade · 24 cabinets',retroMenu);
  if(['grand-chance','royal-spin','exchange'].includes(s.id))button('Family chance games',chanceMenu);
  if(['exchange','parking'].includes(s.id))button('Sell owned equipment, vehicles or property',resaleMenu);
- const extra={'ticket-town':['claw','lanes'],'grand-aurora':['dispatch'],'operations':['circuits']}[s.id]||[];for(const id of extra)button('Play '+G.CHALLENGES[id].name,()=>activity(id,s.id));
+ const extra={'ticket-town':['claw','lanes'],'grand-aurora':['dispatch'],'operations':['circuits']}[s.id]||[];for(const id of extra)button('Play '+G.CHALLENGES[id].name,()=>s.id==='ticket-town'?classicMenu(id):activity(id,s.id));
  if(s.activity==='fashion')button('Shop exclusive fashion and shoes',boutique);
  if(s.activity==='security')button('Safety training',()=>activity('pattern',s.id));
  if(s.activity==='parking'){button('Parking dispatch training',()=>activity('bellhop',s.id));button('Shop Strip vehicles',dealership);}
