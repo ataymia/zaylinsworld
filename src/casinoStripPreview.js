@@ -11,6 +11,9 @@ import {buildAvatar,defaultCustom} from './avatar.js';
 import {applyNpcSkins,applyPlayerSkin} from './avatarSkin.js';
 import {createDrivableCar} from './npc.js';
 import {buildCar} from './vehicles.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {challengeArt} from './ui/CasinoChallengeArt.js';
+import {createClothingPreview} from './ui/ClothingPreview.js';
 import * as L from './runtime/CasinoStripLife.js';
 import * as G from './runtime/CasinoStripChallenges.js';
 import * as Q from './runtime/CasinoStripMissions.js';
@@ -29,6 +32,9 @@ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 let night=true,cameraMode='third',mapExpanded=false,bloom=null,composer=null;
 function setNight(value){night=value;const color=value?'#101022':'#8ca3bd';scene.background.set(color);scene.fog.color.set(color);scene.fog.density=value?.00085:.00065;hemi.color.set(value?'#929bff':'#d8e6ff');hemi.intensity=value?1.15:2;sun.color.set(value?'#bccaff':'#ffe0b0');sun.intensity=value?.85:2;fill.intensity=value?140:0;if(bloom)bloom.strength=value?.46:.12;const b=$('lighting');if(b)b.textContent=value?'Day view':'Night view';}
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(renderer.domElement);
+// Real PBR reflection environment, independent of the visible night sky.
+try{const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();const target=pmrem.fromScene(room,.06);scene.environment=target.texture;room.dispose();pmrem.dispose();}catch(e){console.warn('Strip reflection environment unavailable',e);}
+const fittingRoom=createClothingPreview();
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,2400);
 // Cap post-process resolution on high-DPI screens. Fall back to standard
 // rendering if the device cannot construct the bloom pipeline.
@@ -88,7 +94,7 @@ function stepPopulation(dt,time){
 function toggleCart(){if(panel)return;if(driving){driving=false;player.group.visible=true;const side=[{x:position.x+3,z:position.z},{x:position.x-3,z:position.z},{x:position.x,z:position.z+3},{x:position.x,z:position.z-3}].find(p=>walkable(p.x,p.z,.7));if(side)Object.assign(position,side);return;}if(Math.hypot(position.x-cart.g.position.x,position.z-cart.g.position.z)<8){driving=true;player.group.visible=false;position.x=cart.g.position.x;position.z=cart.g.position.z;say('Local visitor car · WASD drive · F exit');}}
 let assets=null;buildCasinoStrip(scene).then(v=>{assets=v;say(shared?'Welcome to the Strip. Your main save is connected.':'Preview mode: changes are not saved to the main game.');}).catch(e=>say('Town load failed: '+e.message));
 applyNpcSkins(npcs,renderer).catch(()=>{});
-function close(){epoch++;panel=false;session=null;challengeInput=null;$('panel').style.display='none';$('panel').replaceChildren();}
+function close(){epoch++;panel=false;session=null;challengeInput=null;fittingRoom.clear();$('panel').style.display='none';$('panel').replaceChildren();}
 function open(title,desc){close();keys.clear();panel=true;const el=$('panel');el.style.display='block';const h=document.createElement('h2');h.textContent=title;el.append(h);const p=document.createElement('p');p.textContent=desc;el.append(p);button('Close',close);}
 function button(text,fn,parent=$('panel')){const b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b;}
 let activitySite=null;
@@ -112,22 +118,13 @@ function challenge(id){
   if(session!==s||epoch!==token)return;
   if(s.done){const result=G.claimChallenge(game,s);if(result){recordWin(id);persist();}open(a.name+' · Results',s.won?'Success! '+result.reward+' DB · '+result.tickets+' tickets':'Try again. Score '+s.score);button('Retry',()=>activity(id,activitySite));return;}
   root.replaceChildren();const info=document.createElement('p');info.textContent=id==='lanes'?'Road '+s.row+'/20 · Stars '+s.score+' · Damage '+s.damage+'/3':id==='claw'?'Prizes '+s.score+'/3 · Grabs '+s.attempts+'/6':id==='dispatch'?'Deliveries '+s.order+'/3 · Moves '+s.moves+'/55 · '+(s.carrying?'Deliver to suite':'Find bag'):'Moves '+s.moves+'/18';root.append(info);
-  const grid=document.createElement('div');grid.className='challenge-grid';grid.style.gridTemplateColumns='repeat('+(id==='lanes'?3:id==='circuits'?3:5)+',1fr)';root.append(grid);
+  const board=document.createElement('div');board.className='casino-art-board';board.innerHTML=challengeArt(s);root.append(board);
+  const commands=document.createElement('div');commands.className='casino-game-commands';root.append(commands);
   const act=v=>{if(session===s){G.moveChallenge(s,v);draw();}};
-  const tile=(label,style,fn)=>{const el=document.createElement(fn?'button':'div');el.className='challenge-tile '+style;el.textContent=label;if(fn)el.onclick=fn;grid.append(el);};
-  if(id==='lanes'){
-   for(let r=s.row+4;r>=s.row;r--){const {obstacle,star}=G.laneRow(s,r);for(let x=0;x<3;x++)tile(x===obstacle?'▧':x===star?'★':'·',x===obstacle?'blocked':x===star?'goal':'');}
-   for(let x=0;x<3;x++)tile(x===s.lane?'🏎':'·',x===s.lane?'player':'');
-   button('◀ Left',()=>act('left'),root);button('Right ▶',()=>act('right'),root);
-  }else if(id==='circuits'){const arrows=['↑','→','↓','←'];s.tiles.forEach((v,i)=>tile(arrows[v]+' / '+arrows[s.goal[i]],v===s.goal[i]?'goal':'',()=>act(String(i))));}
-  else{
-   for(let y=0;y<5;y++)for(let x=0;x<5;x++){
-    const here=s.x===x&&s.y===y,wall=s.walls?.some(p=>p[0]===x&&p[1]===y),target=id==='claw'?s.targets.some(p=>p[0]===x&&p[1]===y):(s.carrying?s.rooms:s.bags)[s.order]?.every((v,i)=>v===[x,y][i]);
-    tile(here?(id==='claw'?'⌖':'●'):wall?'▧':target?(id==='claw'?'★':s.carrying?'▣':'▰'):'·',here?'player':wall?'blocked':target?'goal':'');
-   }
-   for(const [key,label] of [['up','▲'],['left','◀'],['down','▼'],['right','▶']])button(label,()=>act(key),root);
-   if(id==='claw')button('Grab',()=>act('grab'),root);
-  }
+  if(id==='lanes'){button('◀ Steer left',()=>act('left'),commands);button('Steer right ▶',()=>act('right'),commands);}
+  else if(id==='circuits'){for(let i=0;i<6;i++)button('Rotate '+(i+1),()=>act(String(i)),commands);}
+  else {for(const [key,label] of [['up','▲'],['left','◀'],['down','▼'],['right','▶']])button(label,()=>act(key),commands);if(id==='claw')button('Lower claw / grab',()=>act('grab'),commands);}
+
  };
  challengeInput=key=>{const action={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[key];if(!action||id==='circuits'||id==='lanes'&& !['left','right'].includes(action))return false;G.moveChallenge(s,action);draw();return true;};
  draw();if(id==='lanes'){const timer=()=>{if(session!==s||epoch!==token||s.done)return;G.moveChallenge(s,'tick');draw();if(!s.done)setTimeout(timer,650);};setTimeout(timer,1100);}
@@ -150,8 +147,9 @@ function journal(){
 }
 function boutique(){
  open('Plaza Boutique','Exclusive Strip collection. Purchases equip immediately and persist in your shared wardrobe.');
+ const host=document.createElement('div');host.className='strip-fitting-room';$('panel').append(host);fittingRoom.show(host,game.custom);
  const items=['formal','tops','shoes','bottoms'].flatMap(x=>retailStock(x,'casino-strip')).filter(v=>v.town==='casino-strip');for(const item of new Map(items.map(v=>[v.id,v])).values()){
-  const owned=game.custom?.retailUnlocks?.includes(item.id);button(item.name+' · '+(owned?'Equip':item.price+' DB'),()=>{const r=buyAndEquipRetail(game,item.id,'casino-strip');if(!r.ok){say('Not enough DreamBucks.');return;}window.__ZW_ACTIVE_CUSTOM__=game.custom;applyPlayerSkin(player,renderer).catch(()=>{});persist();say(item.name+' equipped');boutique();});
+  const owned=game.custom?.retailUnlocks?.includes(item.id);const row=document.createElement('div');row.className='strip-retail-row';$('panel').append(row);button('Preview '+item.name,()=>{const custom=JSON.parse(JSON.stringify(game.custom));const trial={money:1e9,custom};if(buyAndEquipRetail(trial,item.id,'casino-strip').ok)fittingRoom.show(host,trial.custom);},row);button(item.name+' · '+(owned?'Equip':item.price+' DB'),()=>{const r=buyAndEquipRetail(game,item.id,'casino-strip');if(!r.ok){say('Not enough DreamBucks.');return;}window.__ZW_ACTIVE_CUSTOM__=game.custom;applyPlayerSkin(player,renderer).catch(()=>{});persist();say(item.name+' equipped');boutique();},row);
  }
 }
 function prizes(){
