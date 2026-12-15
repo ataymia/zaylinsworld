@@ -1,5 +1,5 @@
 # Zaylins World — Town Building Bible
-Version 1.0 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
+Version 2.0 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
 
 ## 1. Start here
 Read the current town blueprint, world map, canonical story pack, latest integration branch, asset inventory, existing controls, save schema and previous town acceptance reports before writing code. Resolve contradictions against the live runtime and document them. Preserve established naming and world coordinates. Never substitute a generic grid or empty grass for an authored town. Build one connectable regular town at a time; special postgame towns last.
@@ -21,7 +21,18 @@ Fill in: town ID/name, theme, references, silhouette, palette/materials, signatu
 - Each town has distinctive purchasable clothing, shoes, vehicle variants and local collectibles in the shared inventory/ownership system. Exact local exclusives must not leak into other storefronts; bought items remain usable across towns. Include prices, funds checks, equip/use, persistence and preview. Reuse shared base models with authored variants when appropriate; do not claim unique mesh when only paint differs.
 - Property ownership, rest, services, school/career progression, travel and returning to previous town must work with the same save. No real-money gambling, wagering loops or monetization in the kid-focused world.
 
-## 5. Production order
+## 5. Actual-art evidence and fidelity contract (mandatory)
+- Reference images are for planning only. Never present stock, generated concept art, a palette swatch, a wireframe, a source file, or a successful syntax check as proof of finished game art.
+- Capture actual screenshots from the exact tested commit in a running browser. Record branch, commit, URL, viewport, graphics preset, scene/location, camera, time of day, asset loading failures and FPS/frame time. Archive screenshots and logs as CI artifacts; record visual reviewer and findings separately from automated passes.
+- Inspect every named landmark from street level, approach, doorway, interior, and overhead at daytime and nighttime. Check silhouette, scale, grounding, seams, normals, texture resolution, clipping, collision, readability, lighting, signage, props, accessibility and navigation. Repair each issue and capture after-fix evidence. All named establishments must have usable spaces, not just exterior shells or generic menus.
+- Vehicles: use the same actual mesh/materials in showroom, driveable runtime and cross-town restore. Render front/rear/both sides/three-quarter angles; inspect wheels, arches, windows, lights, ground clearance, proportions, paint reflections and motion. Distinct model claims require distinct geometry. Check steering, collisions, ownership, purchase refusal, equip/summon, travel, reload, damage, fuel and performance. No reference car photos as delivery evidence.
+- Wardrobe: show actual skinned avatar front/back/side views, shoe close-ups, walking/running/sitting and relevant animations, varied bodies and skin tones; inspect seams, clipping, proportions, textures, materials, color coordination and rig compatibility. Verify fitting before charging; reject/rollback failures. Preview must use the same garment as gameplay. Inspect persistence and cross-town wear.
+- Minigames: unique authored graphics and mechanics, coherent sound/animation, responsive controls, clear objective, HUD, feedback, progression, tutorial, win/fail, retry/cancel, pause, and keyboard/touch support. Inspect real rendered boards at each stage, on desktop and mobile, including success and failure. Test mechanics beyond ideal paths: wrong inputs, edge cases, timing, all finite seeds where practical, rewards, re-entry, cancellation and save/reload. No generic symbol-grid placeholders or reskinned quizzes passed off as polished games.
+- Characters: inspect actual loaded rigs, walking/idle animations, outfits, names and physical placement. Never count a fallback mesh as a finished source model. Population counts must distinguish logical actors from rendered actors.
+- Visual acceptance is human review of actual captures or direct runtime, not simply a green screenshot-generation job. Do not assert every pixel is correct without reviewing the evidence. Any unresolved severe defect, inaccessible feature, absent render, or untested integration blocks release.
+- Evidence bundle per town: screenshots (day/night, arrival, each district and interior, minigame states, all exclusive products), actual mesh/asset audit, functional playthrough logs, save migration/travel tests, device/performance measurements, defects and fixes, commit SHA and release decision. No 10/10 certification on unverified evidence.
+
+## 6. Production order
 1. Audit source and reference; write identity sheet and district layout.
 2. Build traversable terrain and infrastructure; validate footprints, paths and collision.
 3. Place landmarks, interiors, asset details and readable signs; tune camera and light.
@@ -31,7 +42,7 @@ Fill in: town ID/name, theme, references, silhouette, palette/materials, signatu
 7. Conduct street-level and overhead visual inspection at day/night; repair ugly or misplaced assets. Record screenshots, errors, asset misses and FPS on representative hardware.
 8. Run regression and build; report actual verified counts, unresolved defects and branch/commit. Merge only after acceptance; never claim 10/10 if visual/runtime checks remain.
 
-## 6. Release gates (all required)
+## 7. Release gates (all required)
 - [ ] Geography, travel, roads, collisions, doors, props, landmarks and interior paths verified.
 - [ ] Shared controls and systems intact; no duplicate bindings or town-specific save forks.
 - [ ] Every named service works; all retail variants buy/equip/use/save correctly.
@@ -39,6 +50,8 @@ Fill in: town ID/name, theme, references, silhouette, palette/materials, signatu
 - [ ] Story chapters and decisions verified from start through finale and reload.
 - [ ] Day/night signage, theme, assets, NPCs, traffic, audio and performance visually checked.
 - [ ] Clean save, migrated save, travel, return and reload tested.
-- [ ] Build and regression suite green; blockers documented; user acceptance before declaring final.
+- [ ] Actual in-game art captures reviewed for every landmark, interior, exclusive vehicle, garment and minigame; defects repaired and re-captured.
+- [ ] Full desktop/mobile playthroughs, real asset load checks and measured performance on representative hardware; no placeholders or silent fallback substitutions.
+- [ ] Build and regression suite green on the final commit; artifacts available, blockers documented; user acceptance before declaring final.
 
 A town is not complete when its map is complete. It is complete when a player could live there, play there, earn there, explore there, and return without breaking the rest of Zaylins World.
