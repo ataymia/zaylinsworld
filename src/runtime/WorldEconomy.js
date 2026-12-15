@@ -36,14 +36,14 @@ export function beginArcadeRun(state,id,{practice=false,persist=()=>true}={}){
 export function settleArcadeRun(state,ticket,result,persist=()=>true){
  if(!ticket||ticket.practice)return {ok:true,payout:0,net:0,practice:true};
  const p=state.casinoStrip,active=p?.arcadeActive;
- if(!active||active.serial!==ticket.serial||active.id!==ticket.id||result.id!==ticket.id||!result.done)return {ok:false,reason:'invalid-or-settled-ticket',payout:0};
- const ledger=arcadeLedger(state,active.day),oldLedger=JSON.parse(JSON.stringify(ledger)),oldMoney=state.money,oldBoard=p.arcadeLeaderboard;
+ if(!active||active.serial!==ticket.serial||active.id!==ticket.id||result.id!==ticket.id||!result.done||!Number.isFinite(result.score)||!Number.isFinite(result.goal)||!Number.isFinite(result.t)||result.score<0||result.score>result.goal||result.goal<1||result.t<0)return {ok:false,reason:'invalid-or-settled-ticket',payout:0};
+ const ledger=arcadeLedger(state,active.day),oldLedger=JSON.parse(JSON.stringify(ledger)),oldMoney=state.money,oldBoard=p.arcadeLeaderboard,oldTickets=p.tickets;
  const payout=Math.max(0,Math.min(arcadeQuote(result.type,result.score,result.goal,result.won),ECONOMY.arcadeDailyCap-ledger.total));
- ledger.total+=payout;ledger.games[ticket.id]=(ledger.games[ticket.id]||0)+1;state.money+=payout;delete p.arcadeActive;
+ ledger.total+=payout;ledger.games[ticket.id]=(ledger.games[ticket.id]||0)+1;state.money+=payout;if(payout>0)p.tickets=(p.tickets||0)+Math.min(3,Math.floor(payout/10)+1);delete p.arcadeActive;
  const entry={score:result.score,goal:result.goal,won:!!result.won,seconds:Math.round(result.t*10)/10,day:active.day,payout};
  const entries=[...(oldBoard?.[ticket.id]||[]),entry].sort((a,b)=>b.score-a.score||Number(b.won)-Number(a.won)||a.seconds-b.seconds).slice(0,5);
  p.arcadeLeaderboard={...(oldBoard||{}),[ticket.id]:entries};
- if(!saveAttempt(persist)){state.money=oldMoney;Object.assign(ledger,oldLedger);p.arcadeActive=active;p.arcadeLeaderboard=oldBoard;return {ok:false,reason:'save-failed',payout:0};}
+ if(!saveAttempt(persist)){state.money=oldMoney;Object.assign(ledger,oldLedger);p.arcadeActive=active;p.arcadeLeaderboard=oldBoard;p.tickets=oldTickets;return {ok:false,reason:'save-failed',payout:0};}
  return {ok:true,payout,net:payout-ARCADE_ENTRY,practice:false};
 }
 export function abandonArcadeRun(state,ticket,persist=()=>true){
