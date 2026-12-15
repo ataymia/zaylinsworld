@@ -1,5 +1,5 @@
 # Zaylins World — Town Building Bible
-Version 2.1 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
+Version 2.2 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
 
 ## 1. Start here
 Read the current town blueprint, world map, canonical story pack, latest integration branch, asset inventory, existing controls, save schema and previous town acceptance reports before writing code. Resolve contradictions against the live runtime and document them. Preserve established naming and world coordinates. Never substitute a generic grid or empty grass for an authored town. Build one connectable regular town at a time; special postgame towns last.
@@ -19,7 +19,7 @@ Fill in: town ID/name, theme, references, silhouette, palette/materials, signatu
 - All towns have meaningful repeatable jobs, at least three genuinely distinct interactive minigame mechanics (not quizzes with reskins or one-button rewards), difficulty/skill progression, instructions, visible feedback, win/loss, cancellation, retry and bounded rewards. Quizzes may supplement learning.
 - Canonical story pack is source of truth. Physically locate named leads and connect dialogue, objectives, prerequisites, choices, consequences, finale, rewards and unlocked repeatables. Do not mark planned chapters live without tested event hooks. Side missions and an optional non-crime route must exist. No fake completion or reward duplication.
 - Each town has distinctive purchasable clothing, shoes, vehicle variants and local collectibles in the shared inventory/ownership system. Exact local exclusives must not leak into other storefronts; bought items remain usable across towns. Include prices, funds checks, equip/use, persistence and preview. Reuse shared base models with authored variants when appropriate; do not claim unique mesh when only paint differs.
-- Property ownership, rest, services, school/career progression, travel and returning to previous town must work with the same save. No real-money wagering, paid currency purchases, cash-out, or convertible rewards. In the Strip only, designated chance games can use actual saved DreamBucks, with transparent odds, bounded stakes and separate free practice.
+- Property ownership, rest, services, school/career progression, travel and returning to previous town must work with the same save. No real-money wagering, paid currency purchases, cash-out, or convertible rewards. In the Strip only, designated chance games can use actual saved DreamBucks, with transparent odds, wallet-funded stakes and separate free practice.
 
 ## 4a. Shared DreamBucks economy and town specialties
 - Every town must have a compelling specialty, not merely a different visual skin. Fishing Harbor is the fishing/marine destination; Casino Strip is the arcade and entertainment capital.
@@ -31,6 +31,13 @@ Fill in: town ID/name, theme, references, silhouette, palette/materials, signatu
 - Resale requires verified ownership and recorded purchase-price basis; weapons, vehicles and secondary homes depreciate, with condition affecting vehicle value. Remove ownership and equip/active references atomically and prevent duplicate payouts. Do not confiscate existing balances or retroactively inflate old purchase receipts; protect starter essentials.
 - A local browser save is not tamper-proof. Do not claim competitive or monetary integrity until server-side validation exists.
 
+## 4b. Banking and motor services
+- One protected DreamBank balance per save; keep existing DreamBucks as wallet cash on migration. Deposit and withdraw at physical ATMs and bank desks. No direct spending from savings. Defeat and arrest forfeit carried cash, not bank savings or permanent property. Test both paths and reload/travel.
+- Place visible, mapped, accessible ATMs at fuel stations, commercial centers, transit, hotels and other high-traffic entrances; distribute across every district and measure walking distance. Do not block doors, streets or sidewalks.
+- Every town must have a drive-up fuel forecourt with actual pumps, prices, vehicle fuel consumption and repair services. Repair and fuel must update shared vehicle condition; no free full repair or refill by summoning.
+- Provide multiple Auto Haus outlets in each town, using shared ownership, showroom, buy/sell and service systems. Reserve customization stations and unlock customization only when that feature ships. Do not present a future menu as working customization.
+- Arcade and chance games have no daily round/loss cap. Paid entry and payouts remain transactional; practice has no monetary reward. Chance wagers cannot exceed carried cash or use bank funds directly, overdrafts or loans. Debt education should be separate from wagering.
+ 
 ## 5. Actual-art evidence and fidelity contract (mandatory)
 - Reference images are for planning only. Never present stock, generated concept art, a palette swatch, a wireframe, a source file, or a successful syntax check as proof of finished game art.
 - Capture actual screenshots from the exact tested commit in a running browser. Record branch, commit, URL, viewport, graphics preset, scene/location, camera, time of day, asset loading failures and FPS/frame time. Archive screenshots and logs as CI artifacts; record visual reviewer and findings separately from automated passes.
