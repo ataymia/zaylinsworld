@@ -2191,9 +2191,20 @@ function openEvidenceLocker() {
 function setupWorldATMs(){
  const anchors=Object.entries(entranceMap).filter(([id,v])=>v?.doorPos).map(([id,v])=>({id,x:v.doorPos.x,z:v.doorPos.z}));
  if(gasStation?.doorPos)anchors.unshift({id:'gas',x:gasStation.doorPos.x,z:gasStation.doorPos.z});
- const valid=(x,z,r)=>{const harbor=inFishingHarbor({x,z});return parkingRoadClear(x,z,harbor?[FISHING_HIGHWAY,...HARBOR_ROUTES]:STARTER_TOWN_RUNTIME_PLAN.routes,1)&&!(harbor?(harborWorld?.colliders||[]):cityColliders).some(b=>x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z);};
+ const spawn=state.pos;
+ const valid=(x,z,r)=>{
+  const harbor=inFishingHarbor({x,z}),routes=harbor?[FISHING_HIGHWAY,...HARBOR_ROUTES]:STARTER_TOWN_RUNTIME_PLAN.routes;
+  if(!harbor&&!starterTownBoundaryGuard.isInsidePlayable({x,z},2))return false;
+  if(!parkingRoadClear(x,z,routes,2.4+r))return false;
+  if(!harbor&&!starterTownBoundaryGuard.isInsideTerrain({x,z},2))return false;
+  if(harbor&&Math.hypot(harborSafePoint({x,z}).x-x,harborSafePoint({x,z}).z-z)>.01)return false;
+  if(!harbor&&spawn&&Math.hypot(spawn.x-x,spawn.z-z)<9)return false;
+  if(anchors.some(a=>Math.hypot(a.x-x,a.z-z)<2.3+r))return false;
+  return !(harbor?(harborWorld?.colliders||[]):cityColliders).some(b=>x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z);
+ };
  worldATMs=planATMs(anchors,valid,{spacing:65,max:60});
- for(const p of worldATMs){buildATM(scene,p);if(!inFishingHarbor(p))addTownMarkers([{x:p.x,z:p.z,color:'#80dfc8',icon:'ATM'}]);}
+ for(const p of worldATMs){const model=buildATM(scene,p);model.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(model);(inFishingHarbor(p)?harborWorld.colliders:cityColliders).push(box);if(!inFishingHarbor(p))addTownMarkers([{x:p.x,z:p.z,color:'#80dfc8',icon:'ATM'}]);}
+ debug.set('worldATMs',worldATMs.length);
 }
 function bankOpts(){
  const b=ensureBank(state),choices=[];
@@ -2203,7 +2214,7 @@ function bankOpts(){
  choices.push({label:(kind==='deposit'?'Deposit ':'Withdraw ')+n+' DB'+(n===available?' (all)':''),onPick:()=>{const r=bankTransfer(state,kind,n,saveNow);notify(r.ok?'Transfer complete.':r.reason);return bankOpts();}});
  }}
  choices.push({label:'Close',onPick:()=>{}});
- return {name:'DreamBank ATM',text:'Wallet: '+state.money+' DB\\nProtected bank: '+b.balance+' DB\\nOnly carried cash is lost on defeat or arrest. Bank funds cannot be spent directly.',choices};
+ return {name:'DreamBank ATM',text:'Wallet: '+state.money+' DB\\nProtected bank: '+b.balance+' DB\\nOnly carried cash is lost on defeat or arrest. Bank card is accepted at supported shops.',choices};
 }
 function openWorldBank(){openDialogue(bankOpts());}
 function registerInteractables(entrances) {
@@ -3671,7 +3682,7 @@ function updateCar(dt) {
   const dir = new THREE.Vector3(Math.sin(v.g.rotation.y), 0, Math.cos(v.g.rotation.y));
   const before = v.g.position.clone();
   v.g.position.addScaledVector(dir, v.speed * dt); v.g.position.y = 0;
-  resolveCollision(v.g.position, 1.5, inFishingHarbor(v.g.position) ? harborWorld?.colliders : cityColliders);
+  resolveCollision(v.g.position, 1.5, (inFishingHarbor(v.g.position)||onFishingHighway(v.g.position)) ? harborWorld?.colliders : cityColliders);
   const boundaryAction = enforceLiveStarterTownBoundary(v.g.position, { vehicle: v });
   const trafficOffense = boundaryAction
     ? null
@@ -4861,7 +4872,7 @@ function aimDirFromCursor() {
 
 // ── collisions ─────────────────────────────────────────────────────────────────
 function activeColliders() {
-  if (area === 'city') return player && inFishingHarbor(player.group.position) ? (harborWorld?.colliders || []) : cityColliders;
+  if (area === 'city') return player && (inFishingHarbor(player.group.position)||onFishingHighway(player.group.position)) ? (harborWorld?.colliders || []) : cityColliders;
   return interiors.byId[area]?.colliders || [];
 }
 function resolveCollision(pos, radius, list) {
@@ -4974,7 +4985,7 @@ function updatePlayer(dt, t) {
   velY -= 14 * dt; p.y += velY * dt;
   if (p.y <= 0) { p.y = 0; velY = 0; onGround = true; }
 
-  resolveCollision(p, 0.5, inFishingHarbor(p) ? harborWorld?.colliders : null);
+  resolveCollision(p, 0.5, (inFishingHarbor(p)||onFishingHighway(p)) ? harborWorld?.colliders : null);
   if(area==='city')resolveFootMovement(p,previousFoot,monsterForm?.65:.48);
   enforceLiveStarterTownBoundary(p);
 
