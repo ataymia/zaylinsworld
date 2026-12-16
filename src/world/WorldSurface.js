@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {WORLD_SURFACE_BOUNDS,FOUNDATION_ROADS,WORLD_PARCELS,ACTIVITY_RESERVES,FAST_TRAVEL_NODES,roadClear} from '../config/WorldSurfacePlan.js';
 import {DISTRICTS} from '../config/worldMapPlan.js';
-const color={ 'rich-hills':'#789875','tech-city':'#768f83','casino-strip':'#9c8d78','dungeon-outskirts':'#ad9272','obby-canyon':'#bf916e','starline-city':'#a7a285','aqualume':'#6b9c9c'};
+const color={ 'rich-hills':'#789875','tech-city':'#768f83','casino-strip':'#9c8d78','dungeon-outskirts':'#ad9272','obby-canyon':'#bf916e','starline-city':'#a7a285'};
 export function buildWorldSurface(scene){
  const group=new THREE.Group();group.name='ZW_RegionalSurfaceFoundation';scene.add(group);
  const material=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.98});
@@ -23,12 +23,12 @@ export function buildWorldSurface(scene){
   const x1=xs[ix-1],x2=xs[ix],z1=zs[iz-1],z2=zs[iz];
   if(x1===-1200&&x2===1200&&((z1>=-3700&&z2<=-1500)||(z1>=-1200&&z2<=1200)))continue;
   for(let x=x1;x<x2;x+=400)for(let z=z1;z<z2;z+=400){const xx=Math.min(x+400,x2),zz=Math.min(z+400,z2),cx=(x+xx)/2,cz=(z+zz)/2;
-   const t=DISTRICTS.find(t=>Math.abs(cx-t.origin.x)<t.bounds.w/2&&Math.abs(cz-t.origin.z)<t.bounds.h/2);
+   const t=DISTRICTS.find(t=>t.id!=='aqualume'&&Math.abs(cx-t.origin.x)<t.bounds.w/2&&Math.abs(cz-t.origin.z)<t.bounds.h/2);
    const c=color[t?.id]||['#788a62','#7e9068','#83916c'][(Math.abs(Math.round(x/400)+Math.round(z/400)))%3];land(x,xx,z,zz,c);
   }
  }
  for(const [c,items] of tiles)addBatch('regional-ground-'+c,plane,c,items);
- const asphalt=[],foot=[],shoulder=[],paint=[],junctions=[],rails=[];const segmentSeen=new Set();
+ const asphalt=[],foot=[],shoulder=[],paint=[],junctions=[],rails=[],sidewalks=[];const segmentSeen=new Set();
  const renderRoads=[...FOUNDATION_ROADS].sort((a,b)=>b.width-a.width);
  for(const r of renderRoads){
   for(let i=1;i<r.points.length;i++){
@@ -39,13 +39,15 @@ export function buildWorldSurface(scene){
    (r.footOnly?foot:asphalt).push(item);
    if(!r.footOnly){
     shoulder.push({...item,y:-.012,w:r.width+4,h:.03});
-    for(let t=12;t<L-5;t+=32)paint.push({x:a.x+dx*t/L,z:a.z+dz*t/L,y:.062,w:.24,h:.018,d:8,yaw});
+    for(let t=16;t<L-16;t+=32){const xx=a.x+dx*t/L,zz=a.z+dz*t/L;paint.push({x:xx,z:zz,y:.062,w:.24,h:.018,d:8,yaw});if(r.regional&&r.width>=22)for(const side of [-1,1])paint.push({x:xx+side*dz/L*r.width*.24,z:zz-side*dx/L*r.width*.24,y:.061,w:.12,h:.016,d:8,yaw});}
+    if(!r.regional&&['local','main','parkway'].includes(r.tier))for(const side of [-1,1])for(let t=10;t<L-10;t+=10){const off=r.width/2+2.1,xx=a.x+dx*t/L+side*dz/L*off,zz=a.z+dz*t/L-side*dx/L*off;if(roadClear({x:xx,z:zz},1.35))sidewalks.push({x:xx,z:zz,y:.025,w:2.8,h:.07,d:9.8,yaw});}
     if(r.tier==='bridge')for(const side of [-1,1])rails.push({x:x+side*dz/L*(r.width/2+1),z:z-side*dx/L*(r.width/2+1),y:.06,w:.28,h:.03,d:L,yaw});
    }
    for(const p of [a,b])junctions.push({x:p.x,z:p.z,y:.017,w:r.width,h:.065,d:r.width});
   }
  }
  addBatch('road-shoulders',box,'#a6a594',shoulder);addBatch('asphalt-network',box,'#343c43',asphalt);addBatch('footpaths',box,'#b8a38b',foot);
+ addBatch('walkable-sidewalks',box,'#aca99c',sidewalks);
  addBatch('junctions',new THREE.CylinderGeometry(.5,.5,1,20),'#343c43',junctions);
  addBatch('lane-markings',box,'#e3cf8b',paint);addBatch('bridge-edge-markings',box,'#a3b2b8',rails);
  // Blueprint outlines remain unobtrusive ground paint, never placeholder blocks.
@@ -69,5 +71,5 @@ export function buildWorldSurface(scene){
   const a=r.points[0],b=r.points[1],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
   for(const side of [1,-1]){const p={x:a.x+dx/L*65+side*dz/L*(r.width/2+15),z:a.z+dz/L*65-side*dx/L*(r.width/2+15)};if(roadClear(p,3)){label(r.name,p.x,p.z,5,24);break;}}
  }
- return {group,pads,report:{roads:FOUNDATION_ROADS.length,roadSegments:asphalt.length,groundTiles:[...tiles.values()].reduce((n,a)=>n+a.length,0),beacons:pads.length}};
+ return {group,pads,report:{roads:FOUNDATION_ROADS.length,roadSegments:asphalt.length,groundTiles:[...tiles.values()].reduce((n,a)=>n+a.length,0),beacons:pads.length,sidewalkSegments:sidewalks.length}};
 }
