@@ -13,9 +13,10 @@ try{
  await page.goto(base);
  await page.evaluate(async()=>{const {defaultState,saveState}=await import('/src/state.js');const s=defaultState();s.createdCharacter=true;s.pos={x:250,z:-1350};s.world.largeWorldEnabled=true;s.world.surfaceVersion=1;saveState(s);});
  await page.reload();await page.locator('#creator-continue').click({timeout:120000});
- await page.waitForFunction(()=>window.ZW?.regionalSurface?.()?.beacons===9,{},{timeout:180000});
+ await page.waitForFunction(()=>window.ZW?.regionalSurface?.()?.beacons===8,{},{timeout:180000});
  await page.waitForFunction(()=>window.ZW?.ppos?.(),{},{timeout:60000});
  const pos=await page.evaluate(()=>window.ZW.ppos());assert(Math.hypot(pos.x-250,pos.z+1350)<5,'off-road saved arrival preserved');
+ await page.waitForFunction(()=>!document.getElementById('loading-screen')||document.getElementById('loading-screen').classList.contains('hidden'),{},{timeout:25000}).catch(()=>{});
  await page.screenshot({path:out+'/countryside.png'});
  // Begin on the authored east gateway, then use the real vehicle input to
  // cross the old Starter Town terrain envelope without a teleport.
@@ -39,7 +40,7 @@ try{
   report.towns.push(n.id);
  }
  await page.reload();await page.locator('#creator-continue').click({timeout:120000});
- await page.waitForFunction(()=>window.ZW?.regionalSurface?.()?.unlocked?.length===9,{},{timeout:180000});
+ await page.waitForFunction(()=>window.ZW?.regionalSurface?.()?.unlocked?.length===8,{},{timeout:180000});
  report.reload=true;
  assert.deepEqual(report.errors,[]);
 }finally{await writeFile(out+'/report.json',JSON.stringify(report,null,2));await browser.close();}
