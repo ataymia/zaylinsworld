@@ -1,8 +1,8 @@
 # Zaylins World — Town Building Bible
-Version 2.3 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
+Version 2.4 · Mandatory cross-town production contract · Theme is variable; quality and systems are not.
 
 ## 1. Start here
-Read the current town blueprint, world map, canonical story pack, latest integration branch, asset inventory, existing controls, save schema and previous town acceptance reports before writing code. Resolve contradictions against the live runtime and document them. Preserve established naming and world coordinates. Never substitute a generic grid or empty grass for an authored town. Build one connectable regular town at a time; special postgame towns last.
+Read the current town blueprint, world map, canonical story pack, latest integration branch, asset inventory, existing controls, save schema and previous town acceptance reports before writing code. Resolve contradictions against the live runtime and document them. Preserve established naming and world coordinates. Never substitute a generic grid or empty grass for an authored town. Validate the continuous eight-town surface road foundation first, then integrate and populate one regular town at a time. Aqualume is a separate underwater bonus world exclusively unlocked by landing Golden Gillyfish at Fishing Harbor, never by surface roads or public fast travel.
 
 ## 2. The town identity sheet (the only variable layer)
 Fill in: town ID/name, theme, references, silhouette, palette/materials, signature landmarks, terrain/weather/time-of-day mood, street hierarchy, district map, population density by district/time, local fashion/shoes, vehicles, jobs, school specialty, local games, signature story conflict, arrival reveal and connections. Theme affects expression, not whether core systems exist. Every district has a purpose and visual transition. No copied brands or mismatched assets.
@@ -72,3 +72,8 @@ Fill in: town ID/name, theme, references, silhouette, palette/materials, signatu
 - [ ] Build and regression suite green on the final commit; artifacts available, blockers documented; user acceptance before declaring final.
 
 A town is not complete when its map is complete. It is complete when a player could live there, play there, earn there, explore there, and return without breaking the rest of Zaylins World.
+
+## Regional foundation and pursuit acceptance
+- TechTown is the central hub with direct links to every other surface town. Preserve alternate routes and the authored world coordinates in WorldSurfacePlan.js; route graph, render geometry, map and position persistence must agree.
+- Public fast travel is discovery-gated, permits wanted players, and leaves occupied vehicles behind. Wanted stars persist across travel. Aqualume is absent from the surface map and public travel nodes.
+- Police dispatch from a valid off-camera road, use the regional graph, keep the last known suspect position, deploy consistently sized uniformed officers from cruisers and update one arrest-contact timer per frame. Escalation comes from reported events, not random stars. Test stationary arrest, moving vehicle pursuit, search cooldown, fast travel while wanted, and bank retention. A separate preview runtime is not proof of regional gameplay parity.
