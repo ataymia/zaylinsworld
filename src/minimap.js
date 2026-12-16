@@ -251,7 +251,7 @@ if (typeof window !== 'undefined') {
 
 // Draw one frame. playerPos = {x,z}; headingRad = world heading (0 = +z/north);
 // traffic = array of {x,z}; npcs = optional array of {x,z}.
-export function draw(playerPos, headingRad, traffic = [], npcs = []) {
+export function draw(playerPos, headingRad, traffic = [], npcs = [], police = []) {
   if (!ctx) return;
   lastPlayerPosition = { x: playerPos.x, z: playerPos.z };
   canvas.dataset.orientation=expanded?'north-up':'heading-up';canvas.dataset.heading=String(headingRad);
@@ -442,6 +442,7 @@ export function draw(playerPos, headingRad, traffic = [], npcs = []) {
     ctx.beginPath(); ctx.arc(px(n.x), py(n.z), 1.5, 0, Math.PI * 2); ctx.fill();
   }
 
+  for(const u of police){const x=px(u.x),y=py(u.z);ctx.fillStyle='#e76068';ctx.strokeStyle='#b4ddff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,u.kind==='car'?4:3,0,Math.PI*2);ctx.fill();ctx.stroke();}
   // player heading arrow
   const x = px(playerPos.x), y = py(playerPos.z);
   ctx.save();
