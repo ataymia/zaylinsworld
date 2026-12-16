@@ -613,7 +613,7 @@ function placeStarterCarAtArrival() {
     source: 'starter-grant',
     makeActive: !state.vehicleState.activeVehicleId,
   });
-  const placement = starterVehicleSpawnNear(state.boating?.riding ? HARBOR_BOAT_EXIT : state.pos, { facing: state.facing,routes:regionalSurface?WORLD_ROADS.filter(r=>!r.footOnly):STARTER_TOWN_RUNTIME_PLAN.routes });
+  const savedPark=state.world?.parkedOwnedVehicle;const placement=regionalSurface&&savedPark?.id===state.vehicleState.activeVehicleId&&surfaceValid(savedPark)?{...savedPark,source:'saved-parked-vehicle',distanceFromPlayer:Math.hypot(savedPark.x-state.pos.x,savedPark.z-state.pos.z)}:starterVehicleSpawnNear(state.boating?.riding ? HARBOR_BOAT_EXIT : state.pos, { facing: state.facing,routes:regionalSurface?WORLD_ROADS.filter(r=>!r.footOnly):STARTER_TOWN_RUNTIME_PLAN.routes });
   car.g.position.set(placement.x, 0, placement.z);
   car.g.rotation.y = placement.rotationY;
   car.spawn.set(placement.x, 0, placement.z);
@@ -2981,7 +2981,7 @@ function syncCurrentWorldTown(position) {
 }
 function openRegionalTravel(node){
  const found=activateNode(state,pursuitPosition());if(!found)return;minimap?.setFastTravelUnlocked?.(state.world.fastTravelUnlocked);saveNow();
- const choices=unlockedNodes(state).filter(n=>n.id!==node.id).map(n=>({label:'Fast travel · '+n.name,onPick:()=>{const dest=travelDestination(state,n.id);if(!dest||inBoat)return;if(inCar)exitCar();if(state.wanted>0){regionalPursuit=newPursuit();regionalPursuit.lastKnown={x:dest.x,z:dest.z};wantedPrev=0;}player.group.position.set(dest.x,0,dest.z);controls.snapTo(player.group.position,player.eyeHeight);syncCurrentWorldTown(dest);saveNow();notify('Arrived at '+dest.name);}}));
+ const choices=unlockedNodes(state).filter(n=>n.id!==node.id).map(n=>({label:'Fast travel · '+n.name,onPick:()=>{const dest=travelDestination(state,n.id);if(!dest||inBoat)return;if(inCar)exitCar();if(car&&state.vehicleState?.activeVehicleId)state.world.parkedOwnedVehicle={id:state.vehicleState.activeVehicleId,x:car.g.position.x,z:car.g.position.z,rotationY:car.g.rotation.y};if(state.wanted>0){regionalPursuit=newPursuit();regionalPursuit.lastKnown={x:dest.x,z:dest.z};wantedPrev=0;}player.group.position.set(dest.x,0,dest.z);controls.snapTo(player.group.position,player.eyeHeight);syncCurrentWorldTown(dest);saveNow();notify('Arrived at '+dest.name);}}));
  if(node.id==='casino-strip')choices.push({label:'Enter existing Casino Strip gameplay preview',onPick:travelToStrip});
  choices.push({label:'Close',onPick:()=>{}});
  openDialogue({name:node.name+' · Fast travel',text:'Travel point unlocked. Visit each destination before fast travel becomes available. Vehicles stay behind; wanted stars are retained. '+choices.length+' options.',choices});
@@ -3587,6 +3587,7 @@ function summonOwnedCar(method=null) {
   if(quote.cost){const r=recoverVehicle(state,car,method,()=>saveNow());if(!r.ok){notify('Recovery refused: '+r.reason+'. Earn more or find another ride.');return false;}}
   const position = player.group.position;
   const placed = starterVehicleSpawnNear(position, { facing: player.group.rotation.y,routes:regionalSurface?WORLD_ROADS.filter(r=>!r.footOnly):STARTER_TOWN_RUNTIME_PLAN.routes });
+  delete state.world.parkedOwnedVehicle;
   car.g.position.set(placed.x, 0, placed.z);
   car.g.rotation.y = placed.rotationY;
   car.speed = 0;
@@ -4411,8 +4412,9 @@ function policeMove(pos,target,speed,dt,radius){
  return Math.hypot(pos.x-before.x,pos.z-before.z);
 }
 function updatePolice(dt){
- if(area!=='city'||!player)return;
+ if(!player)return;
  const stars=state.wanted||0;if(!stars){if(policeUnits.length||policeCars.length)despawnAllPolice();regionalPursuit=newPursuit();wantedPrev=0;return;}
+ if(area!=='city'){const result=stepPursuit(regionalPursuit,{stars,dt,position:returnPos,seen:false,contact:false,stopped:true});if(result.clearStar){state.wanted=Math.max(0,stars-1);state.heat=Math.max(0,(state.heat||0)-25);if(!state.wanted){clearWanted();missionEvent('lost-cops');notify('Police search ended.');}saveNow();}return;}
  const p=pursuitPosition(),cfg=policyFor(stars),seen=copsCanSeePlayer();
  const reported=wantedPrev<stars||lastCrimeSequence!==(state.crimeSequence||0);
  lastCrimeSequence=state.crimeSequence||0;wantedPrev=stars;
@@ -6101,6 +6103,7 @@ function saveNow() {
   }
   state.facing = inBoat?state.boating.yaw:player.group.rotation.y;
   if (car && state.vehicleState?.activeVehicleId) {
+    if(state.world.parkedOwnedVehicle&&regionalSurface)state.world.parkedOwnedVehicle={id:state.vehicleState.activeVehicleId,x:car.g.position.x,z:car.g.position.z,rotationY:car.g.rotation.y};
     updateOwnedVehicleCondition(state, state.vehicleState.activeVehicleId, {
       fuel: car.fuel ?? state.fuel ?? 100,
       damage: car.damage ?? state.carDamage ?? 0,
@@ -6154,8 +6157,9 @@ function aimRayOnTarget() {
 }
 function locationLabel() {
   if(inBoat)return '⛵ Fishing Harbor waters';
-  if (inCar) return state.world?.townId==='fishing-harbor'?'🚗 Fishing Harbor':'🚗 Driving';
+  if (inCar) return regionalSurface?'Driving · '+(townAt((drivingVehicle||car).g.position)?.name||'Regional highway'):state.world?.townId==='fishing-harbor'?'🚗 Fishing Harbor':'🚗 Driving';
   if (area !== 'city') return interiors.byId[area].name;
+  if(regionalSurface){const town=townAt(player.group.position);return town?.name||'Regional countryside';}
   if(state.world?.townId==='fishing-harbor')return '🎣 Fishing Harbor';
   return (SERVERS.find(s => s.id === state.server)?.name || 'City') + ' — City';
 }
