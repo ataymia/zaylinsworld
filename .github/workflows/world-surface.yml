@@ -1,0 +1,46 @@
+name: World Surface Acceptance
+on:
+  push:
+    branches: ['build/casino-strip-foundation']
+    paths:
+      - 'src/config/WorldSurfacePlan.js'
+      - 'src/world/WorldSurface.js'
+      - 'src/main.js'
+      - 'src/state.js'
+      - 'src/minimap.js'
+      - 'src/ui.js'
+      - 'src/runtime/RegionalPursuit.js'
+      - 'tools/check-regional-pursuit.mjs'
+      - 'tools/check-world-surface.mjs'
+      - 'tools/playtest-world-surface.mjs'
+      - '.github/workflows/world-surface.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  surface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: node tools/check-world-surface.mjs
+      - run: node tools/check-regional-pursuit.mjs
+      - run: npm run build
+        env:
+          ZTA_PAGES_DEPLOYMENT: '1'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p artifacts/world-surface
+          npm run dev -- --host 127.0.0.1 > artifacts/world-surface/vite.log 2>&1 &
+          node tools/playtest-world-surface.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world-surface-acceptance
+          path: artifacts/world-surface/

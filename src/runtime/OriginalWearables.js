@@ -142,10 +142,11 @@ function makeGarment(source,style,variant){
 }
 export function applyOriginalWearables(instance,custom){
  const selected=[['modularTop','topTexture','ZW_Top_TShirt'],['modularBottom','bottomTexture','ZW_Bottom_Jeans'],['modularShoes','shoesTexture','ZW_Shoes_Basketball']];
- const source=bodyTemplate(instance.model);
+ const source=bodyTemplate(instance.model);instance.wearableAudit={};
  for(const [slot,texture,fallback] of selected){
   const style=custom[slot];if(!isOriginal(style))continue;
   let ok=false;try{if(source)ok=!!makeGarment(source,style,variantFor(style,custom[texture]));}catch(error){console.warn('[wearables] fit fallback',style,error);}
+  instance.wearableAudit[slot]={style,variant:custom[texture],fitted:ok};
   if(!ok){const node=instance.model.getObjectByName(fallback);if(node)node.visible=true;}
  }
 }

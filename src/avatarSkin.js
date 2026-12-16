@@ -286,6 +286,13 @@ function importedRig(root) {
   };
 }
 
+// Fitting room uses the same hands-down directional pose as live gameplay.
+export function poseModularPreview(modular){
+ if(!modular?.group)return false;
+ const l=makeDirectionalArmDriver(modular.bones.leftArm,modular.anchors.leftHand,modular.group,new THREE.Vector3(.14,-1,.03));
+ const r=makeDirectionalArmDriver(modular.bones.rightArm,modular.anchors.rightHand,modular.group,new THREE.Vector3(-.14,-1,.03));
+ modular.group.updateWorldMatrix(true,true);return !!(l&&r);
+}
 function remapPlayerRig(avatar, modular) {
   if (!avatar?.parts || !modular) return;
   rememberProceduralParts(avatar);

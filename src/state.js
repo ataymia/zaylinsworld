@@ -1,3 +1,4 @@
+import {surfaceValid,clampSurface,townAt,FAST_TRAVEL_NODES} from './config/WorldSurfacePlan.js';
 // ───────────────────────────────────────────────────────────────────────────
 // state.js — versioned, checksummed, backward-compatible local save system.
 // ───────────────────────────────────────────────────────────────────────────
@@ -44,7 +45,7 @@ function safePosition(position, fallback, townId = 'starter-town') {
   const bounds = town?.worldBounds;
   // The highway is a legitimate route between saved town bounds. Preserve
   // mid-drive progress instead of resetting a traveler to Dreamdrop.
-  if(Math.abs(next.x) <= 70 && next.z <= -1000 && next.z >= -1500) return next;
+  if(Math.abs(next.x)<=450 && next.z<=-980 && next.z>=-1500)return next;
   if (bounds && (next.x < bounds.minX - 400 || next.x > bounds.maxX + 400
     || next.z < bounds.minZ - 400 || next.z > bounds.maxZ + 400)) {
     const recovery = worldRegistry.spawn('safe-recovery');
@@ -58,6 +59,7 @@ export function defaultState() {
     version: SAVE_SCHEMA_VERSION,
     custom: ensurePlayerCustom(defaultCustom()),
     money: 500,
+    bank: {balance:0,history:[]},
     stats: {
       health: 100,
       energy: 100,
@@ -133,12 +135,13 @@ function migrateAndNormalize(data = {}) {
     ...(data.custom || {}),
     faceMorphs: { ...base.custom.faceMorphs, ...(data.custom?.faceMorphs || {}) },
   });
-  const townId = data.world?.townId === 'fishing-harbor' ? 'fishing-harbor' : 'starter-town';
+  const surfaceSave=data.world?.surfaceVersion===1;
+  const townId = worldRegistry.town(data.world?.townId)?.id || 'starter-town';
   let inputPosition=data.pos;
   // Compat: players saved in the old harbor or empty 3km highway keep their
   // progress when the harbor moves nearer to Starter Town.
   const savedZ=Number(data.pos?.z),savedX=Number(data.pos?.x);
-  if(Number.isFinite(savedZ) && Math.abs(savedX||0)<1350){
+  if(!surfaceSave&&Number.isFinite(savedZ) && Math.abs(savedX||0)<1350){
     if(townId==='fishing-harbor' && savedZ<-3900){
       inputPosition={...data.pos,z:savedZ+2600};
     }else if(townId==='starter-town' && Math.abs(savedX||0)<75
@@ -146,15 +149,16 @@ function migrateAndNormalize(data = {}) {
       inputPosition={...data.pos,z:-1200-(Math.min(2900,-1200-savedZ)/2900)*300};
     }
   }
-  const preliminaryPosition = safePosition(inputPosition, base.pos, townId);
+  const preliminaryPosition = surfaceSave&&Number.isFinite(inputPosition?.x)&&Number.isFinite(inputPosition?.z)?(surfaceValid(inputPosition)?{x:inputPosition.x,z:inputPosition.z}:clampSurface(inputPosition,base.pos)):safePosition(inputPosition, base.pos, townId);
   // Legacy Starter Town relocation rules must not rewrite the new harbor's coordinates.
-  const parkRepairedPosition = townId==='fishing-harbor' ? preliminaryPosition : repairLegacyParkArrival(preliminaryPosition, data);
-  const position = townId==='fishing-harbor' ? parkRepairedPosition : repairSchoolRoadPlacement(parkRepairedPosition, data);
+  const parkRepairedPosition = surfaceSave||townId!=='starter-town' ? preliminaryPosition : repairLegacyParkArrival(preliminaryPosition, data);
+  const position = surfaceSave||townId!=='starter-town' ? parkRepairedPosition : repairSchoolRoadPlacement(parkRepairedPosition, data);
   const district = worldRegistry.districtAt(position, 'starter-town');
   const world = {
     ...base.world,
     ...(data.world || {}),
-    townId: worldRegistry.town(data.world?.townId)?.id || 'starter-town',
+    townId: (surfaceSave?townAt(position)?.id:null)||townId,
+    fastTravelUnlocked:[...new Set(Array.isArray(data.world?.fastTravelUnlocked)?data.world.fastTravelUnlocked:[])].filter(id=>FAST_TRAVEL_NODES.some(n=>n.id===id)),
     districtId: worldRegistry.district(data.world?.districtId)?.id || district?.id || base.world.districtId,
     spawnId: worldRegistry.spawn(data.world?.spawnId)?.id || base.world.spawnId,
     discoveredTowns: Array.from(new Set(['starter-town', ...(data.world?.discoveredTowns || [])]))
@@ -172,6 +176,7 @@ function migrateAndNormalize(data = {}) {
     pos: position,
     facing: finite(data.facing, base.facing),
     money: Math.max(0, finite(data.money, base.money)),
+    bank: {balance:Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(finite(data.bank?.balance,0)))),history:Array.isArray(data.bank?.history)?data.bank.history.slice(-30):[]},
     wanted: Math.max(0, Math.min(5, finite(data.wanted, 0))),
     heat: Math.max(0, Math.min(100, finite(data.heat, 0))),
     npcMemory: { ...(data.npcMemory || {}) },

@@ -20,7 +20,7 @@ import {
 } from '../loader.js';
 
 import {starterConceptHeight} from '../config/starterTownConceptPlan.js';
-const flatHeight = starterConceptHeight; // flat gameplay core, sculpted green perimeter
+const flatHeight = () => 0; // flat gameplay core, sculpted green perimeter
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 const ACTIVE_FUNCTIONAL_RELOCATIONS = Object.freeze([
   'zaylins-home',

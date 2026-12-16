@@ -1,0 +1,58 @@
+name: Casino Strip actual art acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [build/casino-strip-foundation]
+    paths:
+      - 'src/casinoStripPreview.js'
+      - 'src/ui/CasinoChallengeArt.js'
+      - 'src/ui/ClothingPreview.js'
+      - 'src/avatarSkin.js'
+      - 'src/world/CasinoStrip*.js'
+      - 'src/runtime/CasinoStrip*.js'
+      - 'src/runtime/RetroArcade.js'
+      - 'src/runtime/WorldEconomy.js'
+      - 'src/runtime/WorldBank.js'
+      - 'src/world/WorldATM.js'
+      - 'src/world/StripFuelBay.js'
+      - 'src/state.js'
+      - 'src/dungeonOutskirtsPreview.js'
+      - 'src/runtime/DungeonExpedition.js'
+      - 'src/runtime/StripChanceGames.js'
+      - 'src/ui/RetroArcadeCabinet.js'
+      - 'tools/check-retro-economy.mjs'
+      - 'src/main.js'
+      - 'casino-strip.html'
+      - 'src/ui/StripVehiclePreview.js'
+      - 'src/vehicles.js'
+      - 'src/runtime/OriginalWearables.js'
+      - 'tools/check-casino-*.mjs'
+      - '.github/workflows/casino-strip-art.yml'
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run check:casino-strip
+      - run: node tools/check-retro-economy.mjs
+      - run: node tools/check-casino-vehicle-art.mjs
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/casino-vite.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:5173/casino-strip.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tools/check-casino-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: casino-strip-real-browser-screenshots
+          path: reports/casino-browser/

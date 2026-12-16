@@ -1,3 +1,4 @@
+import {debitPayment} from './WorldBank.js';
 // Fishing is deterministic under an injected random source so timing, catches,
 // prices and save migration can be tested without the browser or Three.js.
 export const FISH_SPECIES=Object.freeze([
@@ -141,8 +142,8 @@ export function landFishingCatch(session,state,{random=Math.random}={}){
  const multiplier=quality==='clean'?1.15:quality==='rough'?.9:1;
  const fishing=ensureFishingState(state);
  if(fishing.catches.length>=120)return {type:'full-bag'};
- const value=Math.round(species.value*(.7+sizeKg/3.5)*
-   (fishing.rod==='composite-rod'?1.2:1)*multiplier);
+ const value=Math.max(1,Math.round(species.value*.75*(.7+sizeKg/3.5)*
+   (fishing.rod==='composite-rod'?1.2:1)*multiplier));
  const fish={id:species.id,name:species.name,value,sizeKg,spotId:session.spotId,quality};
  fishing.catches.push(fish);fishing.totalCaught+=1;fishing.xp+=species.xp;
  if(!fishing.discoveredSpecies.includes(species.id))fishing.discoveredSpecies.push(species.id);
@@ -157,8 +158,7 @@ export function sellFishingCatch(state){
  fishing.catches=[];
  return {count,earnings};
 }
-export function buyFishingBait(state,{quantity=8,cost=16}={}){
+export function buyFishingBait(state,{quantity=8,cost=16,method='cash'}={}){
  const f=ensureFishingState(state);
- if(state.money<cost)return false;
- state.money-=cost;f.bait=bounded(f.bait+quantity,0,999);return true;
+ if(!debitPayment(state,cost,method))return false;f.bait=bounded(f.bait+quantity,0,999);return true;
 }

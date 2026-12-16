@@ -3,6 +3,11 @@ import {retailStock,buyAndEquipRetail,RETAIL_SLOTS} from './runtime/ClothingReta
 //  main.js — Zaylin's World 3D : bootstrap, game loop, full interaction wiring
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import {newPursuit,stepPursuit,policyFor,chooseDispatchPoint,recordCrime} from './runtime/RegionalPursuit.js';
+import {WORLD_ROADS,FAST_TRAVEL_NODES,townAt,surfaceValid,clampSurface,activateNode,unlockedNodes,travelDestination,aqualumeEligible} from './config/WorldSurfacePlan.js';
+import {buildWorldSurface} from './world/WorldSurface.js';
+import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle,recoveryQuote,recoverVehicle,paymentBalance,debitPayment} from './runtime/WorldBank.js';
+import {buildATM,planATMs} from './world/WorldATM.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { buildAvatar, isGltfHair, HAIRSTYLES, HAIR_COLORS, JEWELRY, defaultCustom } from './avatar.js';
 import {PLAYER_AVATAR_CATALOG,ensurePlayerCustom} from './config/playerAvatarCatalog.js';
@@ -20,7 +25,7 @@ import {startHarborRescue,actHarborRescue,stepHarborRescue,cancelHarborRescue,re
 import {createHarborRescueVisual} from './world/HarborRescueVisual.js';
 import {createHarborRentalBoat} from './world/HarborRentalBoat.js';
 import {HARBOR_BOAT_EXIT,HARBOR_BOARDABLE_BOATS,HARBOR_ALL_BOARDABLE,nearestHarborBoarding,boatHome,ensureBoatState,boardHarborBoat,dockHarborBoat,stepHarborBoat,serviceDockedBoat,canDockBoat,requestHarborBoatRescue} from './runtime/HarborBoatLife.js';
-import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, isHarborTravelCorridor, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING } from './config/fishingHarborPlan.js';
+import { HARBOR_ACTIONS, HARBOR_ROUTES, FISHING_HIGHWAY, HARBOR_TRAFFIC_LOOPS, inFishingHarbor, onFishingHighway, isHarborTravelCorridor, onHarborPier, harborSafePoint, HARBOR_SHUTTLE_LANDING, STRIP_SHUTTLE, clampHighwayEdge } from './config/fishingHarborPlan.js';
 import { ensureFishingState, fishingLevel, startFishing, tickFishing, pressFishing, landFishingCatch, sellFishingCatch, buyFishingBait } from './runtime/FishingHarborLife.js';
 import { showFishingPanel, hideFishingPanel, getFishingPanelInput } from './ui/FishingHarborPanel.js';
 import {startHarborMarketShift,submitHarborMarketChoice,tickHarborMarketShift} from './runtime/HarborMarketJob.js';
@@ -39,8 +44,12 @@ import {createHarborBuoyCourse} from './world/HarborBuoyCourse.js';
 import {createHarborWaterTraffic} from './world/HarborWaterTraffic.js';
 import {ensureHarborRaceRecord,beginBuoyRace,tickBuoyRace,abortBuoyRace,BUOY_RACE_CHECKPOINTS} from './runtime/HarborBuoyRace.js';
 import { STARTER_TOWN_RUNTIME_PLAN } from './config/starterTownRuntimePlan.js';
-import {townParkingSites} from './config/townParkingPlan.js';
+import {townParkingSites,parkingRoadClear} from './config/townParkingPlan.js';
 import { preloadVehicles, swapVehicleVisual, TRAFFIC_FLEET, DRIVABLE_DEFAULT, DEALER_FLEET } from './vehicleKit.js';
+import {buildCar} from './vehicles.js';
+import {stripCarById,STRIP_CARS} from './config/stripVehicleCatalog.js';
+import {sellAsset,resaleQuote,paidBasis,recordReceipt} from './runtime/WorldEconomy.js';
+import {HOMES as STRIP_HOME_PRICES} from './runtime/CasinoStripLife.js';
 import { buildCity, colliders as cityColliders } from './world.js';
 import { buildInteriors, DEALER_CARS, JEWELRY_STOCK, GEAR_STOCK } from './interiors.js';
 import {
@@ -310,6 +319,7 @@ let parkedCruisers = [];       // HQ cruisers parked at the police post (stealab
 let parkedCivilianCars = [];   // marked parking stalls, not free re-entry vehicles
 let abandonedCars = [];        // cars the player stole then stepped out of (re-enterable)
 let policePost = null;         // { deskPos, faceDir } from buildCity (Phase 3J)
+let regionalPursuit=newPursuit(),lastCrimeSequence=0;
 let policeAccum = 0;           // spawn pacing
 let bustTimer = 0;             // seconds a cop has been on top of the player
 let policeGrace = 0;           // seconds before a bust can happen after wanted starts
@@ -321,6 +331,7 @@ const recurringCharacters = new Map(); // five named NPCs moving through saved-c
 let drivenDist = 0, drivenFlagged = false;   // "Get Around Town" mission tracker
 let builderOpen = false;
 let wardrobeResume = false;      // creator opened from inside the game
+let worldATMs=[];
 let refuelPoints = [];           // gas-station forecourts: { x, z, r, id }
 let gasStation = null;           // { doorPos } for the 6twelve store entrance (E)
 let homeMailbox = null;          // relocated Willowbend mailbox interaction anchor
@@ -331,10 +342,11 @@ let guidanceAccum = 0;
 let guidanceKey = '';
 let customMapDestination = null;  // player-chosen waypoint, independent of quest tracking
 const crossTownNavigation = new StarterTownNavigation({plan: {
-  routes: [...STARTER_TOWN_RUNTIME_PLAN.routes,FISHING_HIGHWAY,...HARBOR_ROUTES],
+  routes: WORLD_ROADS.filter(r=>!r.footOnly),
   locations:[],
 }});
 let harborWorld = null;
+let regionalSurface=null;
 let harborRentalBoat = null;
 let harborIdleMarinaBoat = null;
 let harborBuoyCourse = null;
@@ -501,6 +513,7 @@ function enterWorld() {
     abandonedCars = [];                       // fresh city → no previously-stolen parked cars
     car = createDrivableCar(scene, 13, 3);
     harborWorld = buildFishingHarbor(scene);
+    if(largeWorldActive){regionalSurface=buildWorldSurface(scene);state.world.surfaceVersion=1;debug.set('regionalSurface',regionalSurface.report);}
     parkedCivilianCars = createParkedTownCars(largeWorldActive);
     harborRentalBoat = createHarborRentalBoat(scene);
     harborIdleMarinaBoat=createHarborRentalBoat(scene);harborIdleMarinaBoat.group.name='FH_idle_marina_boat';harborIdleMarinaBoat.group.visible=false;
@@ -524,20 +537,10 @@ function enterWorld() {
         notify('📍 Destination set. Follow the cyan navigation line. Click again to change it.');
       },
       onSelectTown: (town) => {
-        if(!town.playable){
-          notify('🗺️ '+town.name+' is planned, not yet drivable.');return;
-        }
-        const visited=town.id==='starter-town'
-          || state.world?.discoveredTowns?.includes(town.id);
-        // You can route toward a not-yet-visited playable town. Its individual
-        // streets unlock on arrival, without making the world icon unusable.
-        customMapDestination=town.id==='fishing-harbor'
-          ? {x:0,z:-1750} : {x:0,z:-950};
-        guidanceAccum=1;
-        if(visited)minimap?.focusTown(town.id);
-        notify(visited
-          ? '📍 '+town.name+' street map unlocked. Click a street to route.'
-          : '📍 Road directions to '+town.name+' set. Visit to unlock its street map.');
+        const node=FAST_TRAVEL_NODES.find(n=>n.town===town.id);
+        if(regionalSurface&&node){customMapDestination={x:node.x,z:node.z,label:town.name+' travel point'};guidanceAccum=1;minimap?.focusTown(town.id);notify('Road directions to '+town.name+' set. Visit its travel point to unlock fast travel.');return;}
+        if(!town.playable){notify(town.name+' is not available in compact mode.');return;}
+        customMapDestination=town.id==='fishing-harbor'?{x:0,z:-1750}:{x:0,z:-950};guidanceAccum=1;
       },
     });                                        // corner radar / town map (before asset wiring)
     debug.set('minimapInit', !!minimap);
@@ -564,6 +567,7 @@ function enterWorld() {
       state.facing = 0;
     }
     placeStarterCarAtArrival();
+    setupWorldATMs();
     registerInteractables(cityEntrances);      // relocation-only anchors (mailbox, moved doors)
   }
   rebuildPlayer();
@@ -577,7 +581,7 @@ function enterWorld() {
   returnPos.set(state.pos.x, 0, state.pos.z);
   area = 'city';
   interiors.deactivate?.();
-  setPreparedProductionWorldVisible(true);
+  setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
   syncCurrentWorldTown(state.pos);
   state.createdCharacter = true;
   applyVibe();
@@ -609,7 +613,7 @@ function placeStarterCarAtArrival() {
     source: 'starter-grant',
     makeActive: !state.vehicleState.activeVehicleId,
   });
-  const placement = starterVehicleSpawnNear(state.boating?.riding ? HARBOR_BOAT_EXIT : state.pos, { facing: state.facing });
+  const savedPark=state.world?.parkedOwnedVehicle;const placement=regionalSurface&&savedPark?.id===state.vehicleState.activeVehicleId&&surfaceValid(savedPark)?{...savedPark,source:'saved-parked-vehicle',distanceFromPlayer:Math.hypot(savedPark.x-state.pos.x,savedPark.z-state.pos.z)}:starterVehicleSpawnNear(state.boating?.riding ? HARBOR_BOAT_EXIT : state.pos, { facing: state.facing,routes:regionalSurface?WORLD_ROADS.filter(r=>!r.footOnly):STARTER_TOWN_RUNTIME_PLAN.routes });
   car.g.position.set(placement.x, 0, placement.z);
   car.g.rotation.y = placement.rotationY;
   car.spawn.set(placement.x, 0, placement.z);
@@ -1355,7 +1359,17 @@ async function applyVehicleModels() {
   // save falls back to the guaranteed Kamaro model.
   const activeVehicleId = state.vehicleState?.activeVehicleId || state.activeCar;
   const activeVehicleDef = DEALER_CARS.find((entry) => entry.id === activeVehicleId);
-  const starterGlb = car && swapVehicleVisual(car, activeVehicleDef?.kitModel || DRIVABLE_DEFAULT) ? 1 : 0;
+  const stripDef=stripCarById(activeVehicleId);
+  let starterGlb=0;
+  if(car&&stripDef&&state.ownedCars.includes(stripDef.id)){
+    const authored=buildCar(stripDef.id,stripDef.color);
+    for(const child of [...car.g.children])car.g.remove(child);
+    for(const child of [...authored.children])car.g.add(child);
+    car.g.userData.type=authored.userData.type;
+    car.g.userData.wheels=authored.userData.wheels;car.wheels=authored.userData.wheels;
+    car.g.userData.usingModel=false;car.g.userData.stripVehicleId=stripDef.id;
+    applyCarDamageVisual(car);
+  }else starterGlb=car&&swapVehicleVisual(car,activeVehicleDef?.kitModel||DRIVABLE_DEFAULT)?1:0;
   // dealership showroom — each car gets its OWN unique model (price-tiered), so a
   // $3.5k hatch never shares a body with a $92k supercar.
   const dealer = interiors && interiors.byId['dealership'];
@@ -2169,8 +2183,38 @@ function openEvidenceLocker() {
     ],
   });
 }
+function setupWorldATMs(){
+ const anchors=Object.entries(entranceMap).filter(([id,v])=>v?.doorPos).map(([id,v])=>({id,x:v.doorPos.x,z:v.doorPos.z}));
+ if(gasStation?.doorPos)anchors.unshift({id:'gas',x:gasStation.doorPos.x,z:gasStation.doorPos.z});
+ const spawn=state.pos;
+ const valid=(x,z,r)=>{
+  const harbor=inFishingHarbor({x,z}),routes=harbor?[FISHING_HIGHWAY,...HARBOR_ROUTES]:STARTER_TOWN_RUNTIME_PLAN.routes;
+  if(!harbor&&!starterTownBoundaryGuard.isInsidePlayable({x,z},2))return false;
+  if(!parkingRoadClear(x,z,routes,2.4+r))return false;
+  if(!harbor&&!starterTownBoundaryGuard.isInsideTerrain({x,z},2))return false;
+  if(harbor&&Math.hypot(harborSafePoint({x,z}).x-x,harborSafePoint({x,z}).z-z)>.01)return false;
+  if(!harbor&&spawn&&Math.hypot(spawn.x-x,spawn.z-z)<9)return false;
+  if(anchors.some(a=>Math.hypot(a.x-x,a.z-z)<2.3+r))return false;
+  return !(harbor?(harborWorld?.colliders||[]):cityColliders).some(b=>x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z);
+ };
+ worldATMs=planATMs(anchors,valid,{spacing:65,max:60});
+ for(const p of worldATMs){const model=buildATM(scene,p);model.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(model);(inFishingHarbor(p)?harborWorld.colliders:cityColliders).push(box);if(!inFishingHarbor(p))addTownMarkers([{x:p.x,z:p.z,color:'#80dfc8',icon:'ATM'}]);}
+ debug.set('worldATMs',worldATMs.length);
+}
+function bankOpts(){
+ const b=ensureBank(state),choices=[];
+ for(const kind of ['deposit','withdraw']){
+ const available=Math.floor(kind==='deposit'?state.money:b.balance);
+ for(const n of [...new Set([10,50,100,500,1000,available])].filter(n=>n>0&&n<=available)){
+ choices.push({label:(kind==='deposit'?'Deposit ':'Withdraw ')+n+' DB'+(n===available?' (all)':''),onPick:()=>{const r=bankTransfer(state,kind,n,saveNow);notify(r.ok?'Transfer complete.':r.reason);return bankOpts();}});
+ }}
+ choices.push({label:'Close',onPick:()=>{}});
+ return {name:'DreamBank ATM',text:'Wallet: '+state.money+' DB\\nProtected bank: '+b.balance+' DB\\nOnly carried cash is lost on defeat or arrest. Bank card is accepted at supported shops.',choices};
+}
+function openWorldBank(){openDialogue(bankOpts());}
 function registerInteractables(entrances) {
   manager.clear();
+  for(const p of worldATMs)manager.register({id:'atm-'+p.id,area:'city',key:'e',radius:2.5,getPosition:()=>new THREE.Vector3(p.x,0,p.z),enabled:()=>!inCar,getPrompt:()=> 'DreamBank ATM',onInteract:openWorldBank});
 
   // drivable car (F)
   manager.register({
@@ -2362,7 +2406,8 @@ function registerInteractables(entrances) {
 // coordinate. Keep the actual approach when it is near the mapped entrance.
 function validExteriorReturn(point) {
   if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return false;
-  if (inFishingHarbor(point)) {
+  if(regionalSurface){if(!surfaceValid(point))return false;}
+  else if (inFishingHarbor(point)) {
     const safe = harborSafePoint(point);
     if (Math.hypot(safe.x-point.x,safe.z-point.z) > .01) return false;
   } else if (!isHarborTravelCorridor(point) && !onFishingHighway(point)
@@ -2372,7 +2417,7 @@ function validExteriorReturn(point) {
   } else if (!state.world?.largeWorldEnabled && !inFishingHarbor(point)
       && !isHarborTravelCorridor(point) && !onFishingHighway(point)
       && !starterTownBoundaryGuard.isInsideTerrain(point,0)) return false;
-  const boxes = inFishingHarbor(point) ? (harborWorld?.colliders || []) : cityColliders;
+  const boxes = (inFishingHarbor(point)||onFishingHighway(point)) ? (harborWorld?.colliders || []) : cityColliders;
   return !(boxes || []).some(bb => bb.max.y > .1
     && point.x+.5 > bb.min.x && point.x-.5 < bb.max.x
     && point.z+.5 > bb.min.z && point.z-.5 < bb.max.z);
@@ -2402,7 +2447,7 @@ function restoreExteriorAfterInterior(id,preferred) {
   const target=pickExteriorReturn(id,preferred);
   area='city';
   interiors.deactivate?.();
-  setPreparedProductionWorldVisible(true);
+  setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
   controls.bounds=null;
   controls.mode=CAM.THIRD;
   controls.shoulder=0;
@@ -2440,7 +2485,7 @@ function enterInterior(id) {
 
     returnPos.copy(pickExteriorReturn(id,previousPosition));
     area = id;
-    setPreparedProductionWorldVisible(false);
+    setPreparedProductionWorldVisible(false);if(regionalSurface)regionalSurface.group.visible=false;
     player.group.visible = true;
     player.group.position.copy(intr.spawn); player.group.position.y = 0;
     player.group.rotation.y = Math.PI;             // face into the room (toward back wall)
@@ -2470,7 +2515,7 @@ function enterInterior(id) {
     area = previousArea;
     returnPos.copy(previousReturn);
     interiors.deactivate?.();
-    setPreparedProductionWorldVisible(true);
+    setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
     player.group.position.copy(previousPosition);
     controls.bounds = null;
     controls.snapTo(player.group.position, player.eyeHeight);
@@ -2503,7 +2548,7 @@ function leaveInterior() {
     } catch (recoveryError) {
       console.error('[interior] local recovery failed:',recoveryError);
       const home=starterTownBoundaryGuard.safeRecovery().position;
-      area='city';interiors.deactivate?.();setPreparedProductionWorldVisible(true);
+      area='city';interiors.deactivate?.();setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
       controls.bounds=null;controls.mode=CAM.THIRD;controls.shoulder=0;controls._shoulder=0;
       player.group.visible=true;player.group.position.set(home.x,0,home.z);
       returnPos.copy(player.group.position);velY=0;onGround=true;
@@ -2608,7 +2653,7 @@ async function runInteriorAcceptance({ cycles = 1, holdMs = 320 } = {}) {
     }
     area = 'city';
     interiors.deactivate?.();
-    setPreparedProductionWorldVisible(true);
+    setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
     controls.bounds = null;
     player.group.visible = true;
     player.group.position.copy(originalPosition);
@@ -2844,13 +2889,11 @@ function enterCar(vehicle = car, opts = {}) {
     const copCar = !!vehicle.isCop;
     const witnessed = witnessesNear(vehicle.g.position, 16);
     if (copCar) {
-      state.wanted = Math.min(5, (state.wanted || 0) + 2);
-      state.heat = Math.min(100, (state.heat || 0) + 20);
+      recordCrime(state,'police-vehicle-theft',{stars:2,heat:20,position:vehicle.g.position});
       console.log(`[crime] STOLE A POLICE CRUISER → wanted=${state.wanted}`);
       notify('🚨 You jacked a cop car! Wanted +2');
     } else if (witnessed > 0) {
-      state.wanted = Math.min(5, (state.wanted || 0) + 1);
-      state.heat = Math.min(100, (state.heat || 0) + 8);
+      recordCrime(state,'reported-vehicle-theft',{stars:1,heat:8,position:vehicle.g.position});
       console.log(`[crime] grand theft auto WITNESSED by ${witnessed} → wanted=${state.wanted}`);
       notify('🚨 Car theft witnessed! Wanted +1');
     } else {
@@ -2873,8 +2916,8 @@ function enterCar(vehicle = car, opts = {}) {
 function witnessesNear(pos, radius) {
   let n = 0;
   for (const npc of cityNPCs) {
-    if (npc.av.group.visible === false) continue;
-    if (npc.av.group.position.distanceTo(pos) <= radius) n++;
+    if (npc.av.group.visible === false||npc.downed) continue;
+    if (npc.av.group.position.distanceTo(pos) <= radius&&segmentClear(npc.av.group.position,pos)) n++;
   }
   return n;
 }
@@ -2902,8 +2945,7 @@ function robNearestNpc() {
   best.hitT = 0.25; best.panic = 2.6;                  // victim recoils + flees
   const witnesses = witnessesNear(pp, 22);
   const gain = armed ? 2 : 1;
-  state.wanted = Math.min(5, (state.wanted || 0) + gain);
-  state.heat = Math.min(100, (state.heat || 0) + (armed ? 22 : 12));
+  recordCrime(state,'civilian-robbery',{stars:gain,heat:armed?22:12,position:pp});
   notify(`💰 Robbed a civilian for $${haul}! ${witnesses > 1 ? 'You were seen — police alerted.' : 'Wanted +' + gain}`);
   missionEvent('rob-done');
   saveNow();
@@ -2912,7 +2954,8 @@ function robNearestNpc() {
 // ── Playable Fishing Harbor and two-town activities ─────────────────────────
 function syncCurrentWorldTown(position) {
  if(!position||!state.world)return;
- const townId=inFishingHarbor(position)?'fishing-harbor':'starter-town';
+ const town=regionalSurface?townAt(position):null;
+ const townId=regionalSurface?(town?.id||state.world.townId||'starter-town'):(inFishingHarbor(position)?'fishing-harbor':'starter-town');
  minimap?.setActiveTown(townId);
  const townChanged=state.world.townId!==townId;
  if(townChanged){
@@ -2924,17 +2967,24 @@ function syncCurrentWorldTown(position) {
  // Repeated boundary checks formerly wiped fish-market icons on every frame.
  if(renderedTownMarkers!==townId){
    setMarkers(townId==='fishing-harbor'
-     ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS].map(a=>({x:a.x,z:a.z,
-         icon:a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
+     ? [...HARBOR_ACTIONS.filter(a=>a.kind==='fish'),...HARBOR_ROOMS,{...STRIP_SHUTTLE,kind:'shuttle'},...worldATMs.filter(p=>inFishingHarbor(p)).map(p=>({...p,kind:'atm'}))].map(a=>({x:a.x,z:a.z,
+         icon:a.kind==='shuttle'?'⇄':a.kind==='atm'?'ATM':a.kind==='fish'?'🎣':a.theme==='clinic'?'✚':a.theme==='home'?'🏠':'•',
          color:a.kind==='fish'?'#4ee8ff':'#ffd996'}))
-     : townMarkers);
+     : townId==='starter-town'?townMarkers:[]);
    renderedTownMarkers=townId;
  }
  if(!townChanged)return;
- customMapDestination=null;guidanceAccum=1;
+ guidanceAccum=1;
  notify(townId==='fishing-harbor'
    ? '🎣 Fishing Harbor unlocked! Walk to a pier and press E to cast.'
-   : '🏙️ Welcome back to Starter Town.');
+   : 'Entered '+(town?.name||'Starter Town')+'.');
+}
+function openRegionalTravel(node){
+ const found=activateNode(state,pursuitPosition());if(!found)return;minimap?.setFastTravelUnlocked?.(state.world.fastTravelUnlocked);saveNow();
+ const choices=unlockedNodes(state).filter(n=>n.id!==node.id).map(n=>({label:'Fast travel · '+n.name,onPick:()=>{const dest=travelDestination(state,n.id);if(!dest||inBoat)return;if(inCar)exitCar();if(car&&state.vehicleState?.activeVehicleId)state.world.parkedOwnedVehicle={id:state.vehicleState.activeVehicleId,x:car.g.position.x,z:car.g.position.z,rotationY:car.g.rotation.y};if(state.wanted>0){regionalPursuit=newPursuit();regionalPursuit.lastKnown={x:dest.x,z:dest.z};wantedPrev=0;}player.group.position.set(dest.x,0,dest.z);controls.snapTo(player.group.position,player.eyeHeight);syncCurrentWorldTown(dest);saveNow();notify('Arrived at '+dest.name);}}));
+ if(node.id==='casino-strip')choices.push({label:'Enter existing Casino Strip gameplay preview',onPick:travelToStrip});
+ choices.push({label:'Close',onPick:()=>{}});
+ openDialogue({name:node.name+' · Fast travel',text:'Travel point unlocked. Visit each destination before fast travel becomes available. Vehicles stay behind; wanted stars are retained. '+choices.length+' options.',choices});
 }
 function harborGatewayNear(position) {
  if(!position)return null;
@@ -3017,6 +3067,12 @@ function startPierFishing(spot) {
  notify('🎣 Casting at '+spot.name+'. Set the hook on the bite, then aim and control reel tension.');
  saveNow();
 }
+function travelToStrip(){
+ if(inCar||inBoat||!player||state.playerMonster){notify('Be on foot as your regular character to travel.');return;}
+ if(!saveNow()){notify('Unable to save before travel. Please try again.');return;}
+ const stripUrl=new URL('./casino-strip.html',document.baseURI);stripUrl.searchParams.set('arrival','harbor');location.href=stripUrl.href;
+}
+function claimHarborMilestones(){const fishing=ensureFishingState(state),milestones=Math.floor(fishing.totalCaught/5),n=milestones-(fishing.masterRewards||0);if(n>0){fishing.masterRewards=milestones;state.money+=n*35;notify('Fishing reward: '+n*35+' DB');saveNow();}else notify('Catch five fish for a 35 DB bonus.');}
 function handleHarborAction(action) {
  if(!action)return;
  const fishing=ensureFishingState(state);
@@ -3035,14 +3091,10 @@ function handleHarborAction(action) {
    break;
  }
  case 'master':{
-   const milestones=Math.floor(fishing.totalCaught/5);
-   const newRewards=milestones-(fishing.masterRewards||0);
-   if(newRewards>0){
-     fishing.masterRewards=milestones;state.money+=newRewards*100;
-     notify('⚓ Harbor Master paid '+(newRewards*100)+' DreamBucks in fishing bonuses!');
-   }else notify('⚓ Catch five fish for a 100 DreamBuck bonus. Progress: '+(fishing.totalCaught%5)+'/5.');
-   break;
+   if(controls.keys.has('shift')){travelToStrip();return;}
+   openDialogue({name:'Harbor Master · travel and rewards',text:'Casino Strip is open via the free shuttle. Your character, inventory and balances travel with you.',choices:[{label:'Travel to Casino Strip',onPick:travelToStrip},{label:'Claim fishing rewards',onPick:claimHarborMilestones},{label:'Not now',onPick:()=>{}}]});return;
  }
+
  case 'academy':
    if(controls.keys.has('shift')){beginMarineAcademyLesson();return;}
    if(fishing.rod==='composite-rod')notify('🎓 Composite rod equipped. Fishing level '+fishingLevel(fishing)+'.');
@@ -3074,7 +3126,7 @@ function handleHarborAction(action) {
  case 'fuel':
    if(Math.hypot(car.g.position.x-action.x,car.g.position.z-action.z)>45)
      notify('⛽ Bring your car near Tidefuel to refuel.');
-   else refuelVehicle(car);
+   else openRoadService(car);
    break;
  default:notify(action.name);
  }
@@ -3497,10 +3549,12 @@ function updateHarborFishing(dt) {
  const outcome=tickFishing(fishingSession,dt,{rodX:rod,reel:controls.keys.has(' ')||input.reel});
  if(outcome?.type==='bite')notify('🐟 Bite! Press SPACE or tap SET HOOK!');
  if(outcome?.type==='landed'){
+   const alreadyEligible=aqualumeEligible(state);
    const landed=landFishingCatch(fishingSession,state);
    if(landed.type==='caught')notify('🐟 '+landed.fish.name+' landed! '+
       landed.fish.quality+' catch · '+landed.fish.sizeKg+' kg · '+landed.fish.value+
       ' DreamBucks · Fishing level '+landed.level);
+   if(!alreadyEligible&&aqualumeEligible(state))notify('Golden Gillyfish discovered · a hidden underwater passage has been revealed.');
    fishingSession=null;hideFishingPanel();releaseFishingBobber();saveNow();return;
  }
  if(outcome?.type==='escaped'){
@@ -3520,7 +3574,7 @@ function cancelFishing() {
 // B summons the player's legally owned active vehicle, without creating a stolen
 // duplicate. The familiar starter-spawn planner places it beside the avatar or
 // in the closest usable road lane. No fee or mission prerequisite.
-function summonOwnedCar() {
+function summonOwnedCar(method=null) {
   if (!player || !car || area !== 'city' || inCar) {
     notify('🚗 Summon your car while on foot outdoors.');
     return false;
@@ -3529,20 +3583,24 @@ function summonOwnedCar() {
     notify('🚗 You need an owned vehicle before you can summon one.');
     return false;
   }
+  const current=state.vehicleState.stored[state.vehicleState.activeVehicleId]||car;
+  car.fuel=current.fuel??car.fuel;car.damage=current.damage??car.damage;const quote=recoveryQuote(car);
+  if(quote.cost&&method===null){openDialogue({name:'Auto Haus · roadside recovery',text:'Your car needs '+[quote.repair?'repairs':'',quote.refuel?'fuel':''].filter(Boolean).join(' and ')+'. Full emergency service: '+quote.cost+' DB. No charge for summoning a usable car.',choices:[...['cash','card'].map(m=>({label:'Pay '+quote.cost+' DB by '+m,onPick:()=>summonOwnedCar(m)})),{label:'Cancel',onPick:()=>{}}]});return false;}
+  if(quote.cost){const r=recoverVehicle(state,car,method,()=>saveNow());if(!r.ok){notify('Recovery refused: '+r.reason+'. Earn more or find another ride.');return false;}}
   const position = player.group.position;
-  const placed = starterVehicleSpawnNear(position, { facing: player.group.rotation.y });
+  const placed = starterVehicleSpawnNear(position, { facing: player.group.rotation.y,routes:regionalSurface?WORLD_ROADS.filter(r=>!r.footOnly):STARTER_TOWN_RUNTIME_PLAN.routes });
+  delete state.world.parkedOwnedVehicle;
   car.g.position.set(placed.x, 0, placed.z);
   car.g.rotation.y = placed.rotationY;
   car.speed = 0;
   car.parked = true;
   car.g.visible = true;
-  // Summon is the player's free recovery contract, including totaled vehicles.
-  car.fuel=100;car.damage=0;car._totaledWarned=false;car._crashCD=0;car._wallCrashCD=0;car._propCrashCD=0;
-  state.fuel=100;state.carDamage=0;
-  updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:100,damage:0,serviceDay:state.day});
+  // Recovery moves the car only; paid service restores condition.
+  const record=state.vehicleState.stored[state.vehicleState.activeVehicleId];car.fuel=record?.fuel??car.fuel??100;car.damage=record?.damage??car.damage??0;car._crashCD=0;car._wallCrashCD=0;car._propCrashCD=0;
+  state.fuel=car.fuel;state.carDamage=car.damage;
   applyCarDamageVisual(car);applyDamageVisual(car);
-  resolveCollision(car.g.position, 1.5, inFishingHarbor(car.g.position) ? harborWorld?.colliders : cityColliders);
-  notify('🚗 Your car is restored and refueled. Press F to get in.');
+  resolveCollision(car.g.position, 1.5, (inFishingHarbor(car.g.position)||onFishingHighway(car.g.position)) ? harborWorld?.colliders : cityColliders);
+  notify(quote.cost?'🚗 Emergency service complete. Your car is nearby.':'🚗 Your car is nearby. Fuel and damage are unchanged.');
   saveNow();
   return true;
 }
@@ -3550,7 +3608,7 @@ function summonOwnedCar() {
 // ── fuel + gas-station refuel ───────────────────────────────────────────────────
 // Find the nearest gas-station forecourt within its radius of a position.
 function nearestRefuel(pos) {
-  for (const p of refuelPoints) {
+  for (const p of [...refuelPoints,...HARBOR_ROOMS.filter(r=>r.assetId==='tidefuel').map(r=>({...r,r:45}))]) {
     if (Math.hypot(p.x - pos.x, p.z - pos.z) <= (p.r || 7)) return p;
   }
   return null;
@@ -3558,6 +3616,13 @@ function nearestRefuel(pos) {
 function refuelCost(v) {
   const missing = Math.max(0, 100 - (v.fuel ?? 100));
   return Math.max(0, Math.ceil(missing * 1.2));   // ~$120 for a full tank
+}
+function openRoadService(v){
+ if(!v)return;
+ openDialogue({name:'Fuel & Repair',text:'Fuel '+Math.round(v.fuel??100)+'% · damage '+Math.round(v.damage??0)+'%. Services use carried DreamBucks.',choices:[...['fuel','repair','both'].flatMap(kind=>['cash','card'].map(method=>({label:kind+' · '+serviceQuote(v,kind)+' DB · '+method,onPick:()=>{
+ const r=serviceVehicle(state,v,kind,()=>{if(v===car){state.fuel=v.fuel;state.carDamage=v.damage;updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:v.fuel,damage:v.damage});}return saveNow();},method);
+ if(r.ok){v._totaledWarned=false;applyCarDamageVisual(v);notify('Service complete · '+r.cost+' DB');}else{if(v===car){state.fuel=v.fuel;state.carDamage=v.damage;updateOwnedVehicleCondition(state,state.vehicleState.activeVehicleId,{fuel:v.fuel,damage:v.damage});}notify('Service refused: '+r.reason);}return 'keep';
+ }}))),{label:'Close',onPick:()=>{}}]});
 }
 function refuelVehicle(v) {
   const cost = refuelCost(v);
@@ -3621,8 +3686,8 @@ function updateCar(dt) {
   const dir = new THREE.Vector3(Math.sin(v.g.rotation.y), 0, Math.cos(v.g.rotation.y));
   const before = v.g.position.clone();
   v.g.position.addScaledVector(dir, v.speed * dt); v.g.position.y = 0;
-  resolveCollision(v.g.position, 1.5, inFishingHarbor(v.g.position) ? harborWorld?.colliders : cityColliders);
-  const boundaryAction = enforceLiveStarterTownBoundary(v.g.position, { vehicle: v });
+  resolveCollision(v.g.position, 1.5, (inFishingHarbor(v.g.position)||onFishingHighway(v.g.position)) ? harborWorld?.colliders : cityColliders);
+  const boundaryAction = enforceLiveStarterTownBoundary(v.g.position, { vehicle: v,previous:before });
   const trafficOffense = boundaryAction
     ? null
     : trafficControl?.observeDriver(before, v.g.position, Math.abs(v.speed), v, dt);
@@ -3632,9 +3697,9 @@ function updateCar(dt) {
         : 'Red-light violation';
     state.stats.trafficViolations = (state.stats.trafficViolations || 0) + 1;
     state.heat = Math.min(100, (state.heat || 0) + (trafficOffense.schoolZone ? 12 : 8));
-    const noticed = (state.wanted || 0) > 0 || Math.random() < (trafficOffense.schoolZone ? 0.75 : 0.55);
+    const noticed = policeUnits.some(u=>Math.hypot(u.av.group.position.x-v.g.position.x,u.av.group.position.z-v.g.position.z)<65&&segmentClear(u.av.group.position,v.g.position))||policeCars.some(u=>Math.hypot(u.g.position.x-v.g.position.x,u.g.position.z-v.g.position.z)<65&&segmentClear(u.g.position,v.g.position));
     if (noticed) {
-      state.wanted = Math.max(1, state.wanted || 0);
+      recordCrime(state,trafficOffense.type,{stars:state.wanted?0:1,heat:0,position:v.g.position});
       state.crimeRecord.official.push({
         id: `traffic-${Date.now()}`,
         type: trafficOffense.type,
@@ -3668,9 +3733,8 @@ function updateCar(dt) {
     applyCarDamageVisual(v);
     notify('💥 Crash! Car damage ' + Math.floor(v.damage) + '%');
     // a hard wreck draws police attention
-    if (sev > 24) {
-      state.heat = Math.min(100, (state.heat || 0) + 6);
-      state.wanted = Math.min(5, (state.wanted || 0) + 1);
+    if (sev > 24&&(witnessesNear(v.g.position,35)>0||copsCanSeePlayer())) {
+      recordCrime(state,'reported-reckless-driving',{stars:1,heat:6,position:v.g.position});
       notify('🚨 Reckless driving reported! Wanted +1');
     }
   }
@@ -3902,14 +3966,13 @@ let playerDownCD = 0;
 function downPlayer(reason) {
   if (playerDownCD > 0) return;
   playerDownCD = 3;
-  const fine = Math.min(state.money, 150);
-  state.money -= fine;
+  const fine = loseCarriedCash(state,'defeat');
   state.stats.health = 60; state.stats.energy = Math.max(30, state.stats.energy);
   clearWanted();                       // death = new life: wipe stars + end the chase
   if (inCar) exitCar();
   area = 'city';
   interiors?.deactivate?.();
-  setPreparedProductionWorldVisible(true);
+  setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
   controls.bounds = null;
   player.group.visible = true;
   player.group.position.set(safeRespawn.x, 0, safeRespawn.z);
@@ -3927,7 +3990,7 @@ function clearWanted() {
   policeWarned = false;
   wantedPrev = 0;
   copCoolTimer = 0;
-  despawnAllPolice();
+  regionalPursuit=newPursuit();despawnAllPolice();
 }
 
 // Targets handed to the weapon raycaster: civilians + cops, each with onHit().
@@ -3964,8 +4027,7 @@ function onWeaponShot(hitAny, isMelee) {
   if (hitAny) flashHitMarker();                  // brief ✕ marker when a shot lands
   if (isMelee) { triggerMeleeSwing(); if (hitAny) missionEvent('fight'); return; }
   if (area !== 'city') return;
-  if ((state.wanted || 0) < 1) { state.wanted = 1; notify('🚨 Shots fired! Police alerted.'); }
-  state.heat = Math.min(100, (state.heat || 0) + 6);
+  const pp=player.group.position;if(witnessesNear(pp,65)>0||copsCanSeePlayer()){if(!state.wanted){recordCrime(state,'reported-shots',{stars:1,heat:6,position:pp});notify('Shots reported. Police alerted.');}else state.heat=Math.min(100,(state.heat||0)+6);}
 }
 // Flash the centre hit-marker for a moment so the player gets clear feedback that
 // their shot connected.
@@ -3981,13 +4043,11 @@ function flashHitMarker() {
 // A target died from weapon damage.
 function onWeaponKill(tg) {
   if (tg.kind === 'civ') {
-    state.wanted = Math.min(5, (state.wanted || 0) + 2);
-    state.heat = Math.min(100, (state.heat || 0) + 25);
+    recordCrime(state,'civilian-assault',{stars:2,heat:25,position:player.group.position});
     downNpc(tg.ref);
     notify('🚨 Civilian down! Wanted +2');
   } else if (tg.kind === 'cop') {
-    state.wanted = Math.min(5, (state.wanted || 0) + 1);
-    state.heat = Math.min(100, (state.heat || 0) + 20);
+    recordCrime(state,'officer-assault',{stars:1,heat:20,position:player.group.position});
     const i = policeUnits.indexOf(tg.ref);
     if (i >= 0) removeFootCop(i);
     notify('🚓 Officer down! Wanted +1');
@@ -4076,31 +4136,14 @@ function updateNpcHealthBars(dt) {
 // clearly as police) and drop it on a ring around the player.
 // Where a foot cop ENTERS from: prefer the police station front, else a point
 // offscreen from the player (never on top of them). Returns a world {x,z}.
-function copSpawnPoint() {
-  const pp = player.group.position;
-  if (starterTownNavigationEnabled) {
-    return starterTownNavigation.dispatchPoint(pp, {
-      preferredLocationId: 'police-station',
-      preferChance: 0.55,
-      minDistance: 30,
-      maxDistance: 46,
-    });
-  }
-  // Prefer the police HQ if it's a sensible distance away (so cops walk in from
-  // the station like a real patrol dispatch) — but only ~55% of the time so the
-  // rest arrive from offscreen roads as if a nearby patrol was redirected.
-  if (policePost && policePost.deskPos && Math.random() < 0.55) {
-    const d = Math.hypot(policePost.deskPos.x - pp.x, policePost.deskPos.z - pp.z);
-    if (d > 14 && d < 90) {
-      const jx = (Math.random() - 0.5) * 4, jz = (Math.random() - 0.5) * 4;
-      return { x: policePost.deskPos.x + jx, z: policePost.deskPos.z + 2 + jz };
-    }
-  }
-  // offscreen ring: far enough that they appear to arrive, never spawn-camping
-  const ang = Math.random() * Math.PI * 2, R = 30 + Math.random() * 8;
-  return { x: pp.x + Math.cos(ang) * R, z: pp.z + Math.sin(ang) * R };
+function pursuitPosition(){return inCar?(drivingVehicle||car).g.position:player.group.position;}
+function copSpawnPoint(){
+ const pp=pursuitPosition(),origin=regionalPursuit.lastKnown||pp;
+ const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ const candidates=[];
+ for(const r of (regionalSurface?WORLD_ROADS:STARTER_TOWN_RUNTIME_PLAN.routes)){if(r.footOnly)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],len=Math.hypot(b.x-a.x,b.z-a.z);if(Math.min(Math.hypot(a.x-origin.x,a.z-origin.z),Math.hypot(b.x-origin.x,b.z-origin.z))>len+360)continue;for(let d=0;d<len;d+=25){const t=d/Math.max(1,len);candidates.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});}}}
+ return chooseDispatchPoint(candidates,origin,{visible:p=>frustum.intersectsSphere(new THREE.Sphere(new THREE.Vector3(p.x,1,p.z),5)),valid:p=>(regionalSurface?surfaceValid(p):starterTownBoundaryGuard.isInsidePlayable(p,2))&&!blocksFootPosition(p,2)&&!((inFishingHarbor(p)||onFishingHighway(p))?harborWorld?.colliders||[]:cityColliders).some(b=>p.x+2>b.min.x&&p.x-2<b.max.x&&p.z+2>b.min.z&&p.z-2<b.max.z),occupied:p=>Math.hypot(p.x-pp.x,p.z-pp.z)<75||[...policeCars.map(v=>v.g.position),...policeUnits.map(u=>u.av.group.position),...traffic.map(v=>v.g.position)].some(q=>Math.hypot(p.x-q.x,p.z-q.z)<7)});
 }
-
 const LIVE_POLICE_POOL_MARK = 'starter-town-live-police-v1';
 
 function registerLivePolicePool(id, options) {
@@ -4175,7 +4218,8 @@ function createPooledFootCop() {
   // Procedural uniformed base (instant + always valid). A real PSX POLICE GLB is
   // swapped on top async via applyCopSkin so the officer reads clearly as police
   // — the procedural body stays as a guaranteed fallback if the GLB fails.
-  const av = buildAvatar({ ...defaultCustom(), top: 'hoodie-red', accessory: 'shades', jewelry: 'none' });
+  const av = buildAvatar({ ...defaultCustom(), height:'average',body:'average',hair:'taper-fade',top:'track-jacket',bottom:'jeans-black',shoes:'sneak-black',accessory:'none',jewelry:'none' });
+  av.group.scale.setScalar(1);
   const navy = new THREE.MeshStandardMaterial({ color: '#16224d', roughness: 0.7, metalness: 0.1 });
   const vest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.66, 0.36), navy);
   vest.position.y = 1.28; av.group.add(vest);
@@ -4192,9 +4236,7 @@ function createPooledFootCop() {
     hitT: 0,
     navigation: null,
   };
-  applyCopSkin(av, renderer)
-    .then((name) => { if (name) { unit.realSkin = name; debug.set('copSkin', name); } })
-    .catch(() => { /* keep procedural uniformed cop */ });
+  // Stable uniformed procedural rig: no asynchronous model swaps during pursuit.
   return unit;
 }
 
@@ -4209,20 +4251,20 @@ function resetPooledFootCop(unit, context = {}) {
   unit.cellId = context.cellId || null;
   unit.districtId = context.districtId || worldRegistry.districtAt(sp)?.id || null;
   unit.av.group.position.set(sp.x, 0, sp.z);
-  unit.av.group.rotation.set(0, 0, 0);
+  unit.av.group.rotation.set(0, 0, 0);unit.av.group.scale.setScalar(1);
   unit.av.group.visible = true;
   const parts = unit.av.parts;
   for (const limb of [parts?.leftLeg, parts?.rightLeg, parts?.leftArm, parts?.rightArm]) {
     if (limb) limb.rotation.x = 0;
   }
   unit.navigation = starterTownNavigationEnabled
-    ? starterTownNavigation.createFollower({ allowService: true })
+    ? crossTownNavigation.createFollower({ allowService: true })
     : null;
   return unit;
 }
 
 function spawnFootCop(at) {
-  const sp = at || copSpawnPoint();        // `at` lets a bailed-out driver become a cop on the spot
+  const sp = at || copSpawnPoint();if(!sp)return null;        // `at` lets a bailed-out driver become a cop on the spot
   const pools = initializePolicePools();
   const context = { position: sp, districtId: worldRegistry.districtAt(sp)?.id || null };
   const unit = pools.foot
@@ -4261,7 +4303,7 @@ function resetPooledPoliceCar(c, context = {}) {
   c.fuel = 100;
   c.stolen = false;
   c.parked = false;
-  c._crashCD = 0;
+  c._crashCD = 0;c._deployed=false;
   c._lodDt = 0;
   c.cellId = context.cellId || null;
   c.districtId = context.districtId || worldRegistry.districtAt(spawn)?.id || null;
@@ -4270,7 +4312,7 @@ function resetPooledPoliceCar(c, context = {}) {
   c.g.visible = true;
   c.spawn.set(spawn.x, 0, spawn.z);
   c.navigation = starterTownNavigationEnabled
-    ? starterTownNavigation.createFollower({ allowService: true })
+    ? crossTownNavigation.createFollower({ allowService: true })
     : null;
   // Re-try the validated police kit after preload; the named overlay survives
   // visual swaps and remains available on every reuse.
@@ -4282,13 +4324,7 @@ function resetPooledPoliceCar(c, context = {}) {
 
 // Build/acquire a heavier patrol cruiser that chases the player's car/feet.
 function spawnCopCar() {
-  const pp = player.group.position;
-  const spawn = starterTownNavigationEnabled
-    ? copSpawnPoint()
-    : (() => {
-        const ang = Math.random() * Math.PI * 2, R = 28;
-        return { x: pp.x + Math.cos(ang) * R, z: pp.z + Math.sin(ang) * R };
-      })();
+  const spawn=copSpawnPoint();if(!spawn)return null;
   const pools = initializePolicePools();
   const context = { position: spawn, districtId: worldRegistry.districtAt(spawn)?.id || null };
   const c = pools.vehicles
@@ -4338,8 +4374,7 @@ function farthestPoliceIndex(list, positionOf) {
 // clears, and you respawn safe (no lingering pursuit).
 function bustPlayer() {
   const bookingStars = Math.max(1, state.wanted || 1);
-  const lost = Math.floor((state.money || 0) * 0.5);
-  state.money -= lost;
+  const lost = loseCarriedCash(state,'arrest');
   recordBooking(state, { wanted: bookingStars, cashLost: lost });
   clearWanted();                       // busted = chase resolved: stars + cops cleared
   if (inCar) exitCar();
@@ -4358,7 +4393,8 @@ function segmentClear(from, to) {
   const steps = Math.max(2, Math.ceil(dist / 1.5));
   for (let i = 1; i < steps; i++) {
     _losP.copy(_losA).lerp(_losB, i / steps);
-    for (const c of cityColliders) {
+    if(blocksFootPosition(_losP,.2))return false;
+    for (const c of (inFishingHarbor(_losP)||onFishingHighway(_losP)?harborWorld?.colliders||[]:cityColliders)) {
       if (_losP.x >= c.min.x && _losP.x <= c.max.x &&
           _losP.z >= c.min.z && _losP.z <= c.max.z &&
           1.0 >= c.min.y && 1.0 <= c.max.y) return false;
@@ -4367,202 +4403,62 @@ function segmentClear(from, to) {
   return true;
 }
 // True if ANY active officer/cruiser can see the player within the search radius.
-const COP_SEARCH_RADIUS = 60;
-function copsCanSeePlayer() {
-  const pp = player.group.position;
-  for (const u of policeUnits) {
-    const g = u.av.group.position;
-    if (Math.hypot(pp.x - g.x, pp.z - g.z) <= COP_SEARCH_RADIUS && segmentClear(g, pp)) return true;
-  }
-  for (const c of policeCars) {
-    const g = c.g.position;
-    if (Math.hypot(pp.x - g.x, pp.z - g.z) <= COP_SEARCH_RADIUS && segmentClear(g, pp)) return true;
-  }
-  return false;
+const COP_SEARCH_RADIUS=85;
+function copsCanSeePlayer(){const p=pursuitPosition();return [...policeUnits.map(u=>u.av.group.position),...policeCars.map(c=>c.g.position)].some(q=>Math.hypot(p.x-q.x,p.z-q.z)<COP_SEARCH_RADIUS&&segmentClear(q,p));}
+function policeMove(pos,target,speed,dt,radius){
+ const before=pos.clone(),dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz);
+ if(d<.01)return 0;
+ const n=Math.min(d,speed*dt);pos.x+=dx/d*n;pos.z+=dz/d*n;
+ resolveCollision(pos,radius,(inFishingHarbor(pos)||onFishingHighway(pos))?harborWorld?.colliders:cityColliders);
+ resolveFootMovement(pos,before,radius);if(regionalSurface&&!surfaceValid(pos))pos.copy(before);
+ return Math.hypot(pos.x-before.x,pos.z-before.z);
 }
-
-function updatePolice(dt) {
-  if (area !== 'city' || !player) { if (policeUnits.length || policeCars.length) despawnAllPolice(); return; }
-  const wanted = state.wanted || 0;
-  if (wanted === 0) {
-    if (policeUnits.length || policeCars.length) despawnAllPolice();
-    bustTimer = 0; policeGrace = 0; policeWarned = false; wantedPrev = 0; copHiddenTimer = 0;
-    return;
+function updatePolice(dt){
+ if(!player)return;
+ const stars=state.wanted||0;if(!stars){if(policeUnits.length||policeCars.length)despawnAllPolice();regionalPursuit=newPursuit();wantedPrev=0;return;}
+ if(area!=='city'){const result=stepPursuit(regionalPursuit,{stars,dt,position:returnPos,seen:false,contact:false,stopped:true});if(result.clearStar){state.wanted=Math.max(0,stars-1);state.heat=Math.max(0,(state.heat||0)-25);if(!state.wanted){clearWanted();missionEvent('lost-cops');notify('Police search ended.');}saveNow();}return;}
+ const p=pursuitPosition(),cfg=policyFor(stars),seen=copsCanSeePlayer();
+ const reported=wantedPrev<stars||lastCrimeSequence!==(state.crimeSequence||0);
+ lastCrimeSequence=state.crimeSequence||0;wantedPrev=stars;
+ const stopped=!inCar||Math.abs((drivingVehicle||car).speed)<1.5;
+ const contact=policeUnits.some(u=>u.health>0&&Math.hypot(u.av.group.position.x-p.x,u.av.group.position.z-p.z)<2.15&&segmentClear(u.av.group.position,p));
+ const result=stepPursuit(regionalPursuit,{stars,dt,position:p,seen,contact,stopped,reported});
+ if(reported)notify('Police dispatch · '+stars+' star'+(stars===1?'':'s')+' · response incoming');
+ if(regionalPursuit.phase==='search'&&!regionalPursuit.searchNotice){regionalPursuit.searchNotice=true;notify('Police searching last known location.');}
+ if(contact&&stopped&&regionalPursuit.contact>0&&!policeWarned){policeWarned=true;notify('Police contact · move away or be arrested.');}
+ if(!contact)policeWarned=false;
+ if(result.arrest){bustPlayer();return;}
+ if(result.clearStar){state.wanted=Math.max(0,stars-1);state.heat=Math.max(0,(state.heat||0)-25);notify(state.wanted?'Police search cooling · '+state.wanted+' stars':'You escaped police.');if(!state.wanted){clearWanted();missionEvent('lost-cops');}saveNow();return;}
+ const target=regionalPursuit.lastKnown||p;
+ if(regionalPursuit.age>=cfg.delay&&regionalPursuit.dispatch>=cfg.delay){
+  regionalPursuit.dispatch=0;
+  if(policeCars.length<cfg.cars)spawnCopCar();
+  // Additional foot responders disembark from cruisers, rather than popping into the street.
+ }
+ for(let i=policeUnits.length-1;i>=0;i--){
+  const u=policeUnits[i],g=u.av.group;if(u.health<=0){removeFootCop(i);continue;}
+  const distance=Math.hypot(g.position.x-p.x,g.position.z-p.z);if(distance>850){removeFootCop(i);continue;}
+  const close=Math.hypot(g.position.x-target.x,g.position.z-target.z)<1.5;
+  const direct=segmentClear(g.position,target),path=direct?target:crossTownNavigation.follow(u.navigation||(u.navigation=crossTownNavigation.createFollower({allowService:true})),g.position,target,{now:clock.elapsedTime*1000,replanMs:900,targetTolerance:8,waypointRadius:2.5,finalApproachDistance:3,allowService:true}).waypoint;
+  const dx=path.x-g.position.x,dz=path.z-g.position.z;if(!close){g.rotation.y=Math.atan2(dx,dz);policeMove(g.position,path,cfg.run,dt,.48);}
+  u.t+=dt;g.position.y=close?0:Math.abs(Math.sin(u.t*12))*.035;const stride=close?0:Math.sin(u.t*12)*.7;
+  const parts=u.av.parts;if(parts?.leftLeg&&parts?.rightLeg&&parts?.leftArm&&parts?.rightArm){parts.leftLeg.rotation.x=stride;parts.rightLeg.rotation.x=-stride;parts.leftArm.rotation.x=-stride;parts.rightArm.rotation.x=stride;}
+ }
+ for(let i=policeCars.length-1;i>=0;i--){
+  const c=policeCars[i],g=c.g,d=Math.hypot(g.position.x-p.x,g.position.z-p.z);
+  if(d>1100){removeCopCar(i);continue;}
+  if(c.lightBar){c.lightBar.material.color.setHex(Math.floor(clock.elapsedTime*6)%2?0xff3030:0x3060ff);c.lightBar.material.emissive.setHex(Math.floor(clock.elapsedTime*6)%2?0xff1010:0x1040ff);}
+  if(c.damage>=100||(!inCar&&d<12&&segmentClear(g.position,p))||(inCar&&stopped&&d<9)){
+   c.speed=0;if(!c._deployed&&policeUnits.length<cfg.foot){let deployed=0;for(const side of [1,-1]){if(policeUnits.length>=cfg.foot||deployed>=(stars>=3?2:1))break;const at={x:g.position.x+side*Math.cos(g.rotation.y)*2.7,z:g.position.z-side*Math.sin(g.rotation.y)*2.7};if((!regionalSurface||surfaceValid(at))&&!blocksFootPosition(at,.65)){const officer=spawnFootCop(at);if(officer)deployed++;}}c._deployed=deployed>0;}continue;
   }
-
-  // The MOMENT you first become wanted, start a grace window so you can't be
-  // busted instantly — you get time to react and run. Severity scales the words.
-  if (wantedPrev === 0) {
-    policeGrace = wanted >= 2 ? 4 : 7;     // low wanted = longer warning window
-    policeWarned = false;
-    notify(wanted >= 2 ? '🚨 Police are chasing you — get distance to lose them!'
-                       : '🚓 Police are investigating — keep your distance.');
-  }
-  wantedPrev = wanted;
-  policeGrace = Math.max(0, policeGrace - dt);
-
-  // first responder appears — a single cop at 1★ (slow, investigating), two at 2★+
-  if (policeUnits.length === 0 && policeCars.length === 0) {
-    spawnFootCop();
-    if (wanted >= 2) spawnFootCop();
-  }
-
-  // Line-of-sight evasion: track how long the player has been out of every cop's
-  // sight (behind cover or beyond the search radius). While hidden, the police
-  // stop calling in reinforcements and the heat cools off much faster.
-  const seen = (policeUnits.length + policeCars.length) > 0 ? copsCanSeePlayer() : false;
-  if (seen) copHiddenTimer = 0; else copHiddenTimer += dt;
-  const hidden = copHiddenTimer > 3;
-  debug.set('copHidden', hidden ? copHiddenTimer.toFixed(1) + 's' : 'seen');
-
-  // spawn pacing — more stars ⇒ more units, cruisers appear at 3★+. At 1★ we keep
-  // it to a lone officer so a tiny mistake isn't an instant dogpile. While the
-  // player is hidden, hold reinforcements (the search has lost the trail).
-  policeAccum += dt;
-  const staffing = policeStaffingFor(wanted);
-  const wantFoot = staffing.foot;
-  const wantCars = staffing.vehicles;
-  // Wanted can fall while units are still active, and stealing a pursuit car
-  // makes its driver bail out. Release the farthest excess response objects so
-  // the live chase always returns to the intended 1–5 star staffing budget.
-  while (policeCars.length > wantCars) {
-    removeCopCar(farthestPoliceIndex(policeCars, (entry) => entry.g.position));
-  }
-  while (policeUnits.length > wantFoot) {
-    removeFootCop(farthestPoliceIndex(policeUnits, (entry) => entry.av.group.position));
-  }
-  if (policeAccum > 1.6 && !hidden) {
-    policeAccum = 0;
-    if (policeUnits.length < wantFoot) spawnFootCop();
-    if (policeCars.length < wantCars) spawnCopCar();
-  }
-
-  const pp = player.group.position;
-  let nearest = Infinity;
-  // foot cops are deliberately slower than a sprinting player (6.2) at low wanted
-  // so escape is always possible on this map; they speed up as stars climb.
-  const copSpeed = wanted <= 1 ? 2.6 : wanted === 2 ? 3.3 : 4.1;
-  const canBust = policeGrace <= 0;            // grace window must elapse first
-
-  // foot cops chase + (eventually) bust
-  for (let i = policeUnits.length - 1; i >= 0; i--) {
-    const u = policeUnits[i];
-    if (u.health <= 0) { removeFootCop(i); continue; }
-    if (u.hitT > 0) u.hitT -= dt;
-    const g = u.av.group;
-    const dx = pp.x - g.position.x, dz = pp.z - g.position.z;
-    const d = Math.hypot(dx, dz) || 1;
-    nearest = Math.min(nearest, d);
-    const relevance = policeSimulationBudget(d, 'foot');
-    if (relevance.recycle) { removeFootCop(i); continue; }
-    let policeDt = dt;
-    if (relevance.interval > 0) {
-      u._lodDt = (u._lodDt || 0) + dt;
-      if (u._lodDt < relevance.interval) continue;
-      policeDt = Math.min(0.28, u._lodDt);
-      u._lodDt = 0;
-    } else {
-      u._lodDt = 0;
-    }
-    const pursuit = u.navigation
-      ? starterTownNavigation.follow(u.navigation, g.position, pp, {
-          now: clock.elapsedTime * 1000,
-          replanMs: 650,
-          targetTolerance: 8,
-          waypointRadius: 2.7,
-          finalApproachDistance: 9,
-          allowService: true,
-        })
-      : { waypoint: pp, routed: false };
-    const moveDx = pursuit.waypoint.x - g.position.x;
-    const moveDz = pursuit.waypoint.z - g.position.z;
-    const moveDistance = Math.hypot(moveDx, moveDz) || 1;
-    if (d > 1.3) {
-      const sp = copSpeed * policeDt;
-      g.position.x += moveDx / moveDistance * sp;
-      g.position.z += moveDz / moveDistance * sp;
-    }
-    g.rotation.y = Math.atan2(moveDx, moveDz);
-    u.t = (u.t || 0) + policeDt; g.position.y = Math.abs(Math.sin(u.t * 8)) * 0.04;
-    const stride = Math.sin(u.t * 8) * (d > 1.3 ? 0.55 : 0);
-    const parts = u.av.parts;
-    if (parts?.leftLeg && parts?.rightLeg && parts?.leftArm && parts?.rightArm) {
-      parts.leftLeg.rotation.x = stride;
-      parts.rightLeg.rotation.x = -stride;
-      parts.leftArm.rotation.x = -stride * 0.8;
-      parts.rightArm.rotation.x = stride * 0.8;
-    }
-    resolveCollision(g.position, 0.5, cityColliders); g.position.y = Math.abs(Math.sin(u.t * 8)) * 0.04;
-    // Busting takes a sustained corner (≈5s) and only after the grace window. At
-    // 1★ the player gets an explicit warning before the clock even starts.
-    if (!inCar && d < 1.9 && canBust) {
-      if (!policeWarned) { policeWarned = true; notify('⚠️ You were warned — keep moving or you’ll be busted!'); }
-      bustTimer += dt;
-      if (bustTimer > 5) { bustPlayer(); return; }
-    } else if (d >= 2.4) {
-      bustTimer = Math.max(0, bustTimer - dt * 0.8);   // breaking contact cools the bust clock
-    }
-  }
-  if (inCar) bustTimer = 0;
-
-  // cruisers chase (heavier, faster, flashing lights)
-  for (let i = policeCars.length - 1; i >= 0; i--) {
-    const c = policeCars[i];
-    const target = (inCar && drivingVehicle) ? drivingVehicle.g.position : pp;
-    const dx = target.x - c.g.position.x, dz = target.z - c.g.position.z;
-    const d = Math.hypot(dx, dz) || 1;
-    nearest = Math.min(nearest, d);
-    if (c.lightBar) c.lightBar.material.color.setHex((Math.floor(clock.elapsedTime * 6) % 2) ? 0xff3030 : 0x3060ff);
-    const relevance = policeSimulationBudget(d, 'vehicle');
-    if (relevance.recycle) { removeCopCar(i); continue; }
-    let policeDt = dt;
-    if (relevance.interval > 0) {
-      c._lodDt = (c._lodDt || 0) + dt;
-      if (c._lodDt < relevance.interval) continue;
-      policeDt = Math.min(0.24, c._lodDt);
-      c._lodDt = 0;
-    } else {
-      c._lodDt = 0;
-    }
-    const pursuit = c.navigation
-      ? starterTownNavigation.follow(c.navigation, c.g.position, target, {
-          now: clock.elapsedTime * 1000,
-          replanMs: 700,
-          targetTolerance: 12,
-          waypointRadius: 5,
-          finalApproachDistance: 12,
-          allowService: true,
-        })
-      : { waypoint: target, routed: false };
-    const moveDx = pursuit.waypoint.x - c.g.position.x;
-    const moveDz = pursuit.waypoint.z - c.g.position.z;
-    c.g.rotation.y = lerpAngle(c.g.rotation.y, Math.atan2(moveDx, moveDz), Math.min(1, policeDt * 2.4));
-    const fwd = new THREE.Vector3(Math.sin(c.g.rotation.y), 0, Math.cos(c.g.rotation.y));
-    c.speed = Math.min(18, (c.speed || 0) + 11 * policeDt);
-    if (d < 6) c.speed *= 0.88;
-    c.g.position.addScaledVector(fwd, c.speed * policeDt); c.g.position.y = 0;
-    resolveCollision(c.g.position, 1.6, cityColliders);
-    (c.g.userData.wheels || []).forEach(w => { w.rotation.x += c.speed * policeDt; });
-  }
-
-  // de-escalation: lose them by getting distance OR by breaking line-of-sight.
-  // Distance still works (nearest > 48) but hiding behind cover now also cools
-  // the heat — once unseen for a few seconds the trail goes cold much quicker.
-  const cooling = nearest > 48 || hidden || (policeUnits.length + policeCars.length) === 0;
-  const coolNeed = hidden ? 5 : 9;             // hidden cools roughly twice as fast
-  if (cooling) {
-    copCoolTimer += dt;
-    if (copCoolTimer > coolNeed) {
-      copCoolTimer = 0;
-      state.wanted = Math.max(0, wanted - 1);
-      state.heat = Math.max(0, (state.heat || 0) - 30);
-      notify(state.wanted === 0 ? '🕶️ You lost the cops.' : 'Wanted dropped to ' + state.wanted);
-      if (state.wanted === 0) { despawnAllPolice(); missionEvent('lost-cops'); }
-      saveNow();
-    }
-  } else {
-    copCoolTimer = Math.max(0, copCoolTimer - dt * 0.6);
-  }
+  const path=crossTownNavigation.follow(c.navigation||(c.navigation=crossTownNavigation.createFollower({allowService:true})),g.position,target,{now:clock.elapsedTime*1000,replanMs:900,targetTolerance:12,waypointRadius:6,finalApproachDistance:12,allowService:true}).waypoint;
+  const dx=path.x-g.position.x,dz=path.z-g.position.z,dist=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
+  g.rotation.y=lerpAngle(g.rotation.y,yaw,Math.min(1,dt*3));
+  c.speed=Math.min(cfg.drive,Math.max(0,c.speed||0)+18*dt,Math.max(3,dist*2.5));
+  const moved=policeMove(g.position,path,c.speed,dt,1.45);if(moved<.02)c.speed=0;
+  (g.userData.wheels||[]).forEach(w=>w.rotation.x+=moved);
+ }
+ debug.set('policePhase',regionalPursuit.phase);debug.set('policeContact',regionalPursuit.contact.toFixed(1));
 }
 
 // Reflect accumulated damage on a vehicle: charred panels, a lean, and smoke.
@@ -4640,7 +4536,7 @@ function openWeaponShop() {
   openShop({
     title: 'Block Supply',
     sub: 'Pick a tab · buy weapons, ammo & upgrades · equip from Owned · 1–7 hotkeys · R reload · click fire.',
-    getMoney: () => state.money,
+    getMoney: () => state.money,getBank:()=>ensureBank(state).balance,
     tabs: [
       { id: 'Weapons', label: '🔫 Weapons' },
       { id: 'Melee', label: '🏏 Melee & Tools' },
@@ -4657,15 +4553,15 @@ function openWeaponShop() {
       if (tab === 'Owned') return ownedCards();
       return [];
     },
-    onBuy: (item) => {
-      if (item.kind === 'ammo') return buyAmmo(item.id);
+    onBuy: (item,method) => {
+      if (item.kind === 'ammo') return buyAmmo(item.id,method);
       if (item.kind === 'upgrade') {
         if (item.owned) { equipUpgrade(item.weaponId, item.upgradeId); return true; }
-        return buyUpgrade(item.weaponId, item.upgradeId);
+        return buyUpgrade(item.weaponId, item.upgradeId,method);
       }
       if (item.kind === 'equip') { equipWeapon(item.id); return true; }
       // weapon (buy new, or restock if owned)
-      const ok = buyWeapon(item.id);
+      const ok = buyWeapon(item.id,method);
       if (ok && !state.ownedWeapons.includes(item.id)) { /* unreachable */ }
       if (ok && item.kind === 'weapon' && state.equippedWeapon === 'fists') equipWeapon(item.id);
       return ok;
@@ -4678,6 +4574,22 @@ function ammoReserveOf(typeId) { return (state.ammoReserve && state.ammoReserve[
 // Shows everything the player owns and lets them re-equip / holster weapons.
 // Reachable any time with the I key, so a holstered gun can always be pulled back
 // out — no more "lost weapon" state.
+function resaleOpts(){
+ const assets=[];
+ for(const id of state.ownedWeapons||[]){const w=weaponById(id);if(w&&w.price>0)assets.push({kind:'weapon',id,name:w.name,price:w.price});}
+ for(const id of state.ownedCars||[]){const v=DEALER_CARS.find(v=>v.id===id)||STRIP_CARS.find(v=>v.id===id);if(v)assets.push({kind:'vehicle',id,name:v.name,price:v.price??v.cost,condition:100-(state.vehicleState?.stored?.[id]?.damage||0)});}
+ for(const id of state.casinoStrip?.homes||[])assets.push({kind:'property',id:'casino-strip:'+id,name:id==='lofts'?'Neon Lofts':'BrightHouse Dorms',price:STRIP_HOME_PRICES[id]});
+ if(state.fishing?.harborHome)assets.push({kind:'property',id:'fishing-harbor:residence',name:'Harbor residence',price:HARBOR_HOME_PRICE});
+ return {name:'World resale exchange',text:'Liquidate purchased equipment, cars and secondary properties. Starter essentials stay protected.',choices:[...assets.filter(a=>a.id!==state.properties?.primaryResidenceId).map(a=>{
+ const quote=resaleQuote(a.kind,paidBasis(state,a.kind,a.id,a.price),a.condition);return {label:'Sell '+a.name+' · '+quote+' DB',onPick:()=>({name:'Confirm sale',text:'Sell '+a.name+' permanently for '+quote+' DreamBucks?',choices:[{label:'Cancel',onPick:resaleOpts},{label:'Confirm sale',onPick:()=>{
+ if(inCar||inBoat){notify('Exit your vehicle before selling assets.');return resaleOpts();}
+ const active=state.vehicleState?.activeVehicleId===a.id;
+ const result=sellAsset(state,a,saveNow);if(!result.ok){notify('Sale refused: '+result.reason);return resaleOpts();}
+ if(a.kind==='weapon'&&currentWeapon()?.id===a.id)equipWeapon('fists');
+ if(a.kind==='vehicle'&&active){swapVehicleVisual(car,DRIVABLE_DEFAULT);car.damage=0;car.fuel=100;state.carDamage=0;state.fuel=100;car.g.visible=false;applyCarDamageVisual(car);}
+ notify('Sold '+a.name+' for '+result.value+' DB');return resaleOpts();
+ }}]})};}),{label:'Back to inventory',onPick:inventoryOpts}]};
+}
 function inventoryOpts() {
   // Guard every entry: skip ids that don't resolve to a weapon, always include
   // fists, and never assume an item has gun-only fields.
@@ -4707,10 +4619,11 @@ function inventoryOpts() {
       return inventoryOpts();
     } });
   }
+  choices.push({label:'Sell owned assets',onPick:resaleOpts});
   choices.push({ label: 'Close', onPick: () => undefined });
   return {
     name: '🎒 Inventory',
-    text: `Cash $${(state.money || 0).toLocaleString()}  ·  🍗 ${state.chicken || 0}  ·  🗑️ ${trashCarried || 0}  ·  💎 ${state.gems || 0}. ` +
+    text: `Wallet ${(state.money || 0).toLocaleString()} DB · Bank ${ensureBank(state).balance.toLocaleString()} DB  ·  🍗 ${state.chicken || 0}  ·  🗑️ ${trashCarried || 0}  ·  💎 ${state.gems || 0}. ` +
           `Tap a weapon to equip it. Hotkeys: 1–7 equip · Q/X switch · click to fire · R reload.`,
     choices,
   };
@@ -4796,7 +4709,7 @@ function aimDirFromCursor() {
 
 // ── collisions ─────────────────────────────────────────────────────────────────
 function activeColliders() {
-  if (area === 'city') return player && inFishingHarbor(player.group.position) ? (harborWorld?.colliders || []) : cityColliders;
+  if (area === 'city') return player && (inFishingHarbor(player.group.position)||onFishingHighway(player.group.position)) ? (harborWorld?.colliders || []) : cityColliders;
   return interiors.byId[area]?.colliders || [];
 }
 function resolveCollision(pos, radius, list) {
@@ -4817,8 +4730,9 @@ function resolveCollision(pos, radius, list) {
 }
 
 let lastBoundaryNoticeMs = -Infinity;
-function enforceLiveStarterTownBoundary(position, { vehicle = null } = {}) {
+function enforceLiveStarterTownBoundary(position, { vehicle = null, previous=null } = {}) {
  if(area!=='city'||!position)return null;
+ if(regionalSurface){const safe=clampSurface(position,previous);const changed=Math.hypot(position.x-safe.x,position.z-safe.z)>.001;position.x=safe.x;position.z=safe.z;if(changed&&vehicle)vehicle.speed=0;syncCurrentWorldTown(position);return changed?{action:'clamp',reason:'regional-edge'}:null;}
  if(isHarborTravelCorridor(position)){syncCurrentWorldTown(position);return null;}
  if(inFishingHarbor(position)){
    const safe=harborSafePoint(position);
@@ -4828,6 +4742,7 @@ function enforceLiveStarterTownBoundary(position, { vehicle = null } = {}) {
    if(clamped&&vehicle)vehicle.speed=0;
    return clamped?{action:'clamp',reason:'harbor-coast'}:null;
  }
+ const highwayEdge=clampHighwayEdge(position);if(highwayEdge){if(Math.abs(highwayEdge.x-position.x)>.001){position.x=highwayEdge.x;if(vehicle)vehicle.speed=0;}syncCurrentWorldTown(position);return null;}
  if(onFishingHighway(position)){
    // Drive the full corridor, no teleport required.
    syncCurrentWorldTown(position);return null;
@@ -4908,9 +4823,9 @@ function updatePlayer(dt, t) {
   velY -= 14 * dt; p.y += velY * dt;
   if (p.y <= 0) { p.y = 0; velY = 0; onGround = true; }
 
-  resolveCollision(p, 0.5, inFishingHarbor(p) ? harborWorld?.colliders : null);
+  resolveCollision(p, 0.5, (inFishingHarbor(p)||onFishingHighway(p)) ? harborWorld?.colliders : null);
   if(area==='city')resolveFootMovement(p,previousFoot,monsterForm?.65:.48);
-  enforceLiveStarterTownBoundary(p);
+  enforceLiveStarterTownBoundary(p,{previous:previousFoot});
 
   // solid pedestrians: the player can't phase through NPCs anymore. Push both
   // apart on overlap (player gets most of the correction, the NPC nudges aside).
@@ -5067,7 +4982,7 @@ function updateQuestGuidance(position, dt) {
       });
       if (route?.points?.length > 1) {
         minimap.setGuidanceRoute({
-          points: route.points, destination: customMapDestination, label: 'Your waypoint',
+          points: route.points, destination: customMapDestination, label: customMapDestination.label||'Your waypoint',
         });
         guidanceKey = 'manual-waypoint';
         debug.set('questRoute', 'manual waypoint · ' + Math.round(route.distance) + 'm');
@@ -5114,6 +5029,7 @@ function talkToInterior(npc) {
     case 'dealer':
       openDialogue({ name: npc.name + ' · Auto Haus', text: 'Welcome to Auto Haus. We got whips from city hatchbacks to supercars. Walk the floor and tap a car to view it.',
         choices: [
+          {label:'Sell owned vehicles',onPick:resaleOpts},
           { label: 'Tell me about financing', onPick: () => ({ name: npc.name, text: 'Cash only in this city, lil bro. Save up, then ride out. Repairs run cheaper than a new whip.', choices: [{ label: 'Got it', onPick: () => {} }] }) },
           { label: 'Thanks', onPick: () => {} },
         ] });
@@ -5175,6 +5091,7 @@ function talkToInterior(npc) {
       openDialogue({ name: npc.name + ' · City Garage', text: 'Whip looking beat up? I can patch the dents and get you running clean again.',
         choices: [
           { label: 'Repair my ride', onPick: () => { repairVehicle(); return undefined; } },
+          {label:'Auto Haus sales & trade-ins',onPick:()=>{openAutoHausOutlet('City Garage');return 'keep';}},
           { label: 'Just browsing', onPick: () => {} },
         ] });
       break;
@@ -5182,6 +5099,8 @@ function talkToInterior(npc) {
       openDialogue({ name: npc.name + ' · 6twelve', text: 'Welcome to 6twelve! Grab a snack, cop a cold drink, or fill up at the pumps out front.',
         choices: [
           { label: 'Buy a snack ($5)', onPick: () => { buySnack(); return 'keep'; } },
+          {label:'DreamBank ATM',onPick:bankOpts},
+          {label:'Auto Haus sales & trade-ins',onPick:()=>{openAutoHausOutlet('6twelve');return 'keep';}},
           { label: 'Grab a drink ($3)', onPick: () => { buyDrink(); return 'keep'; } },
           { label: 'Just looking', onPick: () => {} },
         ] });
@@ -5208,7 +5127,7 @@ function runHarborRoomService(id,service){
  if(!room||area!==id||!room.actions.some(a=>a.id===service))return;
  const f=ensureFishingState(state);
  switch(service){
-  case 'bait': notify(buyFishingBait(state)?'Eight bait purchased.':'Eight bait cost 16 DreamBucks.');break;
+  case 'bait': openDialogue({name:'Bait checkout',text:'Eight bait · 16 DB',choices:['cash','card'].map(method=>({label:'Pay 16 DB · '+method,onPick:()=>{notify(buyFishingBait(state,{method})?'Eight bait purchased.':'Insufficient funds.');saveNow();}}))});return;
   case 'sell': {const sold=sellFishingCatch(state);notify(sold.count?'Sold '+sold.count+' fish for '+sold.earnings+' DreamBucks.':'Catch fish before selling.');break;}
   case 'master': handleHarborAction({kind:'master'});return;
   case 'story': openHarborStory();return;
@@ -5219,6 +5138,7 @@ function runHarborRoomService(id,service){
   case 'repair-shift': beginHarborBoatMaintenanceJob();return;
   case 'academy': openMarineAcademyHub();return;
   case 'wardrobe': openWardrobe();return;
+  case 'auto-haus': openAutoHausOutlet(room.name);return;
   case 'fuel': handleHarborAction({kind:'fuel',x:room.x,z:room.z});return;
   case 'boat-service': {const result=serviceDockedBoat(state);notify(result.ok?'Moored boat serviced for '+result.cost+' DreamBucks.':'Dock your boat and bring sufficient funds.');break;}
   case 'marina-info': openDialogue({name:room.npc,text:'Leave this office and use the outdoor rental counter. Rent for 45 DreamBucks or buy for 450 with Shift+E. Once aboard, C starts courier work, B starts the buoy race, H starts a certified Patrol rescue mission, F docks, and R requests emergency rescue.',choices:[{label:'Understood',onPick:()=>{}}]});return;
@@ -5229,7 +5149,7 @@ function runHarborRoomService(id,service){
   case 'housing':
     if(f.harborHome===true){notify('Your Harbor residence is owned. Visit the village apartments to rest.');return;}
     openDialogue({name:room.npc,text:'Own a permanent Harbor residence for '+HARBOR_HOME_PRICE+' DreamBucks. Rest and change outfits here without losing your Starter Town home.',
-      choices:[{label:'Purchase · '+HARBOR_HOME_PRICE,onPick:()=>{const result=buyHarborHome(state);notify(result.ok?'Harbor residence purchased.':result.reason==='owned'?'Already owned.':'Not enough DreamBucks.');saveNow();}},{label:'Not now',onPick:()=>{}}]});return;
+      choices:[...['cash','card'].map(method=>({label:'Purchase · '+HARBOR_HOME_PRICE+' DB · '+method,onPick:()=>{const result=buyHarborHome(state,method);notify(result.ok?'Harbor residence purchased.':result.reason==='owned'?'Already owned.':'Insufficient funds.');saveNow();}})),{label:'Not now',onPick:()=>{}}]});return;
   case 'rest':
     if(restHarborHome(state)){state.timeMin+=240;notify('Rested at your Harbor residence.');}
     else notify('Purchase a Harbor residence before resting here.');
@@ -5275,6 +5195,9 @@ function runStation(intr, st) {
 }
 
 // dealership car menu
+function openAutoHausOutlet(name='Auto Haus'){
+ openDialogue({name:'Auto Haus · '+name,text:'Authorized sales and trade-in counter. Customization will open with the dedicated customization system.',choices:[...DEALER_CARS.map(def=>({label:def.name+' · '+def.price+' DB',onPick:()=>{openCarMenu(def,null);return 'keep';}})),{label:'Sell owned assets',onPick:resaleOpts},{label:'Close',onPick:()=>{}}]});
+}
 function openCarMenu(carDef, mesh) {
   if (mesh) mesh.userData.spin = true;
   const owned = state.ownedCars.includes(carDef.id);
@@ -5282,20 +5205,17 @@ function openCarMenu(carDef, mesh) {
     name: carDef.name,
     text: `Top speed ~${carDef.top} mph. Price $${carDef.price.toLocaleString()}. ${owned ? 'You already own this whip.' : ''} Repairs: $${Math.round(carDef.price * 0.04).toLocaleString()}. Insurance: $${Math.round(carDef.price * 0.02).toLocaleString()}/mo.`,
     choices: [
-      owned
-        ? { label: 'Make this my ride', onPick: () => { setActiveCar(carDef); notify('Now driving the ' + carDef.name); stopSpin(mesh); } }
-        : (state.money >= carDef.price
-          ? { label: `Buy for $${carDef.price.toLocaleString()}`, onPick: () => { buyCar(carDef); stopSpin(mesh); } }
-          : { label: `Need $${(carDef.price - Math.floor(state.money)).toLocaleString()} more`, onPick: () => 'keep' }),
+      ...(owned?[{label:'Make this my ride',onPick:()=>{setActiveCar(carDef);saveNow();stopSpin(mesh);}}]:['cash','card'].map(method=>({label:'Buy · '+carDef.price+' DB · '+method,onPick:()=>{buyCar(carDef,method);stopSpin(mesh);}}))),
       { label: 'Test drive (free spin)', onPick: () => { notify('🏁 Took the ' + carDef.name + ' for a spin!'); state.stats.fun = Math.min(100, state.stats.fun + 6); return undefined; } },
       { label: 'Close', onPick: () => { stopSpin(mesh); } },
     ],
   });
 }
 function stopSpin(mesh) { if (mesh) mesh.userData.spin = false; }
-function buyCar(carDef) {
-  if (state.money < carDef.price) { notify('Not enough money'); return; }
-  state.money -= carDef.price;
+function buyCar(carDef,method='cash') {
+  if(state.ownedCars.includes(carDef.id)){setActiveCar(carDef);saveNow();return;}
+  if (!debitPayment(state,carDef.price,method)) { notify('Not enough '+method+' funds'); return; }
+  recordReceipt(state,'vehicle',carDef.id,carDef.price);
   setActiveCar(carDef);
   notify('🔑 Bought the ' + carDef.name + '! Parked outside.');
   saveNow();
@@ -5325,11 +5245,10 @@ function setActiveCar(carDef) {
 function openJewelryShop() {
   openShop({
     title: 'Frostbox — Display Cases', sub: 'Tap to cop. It equips instantly.',
-    getMoney: () => state.money,
+    getMoney: () => state.money,getBank:()=>ensureBank(state).balance,
     items: JEWELRY_STOCK.map(j => ({ ...j, owned: state.ownedJewelry.includes(j.id) })),
-    onBuy: (item) => {
-      if (state.money < item.price) return false;
-      state.money -= item.price;
+    onBuy: (item,method) => {
+      if (!debitPayment(state,item.price,method)) return false;
       if (!state.ownedJewelry.includes(item.id)) state.ownedJewelry.push(item.id);
       state.custom.jewelry = item.jewelry;
       rebuildPlayer();
@@ -5389,11 +5308,10 @@ function openChainBuilderUI() {
 function openGearShop() {
   openShop({
     title: 'Block Supply', sub: 'Fictional gear for the grind.',
-    getMoney: () => state.money,
+    getMoney: () => state.money,getBank:()=>ensureBank(state).balance,
     items: GEAR_STOCK.map(g => ({ ...g, owned: state.ownedGear.includes(g.id) })),
-    onBuy: (item) => {
-      if (state.money < item.price) return false;
-      state.money -= item.price;
+    onBuy: (item,method) => {
+      if (!debitPayment(state,item.price,method)) return false;
       if (!state.ownedGear.includes(item.id)) state.ownedGear.push(item.id);
       notify('🎒 Bought ' + item.name);
       saveNow();
@@ -5404,9 +5322,10 @@ function openGearShop() {
 }
 
 // chicken
-function buyChicken() {
-  if (state.money < 8) { notify('Not enough money'); return; }
-  state.money -= 8; state.chicken++;
+function buyChicken(method=null) {
+ if(method===null){openDialogue({name:'Checkout',text:'Chicken · 8 DB',choices:['cash','card'].map(m=>({label:'Pay 8 DB · '+m,onPick:()=>buyChicken(m)}))});return;}
+ if(!debitPayment(state,8,method)){notify('Insufficient '+method+' funds.');return;}
+  state.chicken++;
   notify('🍗 Bought chicken (' + state.chicken + ' in bag). Sit & eat to chow down.');
   missionEvent('buy-chicken');
   saveNow();
@@ -5415,18 +5334,20 @@ function buyChicken() {
 // Instant consumables bought at the gas-station store: a snack tops up hunger +
 // a little fun; a drink restores energy + a little fun. Cheap pick-me-ups for
 // between jobs.
-function buySnack() {
-  if (state.money < 5) { notify('Not enough money for a snack ($5).'); return; }
-  state.money -= 5;
+function buySnack(method=null) {
+ if(method===null){openDialogue({name:'Checkout',text:'Snack · 5 DB',choices:['cash','card'].map(m=>({label:'Pay 5 DB · '+m,onPick:()=>buySnack(m)}))});return;}
+ if(!debitPayment(state,5,method)){notify('Insufficient '+method+' funds.');return;}
+ 
   state.stats.hunger = Math.min(100, state.stats.hunger + 22);
   state.stats.fun = Math.min(100, state.stats.fun + 4);
   notify('🍫 Snack down — hunger restored.');
   missionEvent('buy-snack');
   saveNow();
 }
-function buyDrink() {
-  if (state.money < 3) { notify('Not enough money for a drink ($3).'); return; }
-  state.money -= 3;
+function buyDrink(method=null) {
+ if(method===null){openDialogue({name:'Checkout',text:'Drink · 3 DB',choices:['cash','card'].map(m=>({label:'Pay 3 DB · '+m,onPick:()=>buyDrink(m)}))});return;}
+ if(!debitPayment(state,3,method)){notify('Insufficient '+method+' funds.');return;}
+ 
   state.stats.energy = Math.min(100, state.stats.energy + 18);
   state.stats.hunger = Math.min(100, state.stats.hunger + 6);
   state.stats.fun = Math.min(100, state.stats.fun + 4);
@@ -5451,7 +5372,7 @@ function runWorkShift({ title, jobName, careerId, tasks, basePay, energyCost = 2
     onFinish: (hits, rounds) => {
       const g = grade(hits, rounds);
       const educationMultiplier = careerId ? workPayMultiplier(state, careerId) : 1;
-      const pay = Math.round(basePay * g.mult * educationMultiplier);
+      const pay = Math.round(Math.min(90,basePay) * g.mult * educationMultiplier);
       state.money += pay;
       state.stats.energy = Math.max(0, state.stats.energy - energyCost);
       state.stats.hygiene = Math.max(0, state.stats.hygiene - 8);
@@ -5514,11 +5435,11 @@ function openClothingShop(category='tops') {
   const slots=RETAIL_SLOTS;
   const owned=()=>ensurePlayerCustom(state.custom).retailUnlocks;
   const preview=createClothingPreview();
-  openShop({title:'Kicks & Fits',sub:'Buy once, wear anytime. Starter clothes remain free in your wardrobe.',tabs,getMoney:()=>state.money,
+  openShop({title:'Kicks & Fits',sub:'Buy once, wear anytime. Starter clothes remain free in your wardrobe.',tabs,getMoney:()=>state.money,getBank:()=>ensureBank(state).balance,
     getItems:tab=>retailStock(tab).map(v=>({...v,info:(v.collection&&v.collection!=='legacy-match'?'Matching collection · '+v.collection+' · ':'')+(v.print?'Original graphic · ':'')+v.price+' DreamBucks',owned:owned().includes(v.id),action:owned().includes(v.id)?'Equip':'Buy & equip'})),
     onClose:preview.clear,onPreviewReset:preview.clear,
     onPreview:(item,host)=>{const [slot,texture]=slots[item.group];const look={...state.custom,faceMorphs:{...state.custom.faceMorphs},retailUnlocks:[...owned(),item.id],[slot]:item.group,[texture]:item.variant};void preview.show(host,look);},
-    onBuy:item=>{const result=buyAndEquipRetail(state,item.id);if(!result.ok)return false;rebuildPlayer();saveNow();notify(result.item.name+' equipped.');return true;}});
+    onBuy:(item,method)=>{const result=buyAndEquipRetail(state,item.id,null,method);if(!result.ok)return false;rebuildPlayer();saveNow();notify(result.item.name+' equipped.');return true;}});
 
 }
 function openWardrobe() {
@@ -5771,7 +5692,7 @@ function startWorkoutAt(equip) {
     title: `${kind.title} — ${name}: hit your reps in the zone`,
     rounds: kind.rounds, speedBase: kind.speedBase,
     onFinish: (hits, rounds) => {
-      const gain = kind.fit[0] + hits * kind.fit[1];
+      const gain = hits>0?Math.max(1,Math.round((1+hits*.8)*(1-(state.stats.fitness||0)/150))):0;
       state.stats.fitness = Math.min(100, state.stats.fitness + gain);
       state.stats.energy = Math.max(0, state.stats.energy - kind.energy);
       state.stats.hygiene = Math.max(0, state.stats.hygiene - kind.hygiene);
@@ -5940,9 +5861,9 @@ function openPropertyDesk() {
 function openBankKiosk() {
   const totalEarnings = careerSummary(state).reduce((sum, entry) => sum + entry.totalEarnings, 0);
   openDialogue({
-    name: 'WorkTower — Paycheck Kiosk',
+    name: 'DreamBank — WorkTower',
     text: `Available balance: $${Math.floor(state.money).toLocaleString()}\nRecorded career earnings: $${totalEarnings.toLocaleString()}\nActive title: ${state.job || 'Unemployed'}\n\nThis read-only kiosk verifies pay and balances; purchases and wages settle automatically.`,
-    choices: [{ label: 'Close kiosk', onPick: () => {} }],
+    choices: [{label:'Deposit or withdraw',onPick:bankOpts},{ label: 'Close kiosk', onPick: () => {} }],
   });
 }
 
@@ -6178,12 +6099,13 @@ function saveNow() {
     const savedPosition=inBoat?harborRentalBoat.group.position
       :inCar?(drivingVehicle||car).g.position:player.group.position;
     state.pos.x=savedPosition.x;state.pos.z=savedPosition.z;
-    state.world.townId=inFishingHarbor(savedPosition)?'fishing-harbor':'starter-town';
+    state.world.townId=regionalSurface?(townAt(savedPosition)?.id||state.world.townId):(inFishingHarbor(savedPosition)?'fishing-harbor':'starter-town');
   } else {
     state.pos.x = returnPos.x; state.pos.z = returnPos.z;
   }
   state.facing = inBoat?state.boating.yaw:player.group.rotation.y;
   if (car && state.vehicleState?.activeVehicleId) {
+    if(state.world.parkedOwnedVehicle&&regionalSurface)state.world.parkedOwnedVehicle={id:state.vehicleState.activeVehicleId,x:car.g.position.x,z:car.g.position.z,rotationY:car.g.rotation.y};
     updateOwnedVehicleCondition(state, state.vehicleState.activeVehicleId, {
       fuel: car.fuel ?? state.fuel ?? 100,
       damage: car.damage ?? state.carDamage ?? 0,
@@ -6237,8 +6159,9 @@ function aimRayOnTarget() {
 }
 function locationLabel() {
   if(inBoat)return '⛵ Fishing Harbor waters';
-  if (inCar) return state.world?.townId==='fishing-harbor'?'🚗 Fishing Harbor':'🚗 Driving';
+  if (inCar) return regionalSurface?'Driving · '+(townAt((drivingVehicle||car).g.position)?.name||'Regional highway'):state.world?.townId==='fishing-harbor'?'🚗 Fishing Harbor':'🚗 Driving';
   if (area !== 'city') return interiors.byId[area].name;
+  if(regionalSurface){const town=townAt(player.group.position);return town?.name||'Regional countryside';}
   if(state.world?.townId==='fishing-harbor')return '🎣 Fishing Harbor';
   return (SERVERS.find(s => s.id === state.server)?.name || 'City') + ' — City';
 }
@@ -6303,7 +6226,11 @@ function handleInteraction(clicked = false) {
     return;
   }
   const currentPos=inCar?(drivingVehicle||car)?.g.position:player?.group.position;
-  const gateway=harborGatewayNear(currentPos);
+  if(regionalSurface&&currentPos&&area==='city'&&!inBoat&&(!inCar||Math.abs((drivingVehicle||car).speed)<1.5)){
+    const node=FAST_TRAVEL_NODES.find(n=>Math.hypot(n.x-currentPos.x,n.z-currentPos.z)<5);
+    if(node){showPrompt('Travel point · '+node.name+' (E)','e',[{label:'Travel point',onClick:()=>openRegionalTravel(node)}]);if(controls.consumePress('f')&&inCar){exitCar();return;}if(controls.consumePress('e')||clicked)openRegionalTravel(node);return;}
+  }
+  const gateway=regionalSurface?null:harborGatewayNear(currentPos);
   if(gateway && (!inCar || Math.abs((drivingVehicle||car)?.speed||0)<1.5)){
     showPrompt(gateway==='to-harbor'?'Harbor shortcut (E) · Exit vehicle (F)'
       :'Starter Town shortcut (E) · Exit vehicle (F)','e');
@@ -6315,11 +6242,11 @@ function handleInteraction(clicked = false) {
     // refuel at a gas-station forecourt when stopped (E), else show exit prompt (F)
     const v = drivingVehicle || car;
     const pump = nearestRefuel(v.g.position);
-    if (pump && Math.abs(v.speed || 0) < 1.5 && (v.fuel ?? 100) < 99.5) {
+    if (pump && Math.abs(v.speed || 0) < 1.5) {
       const cost = refuelCost(v);
-      showPrompt(`Refuel (${cost}) · F to exit vehicle`, 'e');
+      showPrompt(`Fuel & repair · F to exit vehicle`, 'e');
       if (controls.consumePress('f')) exitCar();
-      else if (controls.consumePress('e')) refuelVehicle(v);
+      else if (controls.consumePress('e')) openRoadService(v);
       return;
     }
     showPrompt('Exit vehicle', 'f');
@@ -6350,9 +6277,12 @@ function handleInteraction(clicked = false) {
       return;
     }
   }
+  if(area==='city'&&Math.hypot(player.group.position.x-STRIP_SHUTTLE.x,player.group.position.z-STRIP_SHUTTLE.z)<STRIP_SHUTTLE.radius){showPrompt('Casino Strip Shuttle · E to travel','e',[{label:'Travel to Casino Strip',onClick:travelToStrip}]);if(controls.consumePress('e')||clicked)travelToStrip();return;}
+  const atm=area==='city'&&worldATMs.find(p=>Math.hypot(p.x-player.group.position.x,p.z-player.group.position.z)<2.5);if(atm){showPrompt('DreamBank ATM','e');if(controls.consumePress('e')||clicked)openWorldBank();return;}
   const harborAction=harborInteractionAt(player.group.position);
   if(harborAction){
     const harborPrompt=harborAction.kind==='fish'?'Cast at '+harborAction.name
+      :harborAction.kind==='master'?'Fishing rewards (E) · Casino Strip shuttle (Shift+E)'
       :harborAction.kind==='sell'?'Sell fish (E) · Work sorting shift (Shift+E)'
       :harborAction.kind==='bait'?'Buy bait (E) · Work restock shift (Shift+E)'
       :harborAction.kind==='academy'?'Academy options (tap) · Helm simulator (N) · Rod (E) · Lesson (Shift+E)'
@@ -6441,7 +6371,7 @@ function teleportTo(which) {
   const goCity = (x, z) => {
     area = 'city';
     interiors?.deactivate?.();
-    setPreparedProductionWorldVisible(true);
+    setPreparedProductionWorldVisible(true);if(regionalSurface)regionalSurface.group.visible=true;
     controls.bounds = null;
     player.group.visible = true;
     player.group.position.set(x, 0, z);
@@ -6805,7 +6735,7 @@ function animate() {
   if (eating) updateEating();
   if (hairGame) updateHairline();
 
-  updateHUD(state, locationLabel());
+  updateHUD(state, locationLabel(),regionalPursuit);
   // car HUD (speed / fuel / damage) while driving
   if(inBoat){
     const boat=ensureBoatState(state);
@@ -6838,6 +6768,7 @@ function animate() {
         traffic.filter(c => c.g.visible !== false).map(c => ({ x: c.g.position.x, z: c.g.position.z })),
         cityNPCs.filter(n => n.av.group.visible !== false && !n.downed)
           .map(n => ({ x: n.av.group.position.x, z: n.av.group.position.z })),
+        [...policeUnits.map(u=>({x:u.av.group.position.x,z:u.av.group.position.z,kind:'foot'})),...policeCars.map(v=>({x:v.g.position.x,z:v.g.position.z,kind:'car'}))],
       );
     } else if (mm) {
       mm.style.display = 'none';
@@ -7060,6 +6991,7 @@ window.ZW = Object.assign(window.ZW || {}, {
     world:window.__ZW_PRODUCTION_WORLD_BRIDGE__?.prepared?{buildingAssets:window.__ZW_PRODUCTION_WORLD_BRIDGE__.prepared.buildingAssets?.report,conceptLandscape:window.__ZW_PRODUCTION_WORLD_BRIDGE__.prepared.conceptLandscape?.report}:null}),
   summonCar: () => summonOwnedCar(),
   mapDestination: () => customMapDestination && { ...customMapDestination },
+  regionalSurface:()=>regionalSurface?{...regionalSurface.report,unlocked:unlockedNodes(state).map(n=>n.id),town:townAt(player.group.position)?.id||null}:null,
   clearMapDestination: () => { customMapDestination = null; guidanceAccum = 1; },
   entranceList: () => Object.entries(entranceMap).map(([id, e]) => ({ id, x: e.doorPos.x, z: e.doorPos.z })),
   stationList: () => (area === 'city' ? [] : interiors.byId[area].stations.map(s => ({ id: s.id, label: s.label, x: s.pos.x, z: s.pos.z }))),
@@ -7097,6 +7029,7 @@ window.ZW = Object.assign(window.ZW || {}, {
   }),
   recurringNpcSchedule: () => recurringCharacterScheduleSnapshot(),
   policePools: () => policePoolSnapshot(),
+  pursuitReport:()=>({phase:regionalPursuit.phase,contact:regionalPursuit.contact,unseen:regionalPursuit.unseen,wanted:state.wanted,foot:policeUnits.map(u=>({x:u.av.group.position.x,z:u.av.group.position.z,scale:u.av.group.scale.x})),cars:policeCars.map(c=>({x:c.g.position.x,z:c.g.position.z,speed:c.speed}))}),
   acceptance: Object.freeze({
     start: (label = 'manual-acceptance') => acceptanceTelemetry.start(label),
     stop: (note = '') => acceptanceTelemetry.stop(note),

@@ -1,3 +1,4 @@
+import {ROAD_TIERS} from './worldMapPlan.js';
 import {STARTER_TOWN_RENDER_PARCELS} from './starterTownParcelPlan.js';
 import {STARTER_TOWN_RUNTIME_PLAN} from './starterTownRuntimePlan.js';
 import {HARBOR_ROUTES,FISHING_HIGHWAY,HARBOR_ACTIONS,HARBOR_SHIFT_Z} from './fishingHarborPlan.js';
@@ -6,7 +7,7 @@ export function parkingRoadClear(x,z,routes,margin=4.5){
  return routes.every(route=>route.points.slice(1).every((b,i)=>{
   const a=route.points[i],dx=b.x-a.x,dz=b.z-a.z;
   const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));
-  return Math.hypot(x-a.x-t*dx,z-a.z-t*dz)>(route.width||12)/2+margin;
+  return Math.hypot(x-a.x-t*dx,z-a.z-t*dz)>(route.width||ROAD_TIERS[route.tier]?.width||12)/2+margin;
  }));
 }
 export function townParkingSites({starter=true,harbor=true}={}){

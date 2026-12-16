@@ -56,8 +56,8 @@ export function showCreator(show) {
 // ── HUD ──────────────────────────────────────────────────────────────────────
 const STAT_COLORS = { health: '#ff5a5a', energy: '#4eff91', hunger: '#ffb14e', fitness: '#4ec3ff',
   smarts: '#c98aff', hygiene: '#7affd1', fun: '#ff7ab0' };
-export function updateHUD(state, locationLabel) {
-  $('money-box').textContent = '$' + Math.floor(state.money).toLocaleString();
+export function updateHUD(state, locationLabel,pursuit=null) {
+  $('money-box').textContent = 'Wallet '+Math.floor(state.money).toLocaleString()+' DB · Bank '+Math.floor(state.bank?.balance||0).toLocaleString()+' DB';
   const hh = String(Math.floor(state.timeMin / 60) % 24).padStart(2, '0');
   const mm = String(Math.floor(state.timeMin % 60)).padStart(2, '0');
   $('time-box').textContent = `Day ${state.day}  ${hh}:${mm}`;
@@ -65,8 +65,8 @@ export function updateHUD(state, locationLabel) {
   $('job-box').textContent = state.job;
   let stars = '';
   for (let i = 0; i < 5; i++) stars += i < state.wanted ? '★' : '☆';
-  $('wanted-stars').textContent = stars;
-  $('wanted-stars').style.color = state.wanted > 0 ? '#ff5a5a' : '#666';
+  $('wanted-stars').textContent = stars+(state.wanted&&pursuit?' · '+({dispatch:'DISPATCH',responding:'RESPONDING',pursuit:'CHASE',search:'SEARCHING'}[pursuit.phase]||'ALERT')+(pursuit.contact>0?' · ARREST '+pursuit.contact.toFixed(1)+'s':''):'');
+  $('wanted-stars').style.color = state.wanted > 0 ? pursuit?.phase==='search'?'#f1bc68':'#ff5a5a' : '#666';
   const bars = $('stat-bars');
   if (!bars.dataset.built) {
     bars.innerHTML = '';
@@ -197,7 +197,8 @@ export function openShop(opts) {
   $('shop-title').textContent = opts.title;
   $('shop-sub').textContent = opts.sub || '';
   const tabbed = Array.isArray(opts.tabs) && opts.tabs.length > 0;
-  let activeTab = tabbed ? opts.tabs[0].id : null;
+  let activeTab = tabbed ? opts.tabs[0].id : null, method='cash';
+  const funds=()=>method==='card'&&opts.getBank?opts.getBank():opts.getMoney();
   const tabsEl = $('shop-tabs');
   const renderTabs = () => {
     if (!tabsEl) return;
@@ -209,11 +210,12 @@ export function openShop(opts) {
     });
   };
   const render = () => {
-    $('shop-money').textContent = '$' + Math.floor(opts.getMoney()).toLocaleString();
+    $('shop-money').textContent = 'Cash '+Math.floor(opts.getMoney()).toLocaleString()+' DB'+(opts.getBank?' · Card '+Math.floor(opts.getBank()).toLocaleString()+' DB':'');
     renderTabs();
     const items = tabbed ? (opts.getItems(activeTab) || []) : opts.items;
     opts.onPreviewReset?.();
     const grid = $('shop-grid'); grid.innerHTML = '';
+    if(opts.getBank){const pay=document.createElement('div');pay.className='card';pay.style.gridColumn='1 / -1';pay.textContent='Pay with: ';for(const m of ['cash','card']){const b=document.createElement('button');b.className='btn'+(m===method?'':' secondary');b.textContent=m==='cash'?'Cash':'DreamBank card';b.onclick=()=>{method=m;render();};pay.appendChild(b);}grid.appendChild(pay);}
     let previewHost=null;
     if(opts.onPreview){previewHost=document.createElement('div');previewHost.className='card';previewHost.style.gridColumn='1 / -1';previewHost.textContent='Select Try on to see the item on your character before buying.';grid.appendChild(previewHost);}
     if (!items.length) {
@@ -228,10 +230,10 @@ export function openShop(opts) {
       const btn = document.createElement('button');
       if (item.owned) {
         btn.className = 'btn secondary'; btn.textContent = item.ownedLabel || 'Owned ✓'; btn.disabled = !item.action;
-        if (item.action) { btn.className = 'btn'; btn.textContent = item.action; btn.disabled = false; btn.onclick = () => { if (opts.onBuy(item)) render(); }; }
+        if (item.action) { btn.className = 'btn'; btn.textContent = item.action; btn.disabled = false; btn.onclick = () => { if (opts.onBuy(item,method)) render(); }; }
       } else if (item.disabled) { btn.className = 'btn secondary'; btn.textContent = item.disabledLabel || 'Unavailable'; btn.disabled = true; }
-      else if (item.price != null && opts.getMoney() < item.price) { btn.className = 'btn secondary'; btn.textContent = 'Need more $'; btn.disabled = true; }
-      else { btn.className = 'btn'; btn.textContent = item.action || 'Buy'; btn.onclick = () => { if (opts.onBuy(item)) render(); }; }
+      else if (item.price != null && funds() < item.price) { btn.className = 'btn secondary'; btn.textContent = 'Insufficient '+method; btn.disabled = true; }
+      else { btn.className = 'btn'; btn.textContent = item.action || 'Buy'; btn.onclick = () => { if (opts.onBuy(item,method)) render(); }; }
       if(previewHost){const preview=document.createElement('button');preview.className='btn secondary';preview.textContent='Try on';preview.onclick=()=>opts.onPreview(item,previewHost);card.appendChild(preview);}
       card.appendChild(btn); grid.appendChild(card);
     });

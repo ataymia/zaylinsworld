@@ -1,3 +1,4 @@
+import {debitPayment} from './runtime/WorldBank.js';
 // ───────────────────────────────────────────────────────────────────────────
 //  weapons.js — purchasable / equippable / shootable weapons (Styloo Guns pack).
 //
@@ -11,6 +12,7 @@
 //  reload time and auto/semi firing. HUD reflects the equipped weapon + ammo.
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
+import {recordReceipt} from './runtime/WorldEconomy.js';
 import { loadSlotModel } from './manifest.js';
 import { WEAPON_CATALOG, weaponById as catWeaponById, AMMO_TYPES } from './config/weaponCatalog.js';
 import { applyUpgrades, upgradeById } from './config/weaponUpgrades.js';
@@ -132,7 +134,7 @@ export function initWeapons(d) {
 }
 
 // ── buying ─────────────────────────────────────────────────────────────────────
-export function buyWeapon(id) {
+export function buyWeapon(id,method='cash') {
   const w = weaponById(id);
   if (deps.state.ownedWeapons.includes(id)) {
     // already owned → top up the shared reserve for its ammo type
@@ -141,8 +143,8 @@ export function buyWeapon(id) {
     deps.saveNow();
     return true;
   }
-  if (deps.state.money < w.price) { deps.notify('Not enough cash for ' + w.name); return false; }
-  deps.state.money -= w.price;
+  if(!debitPayment(deps.state,w.price,method)){deps.notify('Insufficient '+method+' funds.');return false;}
+  recordReceipt(deps.state,'weapon',id,w.price);
   deps.state.ownedWeapons.push(id);
   magState(id);                                   // initialise loaded magazine
   if (w.ammoType) addReserve(w.ammoType, w.reserve);   // grant starter reserve
@@ -152,11 +154,10 @@ export function buyWeapon(id) {
 }
 
 // Buy a batch of ammo of a given type into the shared pool.
-export function buyAmmo(typeId) {
+export function buyAmmo(typeId,method='cash') {
   const t = AMMO_TYPES[typeId];
   if (!t) return false;
-  if (deps.state.money < t.price) { deps.notify('Not enough cash for ' + t.name); return false; }
-  deps.state.money -= t.price;
+  if(!debitPayment(deps.state,t.price,method)){deps.notify('Insufficient '+method+' funds.');return false;}
   addReserve(typeId, t.amount);
   deps.notify('🧰 +' + t.amount + ' ' + t.name);
   updateWeaponHUD();
@@ -165,7 +166,7 @@ export function buyAmmo(typeId) {
 }
 
 // Buy (and auto-equip) a weapon upgrade. Ownership is per weapon.
-export function buyUpgrade(weaponId, upgradeId) {
+export function buyUpgrade(weaponId, upgradeId,method='cash') {
   const w = weaponById(weaponId);
   const up = upgradeById(upgradeId);
   if (!w || !up) return false;
@@ -173,8 +174,7 @@ export function buyUpgrade(weaponId, upgradeId) {
   deps.state.ownedUpgrades = deps.state.ownedUpgrades || {};
   const owned = deps.state.ownedUpgrades[weaponId] = deps.state.ownedUpgrades[weaponId] || [];
   if (owned.includes(upgradeId)) { equipUpgrade(weaponId, upgradeId); return true; }
-  if (deps.state.money < up.price) { deps.notify('Not enough cash for ' + up.name); return false; }
-  deps.state.money -= up.price;
+  if(!debitPayment(deps.state,up.price,method)){deps.notify('Insufficient '+method+' funds.');return false;}
   owned.push(upgradeId);
   equipUpgrade(weaponId, upgradeId, true);        // auto-equip on purchase
   deps.notify('🔧 Installed ' + up.name + ' on ' + w.name);

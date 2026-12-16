@@ -93,7 +93,11 @@ export const HARBOR_SHUTTLE_LANDING=Object.freeze({
 });
 export const HARBOR_ACTIONS=Object.freeze([...HARBOR_LOCATIONS,...FISHING_SPOTS]);
 export function inFishingHarbor(point){return !!point && point.x>=-1200 && point.x<=1200 && point.z>=-3700 && point.z<=-1500;}
-export function onFishingHighway(point) {return !!point && Math.abs(point.x)<=65 && point.z<=-980 && point.z>=-1500;}
+export const HIGHWAY_COUNTRYSIDE=Object.freeze({minX:-450,maxX:450,minZ:-1500,maxZ:-980});
+export function onFishingHighway(point){const b=HIGHWAY_COUNTRYSIDE;return !!point&&point.x>=b.minX&&point.x<=b.maxX&&point.z>=b.minZ&&point.z<=b.maxZ;}
+export function clampHighwayEdge(point){if(!point||point.z> -980||point.z< -1500||Math.abs(point.x)>465)return null;return {x:Math.max(-448,Math.min(448,point.x)),z:point.z};}
+// Grounded departure plaza on the Harbor Master approach, not in the roadway.
+export const STRIP_SHUTTLE=Object.freeze({id:'casino-strip-shuttle',name:'Casino Strip Shuttle',x:-35,z:-2450,radius:12});
 // Continuous gateway across the former 20-metre boundary gap.
 export function isHarborTravelCorridor(point){return !!point && Math.abs(point.x)<=35 && point.z>=-1560 && point.z<=-980;}
 // Shared deck geometry, expressed in world coordinates. Rendering, pedestrian
