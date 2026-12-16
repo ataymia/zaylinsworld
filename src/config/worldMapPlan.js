@@ -87,7 +87,6 @@ export const DISTRICTS = Object.freeze([
     gateways: [
       { id: 'rh-west-parkway', node: { x: 4000, z: 0 }, tier: 'parkway' },
       { id: 'rh-north-tunnel', node: { x: 5200, z: -1200 }, tier: 'tunnel' },
-      { id: 'rh-aqualume-water', node: { x: 4200, z: -900 }, tier: 'water' },
     ],
     landmarks: ['luxury-cars', 'real-estate', 'designer-fashion', 'country-club', 'private-clinic', 'police-station', 'legacy-academy', 'marina', 'crestfuel'],
     activityZones: [{ id: 'rh-marina', category: 'water', shape: 'rect', x: 4300, z: -700, w: 700, h: 600 }],
@@ -147,7 +146,6 @@ export const DISTRICTS = Object.freeze([
     localGridRef: null, playable: false, streamingCell: 250,
     gateways: [
       { id: 'aq-fishing-trench', node: { x: 2100, z: -7000 }, tier: 'underwater' },
-      { id: 'aq-rich-subroute', node: { x: 3900, z: -7000 }, tier: 'underwater' },
     ],
     landmarks: ['moonpool-gateway', 'tideglass-academy', 'current-guard', 'coral-market', 'bluecore-transit', 'reefside-housing'],
     activityZones: [{ id: 'aq-city', category: 'water', shape: 'rect', x: 3000, z: -7800, w: 2200, h: 2200 }],
@@ -163,7 +161,6 @@ export const CONNECTIONS = Object.freeze([
   { id: 'do-oc', from: 'do-north-trail', to: 'oc-north-trail', tier: 'dirt', travelSec: 190, unlock: 'dungeon-outskirts' },
   { id: 'cs-sl', from: 'cs-north-strip', to: 'sl-south-strip', tier: 'special', travelSec: 240, unlock: 'casino-strip' },
   { id: 'fh-aq', from: 'fh-aqualume-water', to: 'aq-fishing-trench', tier: 'underwater', travelSec: 300, unlock: 'gillyfish-gills' },
-  { id: 'rh-aq', from: 'rh-aqualume-water', to: 'aq-rich-subroute', tier: 'underwater', travelSec: 270, unlock: 'aqualume-discovered' },
 ]);
 
 export const STREAMING_PLAN = Object.freeze({
