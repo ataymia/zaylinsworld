@@ -8,6 +8,9 @@ on:
       - 'src/main.js'
       - 'src/state.js'
       - 'src/minimap.js'
+      - 'src/ui.js'
+      - 'src/runtime/RegionalPursuit.js'
+      - 'tools/check-regional-pursuit.mjs'
       - 'tools/check-world-surface.mjs'
       - 'tools/playtest-world-surface.mjs'
       - '.github/workflows/world-surface.yml'
@@ -26,6 +29,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node tools/check-world-surface.mjs
+      - run: node tools/check-regional-pursuit.mjs
       - run: npm run build
         env:
           ZTA_PAGES_DEPLOYMENT: '1'
