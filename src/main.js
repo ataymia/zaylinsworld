@@ -4216,7 +4216,7 @@ function createPooledFootCop() {
   // Procedural uniformed base (instant + always valid). A real PSX POLICE GLB is
   // swapped on top async via applyCopSkin so the officer reads clearly as police
   // — the procedural body stays as a guaranteed fallback if the GLB fails.
-  const av = buildAvatar({ ...defaultCustom(), top: 'hoodie-red', accessory: 'shades', jewelry: 'none' });
+  const av = buildAvatar({ ...defaultCustom(), height:'average',body:'average',hair:'taper-fade',top:'track-jacket',bottom:'jeans-black',shoes:'sneak-black',accessory:'none',jewelry:'none' });
   av.group.scale.setScalar(1);
   const navy = new THREE.MeshStandardMaterial({ color: '#16224d', roughness: 0.7, metalness: 0.1 });
   const vest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.66, 0.36), navy);
@@ -4431,7 +4431,7 @@ function updatePolice(dt){
  if(regionalPursuit.age>=cfg.delay&&regionalPursuit.dispatch>=cfg.delay){
   regionalPursuit.dispatch=0;
   if(policeCars.length<cfg.cars)spawnCopCar();
-  else if(!inCar&&policeUnits.length<cfg.foot&&regionalPursuit.unseen<5)spawnFootCop();
+  // Additional foot responders disembark from cruisers, rather than popping into the street.
  }
  for(let i=policeUnits.length-1;i>=0;i--){
   const u=policeUnits[i],g=u.av.group;if(u.health<=0){removeFootCop(i);continue;}
@@ -4447,7 +4447,7 @@ function updatePolice(dt){
   if(d>1100){removeCopCar(i);continue;}
   if(c.lightBar){c.lightBar.material.color.setHex(Math.floor(clock.elapsedTime*6)%2?0xff3030:0x3060ff);c.lightBar.material.emissive.setHex(Math.floor(clock.elapsedTime*6)%2?0xff1010:0x1040ff);}
   if(c.damage>=100||(!inCar&&d<12&&segmentClear(g.position,p))||(inCar&&stopped&&d<9)){
-   c.speed=0;if(!c._deployed&&policeUnits.length<cfg.foot){const at={x:g.position.x+Math.cos(g.rotation.y)*2.7,z:g.position.z-Math.sin(g.rotation.y)*2.7};if(!regionalSurface||surfaceValid(at)){spawnFootCop(at);c._deployed=true;}}continue;
+   c.speed=0;if(!c._deployed&&policeUnits.length<cfg.foot){let deployed=0;for(const side of [1,-1]){if(policeUnits.length>=cfg.foot||deployed>=(stars>=3?2:1))break;const at={x:g.position.x+side*Math.cos(g.rotation.y)*2.7,z:g.position.z-side*Math.sin(g.rotation.y)*2.7};if((!regionalSurface||surfaceValid(at))&&!blocksFootPosition(at,.65)){const officer=spawnFootCop(at);if(officer)deployed++;}}c._deployed=deployed>0;}continue;
   }
   const path=crossTownNavigation.follow(c.navigation||(c.navigation=crossTownNavigation.createFollower({allowService:true})),g.position,target,{now:clock.elapsedTime*1000,replanMs:900,targetTolerance:12,waypointRadius:6,finalApproachDistance:12,allowService:true}).waypoint;
   const dx=path.x-g.position.x,dz=path.z-g.position.z,dist=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
@@ -6766,6 +6766,7 @@ function animate() {
         traffic.filter(c => c.g.visible !== false).map(c => ({ x: c.g.position.x, z: c.g.position.z })),
         cityNPCs.filter(n => n.av.group.visible !== false && !n.downed)
           .map(n => ({ x: n.av.group.position.x, z: n.av.group.position.z })),
+        [...policeUnits.map(u=>({x:u.av.group.position.x,z:u.av.group.position.z,kind:'foot'})),...policeCars.map(v=>({x:v.g.position.x,z:v.g.position.z,kind:'car'}))],
       );
     } else if (mm) {
       mm.style.display = 'none';
