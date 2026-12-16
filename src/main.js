@@ -4,7 +4,7 @@ import {retailStock,buyAndEquipRetail,RETAIL_SLOTS} from './runtime/ClothingReta
 // ───────────────────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import {newPursuit,stepPursuit,policyFor,chooseDispatchPoint,recordCrime} from './runtime/RegionalPursuit.js';
-import {WORLD_ROADS,FAST_TRAVEL_NODES,townAt,surfaceValid,clampSurface,activateNode,unlockedNodes,travelDestination} from './config/WorldSurfacePlan.js';
+import {WORLD_ROADS,FAST_TRAVEL_NODES,townAt,surfaceValid,clampSurface,activateNode,unlockedNodes,travelDestination,aqualumeEligible} from './config/WorldSurfacePlan.js';
 import {buildWorldSurface} from './world/WorldSurface.js';
 import {ensureBank,bankTransfer,loseCarriedCash,serviceQuote,serviceVehicle,recoveryQuote,recoverVehicle,paymentBalance,debitPayment} from './runtime/WorldBank.js';
 import {buildATM,planATMs} from './world/WorldATM.js';
@@ -3549,10 +3549,12 @@ function updateHarborFishing(dt) {
  const outcome=tickFishing(fishingSession,dt,{rodX:rod,reel:controls.keys.has(' ')||input.reel});
  if(outcome?.type==='bite')notify('🐟 Bite! Press SPACE or tap SET HOOK!');
  if(outcome?.type==='landed'){
+   const alreadyEligible=aqualumeEligible(state);
    const landed=landFishingCatch(fishingSession,state);
    if(landed.type==='caught')notify('🐟 '+landed.fish.name+' landed! '+
       landed.fish.quality+' catch · '+landed.fish.sizeKg+' kg · '+landed.fish.value+
       ' DreamBucks · Fishing level '+landed.level);
+   if(!alreadyEligible&&aqualumeEligible(state))notify('Golden Gillyfish discovered · a hidden underwater passage has been revealed.');
    fishingSession=null;hideFishingPanel();releaseFishingBobber();saveNow();return;
  }
  if(outcome?.type==='escaped'){
