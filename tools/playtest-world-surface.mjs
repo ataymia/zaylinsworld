@@ -39,6 +39,32 @@ try{
   await page.keyboard.press('Escape');
   report.towns.push(n.id);
  }
+ // Travel as a driver while wanted, keeping the owned car at the departure point.
+ const tech=FAST_TRAVEL_NODES.find(n=>n.id==='tech-city'),starter=FAST_TRAVEL_NODES.find(n=>n.id==='starter-town');
+ await page.evaluate(({x,z})=>{window.ZW.teleport(x,z);window.ZW.summonCar();},tech);
+ await page.keyboard.press('f');await page.waitForFunction(()=>window.ZW.inCar(),{},{timeout:15000});
+ const parked=await page.evaluate(()=>window.ZW.carPos());
+ await page.evaluate(()=>{window.ZW.state().wanted=2;window.ZW.state().heat=20;});
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Fast travel · Starter Town',exact:true}).click({timeout:15000});
+ await page.waitForFunction(()=>!window.ZW.inCar());
+ const after=await page.evaluate(()=>({pos:window.ZW.ppos(),car:window.ZW.carPos(),wanted:window.ZW.state().wanted}));
+ assert(Math.hypot(after.pos.x-starter.x,after.pos.z-starter.z)<6);assert(Math.hypot(after.car.x-parked.x,after.car.z-parked.z)<3);assert.equal(after.wanted,2);
+ report.wantedTravel=true;
+ await page.screenshot({path:out+'/wanted-fast-travel.png'});
+ // Use QA positioning to isolate a stationary pursuit in TechTown. The
+ // actual scene update drives responders, disembarkation, chase and arrest.
+ await page.evaluate(()=>{const s=window.ZW.state();s.money=100;s.bank.balance=123;s.wanted=3;s.heat=40;window.ZW.teleport(5200,-5200);});
+ await page.waitForFunction(()=>window.ZW.pursuitReport().cars.length>0,{},{timeout:60000});
+ const first=await page.evaluate(()=>window.ZW.pursuitReport());
+ assert(first.cars.every(c=>Math.hypot(c.x-5200,c.z+5200)>25),'response must arrive from a distance');
+ await page.screenshot({path:out+'/police-dispatch.png'});
+ await page.waitForFunction(()=>window.ZW.pursuitReport().foot.length>0,{},{timeout:90000});
+ assert((await page.evaluate(()=>window.ZW.pursuitReport())).foot.every(u=>u.scale===1));
+ await page.screenshot({path:out+'/police-foot.png'});
+ await page.waitForFunction(()=>window.ZW.state().wanted===0,{},{timeout:90000});
+ assert.equal(await page.evaluate(()=>window.ZW.state().money),0,'stationary suspect should be arrested, not merely forgotten');
+ assert.equal(await page.evaluate(()=>window.ZW.state().bank.balance),123);
+ report.arrest=true;
  await page.reload();await page.locator('#creator-continue').click({timeout:120000});
  await page.waitForFunction(()=>window.ZW?.regionalSurface?.()?.unlocked?.length===8,{},{timeout:180000});
  report.reload=true;
