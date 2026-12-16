@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import {WORLD_ROADS,REGIONAL_ROADS,WORLD_PARCELS,FAST_TRAVEL_NODES,ACTIVITY_RESERVES,WORLD_SURFACE_BOUNDS,surfaceValid,clampSurface,roadClear,activateNode,travelDestination} from '../src/config/WorldSurfacePlan.js';
+import {WORLD_ROADS,REGIONAL_ROADS,WORLD_PARCELS,FAST_TRAVEL_NODES,ACTIVITY_RESERVES,WORLD_SURFACE_BOUNDS,surfaceValid,clampSurface,roadClear,activateNode,travelDestination,aqualumeEligible,townAt} from '../src/config/WorldSurfacePlan.js';
 import {RoadNetwork} from '../src/world/RoadNetwork.js';
 import {RoadGraph} from '../src/world/RoadGraph.js';
 const roads=WORLD_ROADS.filter(r=>!r.footOnly),network=new RoadNetwork(roads),graph=new RoadGraph(network);
 assert.equal(graph.components().length,1,'every drivable road must connect');
+assert.equal(FAST_TRAVEL_NODES.length,8);assert.equal(REGIONAL_ROADS.length,15);assert.equal(REGIONAL_ROADS.filter(r=>r.from==='tech-city'||r.to==='tech-city').length,7);
+assert(!WORLD_ROADS.some(r=>r.id.includes('aqualume')||r.from==='aqualume'||r.to==='aqualume'));assert.equal(townAt({x:3000,z:-7800}),null);assert(!aqualumeEligible({fishing:{discoveredSpecies:['bluegill']}}));assert(aqualumeEligible({fishing:{discoveredSpecies:['golden-gillyfish']}}));assert.equal(travelDestination({world:{fastTravelUnlocked:['aqualume']}},'aqualume'),null);
 let pairCount=0,sampleCount=0;
 for(const a of FAST_TRAVEL_NODES)for(const b of FAST_TRAVEL_NODES)if(a!==b){assert(graph.route(a,b,{allowService:true}),a.id+' -> '+b.id);pairCount++;}
 for(const r of REGIONAL_ROADS){
